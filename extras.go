@@ -27,6 +27,9 @@ type Options struct {
 	Extended   bool   // SSH, email-client ports and DNS-over-TLS on the name servers (opt-in port probes)
 	NTSHost    string // also test this host for Network Time Security (TCP 4460)
 	Resolver   string // also test this host for DNS over TLS (853) and DNS over HTTPS
+	// SkipThirdParty turns off testing the outside hosts the homepage loads.
+	// It's a "skip" flag so the zero value keeps the default (on).
+	SkipThirdParty bool
 }
 
 // ---------------- HTTP facts: HSTS, server software, CDN ----------------
@@ -35,6 +38,7 @@ type httpInfo struct {
 	hsts   string
 	server string
 	cdn    string
+	altSvc string
 }
 
 func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
@@ -55,7 +59,7 @@ func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
 	io.CopyN(io.Discard, resp.Body, 64<<10)
 	resp.Body.Close()
 	h := resp.Header
-	info := &httpInfo{hsts: h.Get("Strict-Transport-Security"), server: h.Get("Server")}
+	info := &httpInfo{hsts: h.Get("Strict-Transport-Security"), server: h.Get("Server"), altSvc: h.Get("Alt-Svc")}
 	sv := strings.ToLower(info.server)
 	switch {
 	case h.Get("Cf-Ray") != "" || sv == "cloudflare":
@@ -147,8 +151,12 @@ func mailFix(it *Item, mxHost, banner string, supported, preferred bool) {
 func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsProbe) {
 	var wg sync.WaitGroup
 	var info *httpInfo
-	var cnsaHybrid, cnsaPure, legacy bool
-	wg.Add(4)
+	var cnsaHybrid, cnsaPure, legacy, rsaOK bool
+	var rsaSuite string
+	var spread addrResult
+	wg.Add(6)
+	go func() { defer wg.Done(); rsaOK, rsaSuite = c.rsaKex(ctx, host, "443") }()
+	go func() { defer wg.Done(); spread = c.addressSpread(ctx, host, "443") }()
 	go func() { defer wg.Done(); info = c.httpFacts(ctx, host) }()
 	go func() { defer wg.Done(); cnsaHybrid, _ = c.groupAccepted(ctx, host, "443", grpSecP384r1MLKEM1024, nil) }()
 	go func() { defer wg.Done(); cnsaPure, _ = c.groupAccepted(ctx, host, "443", grpMLKEM1024, nil) }()
@@ -175,6 +183,24 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	} else {
 		it.Facts["Old TLS (1.0/1.1)"] = "Refused"
 	}
+	if rsaOK {
+		it.Facts["RSA key exchange (TLS 1.2)"] = "Accepted (" + rsaSuite + "): no forward secrecy"
+	} else {
+		it.Facts["RSA key exchange (TLS 1.2)"] = "Refused"
+	}
+	if spread.tested > 1 {
+		it.Facts["Servers behind this name"] = spread.fact()
+		if len(spread.classical) > 0 && spread.pq > 0 {
+			if it.Status == StReady {
+				it.Status = StPartial
+			}
+			it.Summary += fmt.Sprintf(" But %d of the %d servers behind this name refused ML-KEM, so some visitors get classical key exchange.", len(spread.classical), spread.tested)
+			it.Fix = append([]string{"Upgrade every server behind this name. These addresses refused X25519MLKEM768: " + strings.Join(spread.classical, ", ") + "."}, it.Fix...)
+		}
+	}
+	if info != nil && strings.Contains(info.altSvc, "h3") {
+		it.Facts["HTTP/3 (QUIC)"] = "Advertised. QUIC uses the same TLS 1.3 key exchange; not tested separately"
+	}
 	if info != nil {
 		if info.hsts != "" {
 			it.Facts["HSTS"] = info.hsts
@@ -191,6 +217,9 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	}
 	low := p.classic != nil && p.classic.Version < tls.VersionTLS13
 	webFix(it, info, low, p.preferred(), p.pq)
+	if rsaOK {
+		it.Fix = append(it.Fix, "Remove the TLS 1.2 cipher suites that use RSA key exchange (`TLS_RSA_WITH_*`; in OpenSSL syntax add `!kRSA`). Sessions that use them can all be decrypted by whoever later breaks the certificate's RSA key, and a quantum computer can.")
+	}
 	// fixes for missing HSTS/old TLS come first only when key exchange is fine
 	if p.pq && p.preferred() {
 		return

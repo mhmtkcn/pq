@@ -19,6 +19,10 @@ certificate authorities issue post-quantum certificates).
 |---|---|---|
 | Website | TLS to `domain:443` and `www.domain:443` like a browser (post-quantum and classical offered together), plus one handshake offering **only** `X25519MLKEM768`. Supported but not chosen = partly ready | Yes |
 | Website extras | ML-KEM-1024 for CNSA 2.0 (pure and P-384 hybrid), TLS 1.0/1.1, HSTS, server software and CDN | Shown, with fixes |
+| Every server behind the name | Each A/AAAA address (IPv4 and IPv6, up to 8) is offered only `X25519MLKEM768`, so a load-balancer node that was never upgraded can't hide behind a good one | Yes (downgrades Ready to Partly ready) |
+| RSA key exchange | TLS 1.2 `TLS_RSA_WITH_*` suites have no forward secrecy: whoever later breaks the certificate's RSA key decrypts every recorded session | Warning, with fix |
+| HTTP/3 | Whether the site advertises QUIC (same TLS 1.3 key exchange) | Shown |
+| Third parties | Outside hosts the homepage HTML loads (scripts first, then frames, styles, images), up to 8, same post-quantum test | No (other companies run them) |
 | Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first | Yes (on by default) |
 | Email | STARTTLS on port 25 for up to 3 MX hosts, same tests | Yes |
 | Email downgrade protection | MTA-STS policy mode and DNSSEC-validated DANE TLSA | Warning |
@@ -53,7 +57,7 @@ go build -o pqready .
 ./pqready check -nts time.example.com -resolver dns.example.com example.com
 ```
 
-Flags: `-subdomains=false` skips the certificate logs, `-extended` adds SSH,
+Flags: `-subdomains=false` skips the certificate logs, `-thirdparty=false` skips the outside hosts the homepage loads, `-extended` adds SSH,
 email-client ports and DNS over TLS on the name servers, `-nts HOST` and
 `-resolver HOST` test a time server and a resolver.
 
@@ -106,7 +110,7 @@ Flags for `serve`:
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
 
-API: `GET /api/check?domain=example.com`, with `subdomains=0`, `extended=1`,
+API: `GET /api/check?domain=example.com`, with `subdomains=0`, `thirdparty=0`, `fresh=1` (skip the cache), `extended=1`,
 `nts=HOST` and `resolver=HOST` as options.
 
 Badge: `GET /badge/example.com.svg` shows the latest standard check of that

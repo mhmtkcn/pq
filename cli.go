@@ -31,12 +31,13 @@ func runCheck(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
 	format := fs.String("format", "text", "output format: text, markdown, json or csv")
 	subs := fs.Bool("subdomains", true, "also test subdomains found in Certificate Transparency logs")
+	third := fs.Bool("thirdparty", true, "also test the outside hosts the homepage loads scripts and assets from")
 	extended := fs.Bool("extended", false, "also probe SSH (22), email-client ports and DNS over TLS on the name servers")
 	ntsHost := fs.String("nts", "", "also test this host as an NTS time server")
 	resolver := fs.String("resolver", "", "also test this host as a DoT/DoH resolver")
 	timeout := fs.Duration("timeout", 45*time.Second, "time limit per domain")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-nts host] [-resolver host] domain [domain...]")
+		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-thirdparty=false] [-nts host] [-resolver host] domain [domain...]")
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)
@@ -46,7 +47,7 @@ func runCheck(args []string) int {
 	}
 
 	checker := NewChecker(true)
-	opt := Options{Subdomains: *subs, Extended: *extended}
+	opt := Options{Subdomains: *subs, Extended: *extended, SkipThirdParty: !*third}
 	if *ntsHost != "" {
 		h, ok := normalizeDomain(*ntsHost)
 		if !ok {

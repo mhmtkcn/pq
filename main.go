@@ -65,7 +65,7 @@ func normalizeHost(in string) (string, bool) {
 // optionsFrom reads the check options from a request's query string.
 // Subdomains are on unless subdomains=0; the port probes are opt-in.
 func optionsFrom(q url.Values) (Options, string) {
-	opt := Options{Subdomains: q.Get("subdomains") != "0", Extended: q.Get("extended") == "1"}
+	opt := Options{Subdomains: q.Get("subdomains") != "0", Extended: q.Get("extended") == "1", SkipThirdParty: q.Get("thirdparty") == "0"}
 	if h := q.Get("nts"); h != "" {
 		n, ok := normalizeHost(h)
 		if !ok {
@@ -84,7 +84,7 @@ func optionsFrom(q url.Values) (Options, string) {
 }
 
 func cacheKey(d string, o Options) string {
-	return fmt.Sprintf("%s|%v|%v|%s|%s", d, o.Subdomains, o.Extended, o.NTSHost, o.Resolver)
+	return fmt.Sprintf("%s|%v|%v|%s|%s|%v", d, o.Subdomains, o.Extended, o.NTSHost, o.Resolver, o.SkipThirdParty)
 }
 
 // ---- small per-IP rate limiter and result cache ----
@@ -197,7 +197,7 @@ func main() {
 			return
 		}
 		key := cacheKey(d, opt)
-		if rep := cch.get(key); rep != nil {
+		if rep := cch.get(key); rep != nil && r.URL.Query().Get("fresh") != "1" {
 			json.NewEncoder(w).Encode(rep)
 			return
 		}

@@ -44,6 +44,8 @@ type Section struct {
 	Status string `json:"status"`
 	Why    string `json:"why"`
 	Items  []Item `json:"items"`
+	// Counted is true when the section's key exchange decides the verdict.
+	Counted bool `json:"counted"`
 }
 
 type Report struct {
@@ -101,12 +103,15 @@ func publicIP(ip net.IP) bool {
 // Check runs every probe for the domain in parallel and assembles the report.
 func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report {
 	rep := &Report{Domain: domain, CheckedAt: time.Now().UTC(), Options: opt}
-	var web, subs, mail, clients, dns, nst, ssh, nts, res Section
+	var web, subs, mail, clients, dns, nst, ssh, nts, res, third Section
 	var wg sync.WaitGroup
 	run := func(f func()) { wg.Add(1); go func() { defer wg.Done(); f() }() }
 	run(func() { web = c.checkWeb(ctx, domain) })
 	if opt.Subdomains {
 		run(func() { subs = c.checkSubdomains(ctx, domain) })
+	}
+	if !opt.SkipThirdParty {
+		run(func() { third = c.checkThirdParty(ctx, domain) })
 	}
 	run(func() {
 		var mx []string
@@ -140,6 +145,12 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 			counted = append(counted, s)
 		}
 	}
+	for i := range rep.Sections {
+		rep.Sections[i].Counted = true
+	}
+	if third.ID != "" {
+		rep.Sections = append(rep.Sections, third)
+	}
 	rep.Sections = append(rep.Sections, dns)
 	if nst.ID != "" {
 		rep.Sections = append(rep.Sections, nst)
@@ -153,6 +164,9 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	for _, it := range web.Items {
 		if it.Facts["Old TLS (1.0/1.1)"] == "Accepted" {
 			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" still accepts TLS 1.0/1.1.")
+		}
+		if strings.HasPrefix(it.Facts["RSA key exchange (TLS 1.2)"], "Accepted") {
+			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" still allows RSA key exchange. Older clients that use it have no forward secrecy, so breaking the certificate key later decrypts every recorded session.")
 		}
 	}
 	return rep
