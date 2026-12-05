@@ -54,6 +54,7 @@ type Report struct {
 	Overall   string    `json:"overall"`
 	Headline  string    `json:"headline"`
 	Warnings  []string  `json:"warnings,omitempty"` // risks that don't change the key-exchange verdict
+	Score     Score     `json:"score"`
 	Options   Options   `json:"options"`
 	Sections  []Section `json:"sections"`
 }
@@ -169,6 +170,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" still allows RSA key exchange. Older clients that use it have no forward secrecy, so breaking the certificate key later decrypts every recorded session.")
 		}
 	}
+	rep.Score = ComputeScore(rep)
 	return rep
 }
 

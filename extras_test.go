@@ -175,7 +175,7 @@ func TestWebFixAdvice(t *testing.T) {
 
 func TestBadge(t *testing.T) {
 	for _, st := range []string{StReady, StPartial, StNotReady, "unknown"} {
-		b := string(badgeSVG(st))
+		b := string(badgeSVG(st, 87))
 		if !strings.HasPrefix(b, "<svg") || !strings.Contains(b, "post-quantum") {
 			t.Fatalf("%s: %s", st, b)
 		}

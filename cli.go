@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -124,9 +125,15 @@ func sortedFacts(f map[string]string) []string {
 }
 
 func writeText(w io.Writer, r *Report) {
-	fmt.Fprintf(w, "\n%s  %s — %s\n   %s\n", icon[r.Overall], r.Domain, words[r.Overall], r.Headline)
+	fmt.Fprintf(w, "\n%s  %s — %s — score %d/100 (%s)\n   %s\n", icon[r.Overall], r.Domain, words[r.Overall], r.Score.Value, r.Score.Grade, r.Headline)
 	for _, wn := range r.Warnings {
 		fmt.Fprintf(w, "   ⚠️  %s\n", wn)
+	}
+	if len(r.Score.Breakdown) > 0 {
+		fmt.Fprintf(w, "\n  Score breakdown\n")
+		for _, p := range r.Score.Breakdown {
+			fmt.Fprintf(w, "     %-28s %5.1f / %-3.0f %s\n", p.Name, p.Points, p.Max, p.Note)
+		}
 	}
 	for _, s := range r.Sections {
 		fmt.Fprintf(w, "\n  %s %s: %s\n", icon[s.Status], s.Title, words[s.Status])
@@ -147,13 +154,13 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 	fmt.Fprintln(w, "## Post-quantum readiness")
 	fmt.Fprintln(w)
 	cols := sectionColumns(reports)
-	head := []string{"Domain", "Overall"}
+	head := []string{"Domain", "Score", "Overall"}
 	for _, c := range cols {
 		head = append(head, c.title)
 	}
 	fmt.Fprintf(w, "| %s |\n|%s\n", strings.Join(head, " | "), strings.Repeat("---|", len(head)))
 	for _, r := range reports {
-		cells := []string{r.Domain, icon[r.Overall] + " " + words[r.Overall]}
+		cells := []string{r.Domain, fmt.Sprintf("%d (%s)", r.Score.Value, r.Score.Grade), icon[r.Overall] + " " + words[r.Overall]}
 		for _, c := range cols {
 			st := StNA
 			for _, s := range r.Sections {
@@ -166,7 +173,13 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 		fmt.Fprintf(w, "| %s |\n", strings.Join(cells, " | "))
 	}
 	for _, r := range reports {
-		fmt.Fprintf(w, "\n### %s\n\n%s\n", r.Domain, r.Headline)
+		fmt.Fprintf(w, "\n### %s — %d/100 (%s)\n\n%s\n", r.Domain, r.Score.Value, r.Score.Grade, r.Headline)
+		if len(r.Score.Breakdown) > 0 {
+			fmt.Fprintf(w, "\n| Score part | Points | Note |\n|---|---|---|\n")
+			for _, p := range r.Score.Breakdown {
+				fmt.Fprintf(w, "| %s | %.1f / %.0f | %s |\n", p.Name, p.Points, p.Max, p.Note)
+			}
+		}
 		for _, wn := range r.Warnings {
 			fmt.Fprintf(w, "\n> ⚠️ %s\n", wn)
 		}
@@ -210,11 +223,11 @@ func sectionColumns(reports []*Report) []column {
 // writeCSV writes one row per tested endpoint, for spreadsheets and bulk runs.
 func writeCSV(w io.Writer, reports []*Report) {
 	cw := csv.NewWriter(w)
-	cw.Write([]string{"domain", "overall", "section", "target", "status", "key_exchange", "summary", "fix"})
+	cw.Write([]string{"domain", "score", "grade", "overall", "section", "target", "status", "key_exchange", "summary", "fix"})
 	for _, r := range reports {
 		for _, s := range r.Sections {
 			for _, it := range s.Items {
-				cw.Write([]string{r.Domain, r.Overall, s.ID, it.Target, it.Status, it.Facts["Key exchange"], it.Summary, strings.Join(it.Fix, " | ")})
+				cw.Write([]string{r.Domain, strconv.Itoa(r.Score.Value), r.Score.Grade, r.Overall, s.ID, it.Target, it.Status, it.Facts["Key exchange"], it.Summary, strings.Join(it.Fix, " | ")})
 			}
 		}
 	}

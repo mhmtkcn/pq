@@ -33,6 +33,26 @@ certificate authorities issue post-quantum certificates).
 | Time server *(named host)* | NTS key establishment on port 4460 | Yes |
 | DNS resolver *(named host)* | DNS over TLS (853) and DNS over HTTPS (`/dns-query`) | Yes |
 
+## Readiness score (0 to 100)
+
+Every report has a score and a letter grade, in the JSON (`score.value`,
+`score.grade`, `score.breakdown`), the CLI output, the CSV and the badge.
+
+| Part | Points | Earns full points when |
+|---|---|---|
+| Website key exchange | 35 | The domain and www use X25519MLKEM768 (partly ready earns half) |
+| Subdomains | 15 | Every tested subdomain does |
+| Email key exchange | 15 | Every MX host does |
+| TLS configuration | 15 | TLS 1.3 (5), TLS 1.0/1.1 off (4), no RSA key exchange (4), HSTS (2) |
+| Email downgrade protection | 5 | MTA-STS in enforce mode or DANE |
+| DNSSEC | 5 | Signed and validating (3 if it has weaknesses to fix) |
+| Third parties | 5 | Every outside host the homepage loads uses ML-KEM |
+| Each optional probe | 5 | SSH, mail clients, NTS, resolver, when you run them |
+
+Parts that don't apply (no mail, no subdomains, probes not run, or
+couldn't be checked) are left out, and the score is scaled to 100 over
+the rest. Grades: A+ 95+, A 85+, B 70+, C 50+, D 30+, F below.
+
 ML-KEM-1024 is tested with a hand-built TLS 1.3 ClientHello that offers one
 group and no key share: a server that supports it must answer with a
 HelloRetryRequest naming it. That covers groups Go's TLS client doesn't

@@ -224,16 +224,16 @@ func main() {
 			http.NotFound(w, r)
 			return
 		}
-		st := "unknown"
+		st, score := "unknown", -1
 		if rep := cch.get(d); rep != nil {
-			st = rep.Overall
+			st, score = rep.Overall, rep.Score.Value
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
 		w.Header().Set("Cache-Control", "max-age=3600")
 		if *corsOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 		}
-		w.Write(badgeSVG(st))
+		w.Write(badgeSVG(st, score))
 	})
 
 	useTLS := *certFile != ""
@@ -275,7 +275,7 @@ func securityHeaders(h http.Handler, https bool) http.Handler {
 }
 
 // badgeSVG draws a flat two-part badge: "post-quantum" and the verdict.
-func badgeSVG(status string) []byte {
+func badgeSVG(status string, score int) []byte {
 	v := map[string][2]string{
 		StReady:    {"ready", "#137a4b"},
 		StPartial:  {"partly ready", "#9a6200"},
@@ -284,6 +284,8 @@ func badgeSVG(status string) []byte {
 	text, color := v[0], v[1]
 	if text == "" {
 		text, color = "not checked", "#6b7280"
+	} else if score >= 0 {
+		text = fmt.Sprintf("%s · %d/100", text, score)
 	}
 	lw, rw := 92, 12+7*len(text)
 	return []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="20" role="img" aria-label="post-quantum: %s"><title>post-quantum: %s</title><rect width="%d" height="20" rx="3" fill="#374151"/><rect x="%d" width="%d" height="20" rx="3" fill="%s"/><rect x="%d" width="4" height="20" fill="%s"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="%d" y="14">post-quantum</text><text x="%d" y="14">%s</text></g></svg>`,

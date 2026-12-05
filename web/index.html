@@ -161,6 +161,21 @@ ul.fix code{background:var(--surface)}
 .badge img{display:block}
 .badge textarea{width:100%;font:12px var(--mono);border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px;resize:none;height:56px}
 
+.g-a{--g:var(--ready);--gb:var(--ready-bg)} .g-b{--g:var(--accent);--gb:var(--accent-soft)} .g-c{--g:var(--partial);--gb:var(--partial-bg)} .g-d,.g-f{--g:var(--bad);--gb:var(--bad-bg)}
+.ring .arc{stroke:var(--g,var(--c))}
+.grade{display:inline-grid;place-items:center;min-width:34px;height:24px;padding:0 7px;border-radius:7px;font:800 13px var(--sans);color:var(--g);background:var(--gb);margin-top:6px}
+.bd{display:grid;gap:12px;margin-top:14px}
+.bd .row{display:grid;grid-template-columns:minmax(150px,210px) 1fr auto;gap:14px;align-items:center;font-size:14.5px}
+.bd .nm{font-weight:600}
+.bd .nt{grid-column:1/-1;margin-top:-8px;color:var(--muted);font-size:13px}
+.bd .track{height:10px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.bd .track i{display:block;height:100%;border-radius:6px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bd .pts{font:600 13px var(--mono);color:var(--muted);white-space:nowrap}
+.scale{display:flex;gap:4px;margin-top:16px;font:600 11.5px var(--sans);color:var(--faint)}
+.scale span{flex:1;text-align:center;padding:5px 0;border-radius:6px;background:var(--surface2)}
+.scale span.on{color:var(--g);background:var(--gb);outline:1.5px solid var(--g)}
+@media (max-width:560px){.bd .row{grid-template-columns:1fr auto}.bd .track{grid-column:1/-1;grid-row:2}}
+
 /* landing explainer */
 .landing{margin-top:72px}
 .hndl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
@@ -261,6 +276,7 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
         <div class="chk"><div class="e">📜</div><h4>Certificates and DNSSEC</h4><p>Key types, signatures, expiry and DNSSEC health. Public CAs can't issue post-quantum certificates yet, so these don't affect the verdict.</p></div>
         <div class="chk"><div class="e">⏱️</div><h4>Optional: SSH, NTS, DoT/DoH</h4><p>SSH key exchange on port 22, mail-client ports, DNS over TLS on name servers, and any time server or resolver you name.</p></div>
       </div>
+      <p class="sub" style="margin-top:22px">Every domain gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
       <div class="legend">
         <span class="s-ready"><span class="ic">✓</span>Ready: post-quantum key exchange is used</span>
         <span class="s-partial"><span class="ic">~</span>Partly ready: supported, but not always used</span>
@@ -326,14 +342,16 @@ function counts(sections){
 
 function render(rep){
   const c = counts(rep.sections);
-  const pct = c.total ? c.r / c.total : 0;
+  const sc = rep.score || {value: 0, grade: "F", breakdown: []};
+  const gcls = "g-" + sc.grade.charAt(0).toLowerCase();
+  const pct = sc.value / 100;
   const C = 2 * Math.PI * 62;
-  let h = `<div class="verdict s-${esc(rep.overall)}">
+  let h = `<div class="verdict s-${esc(rep.overall)} ${gcls}">
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
-      <div class="mid"><b>${c.r}<span style="font-size:20px;color:var(--faint)">/${c.total}</span></b><span>connections use post-quantum</span></div></div>
+      <div class="mid"><b id="scoreNum">0</b><span>out of 100</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
       <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>
-      <div class="meta">Checked ${esc(new Date(rep.checked_at).toLocaleString())}${c.p ? ` · ${c.p} support it but don't use it by default` : ""}</div>
+      <div class="meta">${c.r} of ${c.total} connections use post-quantum key exchange${c.p ? ` · ${c.p} support it but don't use it by default` : ""} · Checked ${esc(new Date(rep.checked_at).toLocaleString())}</div>
       <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn" href="/api/check?${esc(apiQuery(rep))}" target="_blank" rel="noopener">JSON</a></div>
     </div></div>`;
 
@@ -345,6 +363,14 @@ function render(rep){
     const n = s.status === "na" ? esc(s.items[0]?.summary?.split(".")[0] || "Not present") : `${ok} of ${items.length} ready`;
     return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}${s.counted ? "" : " · for information"}</span>${items.length ? `<span class="meter">${bars}</span>` : ""}</a>`;
   }).join("") + `</div>`;
+
+  // score breakdown
+  if ((sc.breakdown || []).length) {
+    const bands = [["F", 0], ["D", 30], ["C", 50], ["B", 70], ["A", 85], ["A+", 95]];
+    h += `<div class="card ${gcls}"><h3>Readiness score: ${sc.value}/100</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Key exchange carries the most weight, because recorded traffic is the risk today. Parts that don't apply to this domain are left out and the score is scaled to 100.</p><div class="bd">` +
+      sc.breakdown.map(p => { const f = p.max ? p.points / p.max : 0; const col = f >= .85 ? "var(--ready)" : f >= .5 ? "var(--partial)" : "var(--bad)"; return `<div class="row"><span class="nm">${esc(p.name)}</span><span class="track"><i data-w="${(f * 100).toFixed(1)}" style="background:${col}"></i></span><span class="pts">${+p.points.toFixed(1)} / ${p.max}</span><span class="nt">${esc(p.note)}</span></div>`; }).join("") +
+      `</div><div class="scale">${bands.map(([g, min], i) => `<span class="${sc.grade === g ? "on" : ""}">${g} ${min}${i < bands.length - 1 ? "–" + (bands[i + 1][1] - 1) : "+"}</span>`).join("")}</div></div>`;
+  }
 
   // what to fix first
   const fixes = new Map();
@@ -395,7 +421,13 @@ function render(rep){
   const r = $("#report");
   r.innerHTML = h;
   r.hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => { const a = $("#arc"); if (a) a.setAttribute("stroke-dasharray", `${(C * pct).toFixed(1)} ${C}`); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const a = $("#arc"); if (a) a.setAttribute("stroke-dasharray", `${(C * pct).toFixed(1)} ${C}`);
+    r.querySelectorAll(".bd .track i").forEach(i => i.style.width = i.dataset.w + "%");
+    const num = $("#scoreNum"), t0 = performance.now();
+    const tick = now => { const k = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(sc.value * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
   $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied ✓"; };
   $("#again").onclick = () => run(rep.domain, true);
   r.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", ev => {
@@ -447,7 +479,7 @@ async function run(domain, fresh){
     render(j);
     const u = new URL(location.href); u.search = ""; u.searchParams.set("d", j.domain);
     history.replaceState(null, "", u);
-    document.title = `${j.domain}: ${LABEL[j.overall] || ""} · PQ Ready`;
+    document.title = `${j.domain}: ${j.score ? j.score.value + "/100" : LABEL[j.overall] || ""} · PQ Ready`;
     $("#report").scrollIntoView({behavior: "smooth", block: "start"});
   } catch (e) {
     clearInterval(timer);
