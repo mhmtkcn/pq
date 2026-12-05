@@ -10,10 +10,12 @@ import (
 	"embed"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -42,6 +44,47 @@ func normalizeDomain(in string) (string, bool) {
 		return "", false
 	}
 	return d, true
+}
+
+// normalizeHost is normalizeDomain without dropping a leading "www.".
+func normalizeHost(in string) (string, bool) {
+	d := strings.TrimSpace(strings.ToLower(in))
+	for _, p := range []string{"https://", "http://"} {
+		d = strings.TrimPrefix(d, p)
+	}
+	if i := strings.IndexAny(d, "/?#:@"); i >= 0 {
+		d = d[:i]
+	}
+	d = strings.TrimSuffix(d, ".")
+	if len(d) > 253 || !domainRe.MatchString(d) {
+		return "", false
+	}
+	return d, true
+}
+
+// optionsFrom reads the check options from a request's query string.
+// Subdomains are on unless subdomains=0; the port probes are opt-in.
+func optionsFrom(q url.Values) (Options, string) {
+	opt := Options{Subdomains: q.Get("subdomains") != "0", Extended: q.Get("extended") == "1"}
+	if h := q.Get("nts"); h != "" {
+		n, ok := normalizeHost(h)
+		if !ok {
+			return opt, "The time server doesn't look like a host name."
+		}
+		opt.NTSHost = n
+	}
+	if h := q.Get("resolver"); h != "" {
+		n, ok := normalizeHost(h)
+		if !ok {
+			return opt, "The resolver doesn't look like a host name."
+		}
+		opt.Resolver = n
+	}
+	return opt, ""
+}
+
+func cacheKey(d string, o Options) string {
+	return fmt.Sprintf("%s|%v|%v|%s|%s", d, o.Subdomains, o.Extended, o.NTSHost, o.Resolver)
 }
 
 // ---- small per-IP rate limiter and result cache ----
@@ -147,7 +190,14 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]string{"error": "That doesn't look like a domain name. Try something like example.com."})
 			return
 		}
-		if rep := cch.get(d); rep != nil {
+		opt, bad := optionsFrom(r.URL.Query())
+		if bad != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": bad})
+			return
+		}
+		key := cacheKey(d, opt)
+		if rep := cch.get(key); rep != nil {
 			json.NewEncoder(w).Encode(rep)
 			return
 		}
@@ -156,11 +206,34 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]string{"error": "Too many checks from your address. Please wait a minute."})
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
 		defer cancel()
-		rep := checker.Check(ctx, d)
-		cch.put(d, rep, 10*time.Minute)
+		rep := checker.Check(ctx, d, opt)
+		cch.put(key, rep, 10*time.Minute)
+		if opt == (Options{Subdomains: true}) {
+			cch.put(d, rep, 24*time.Hour) // what the badge shows
+		}
 		json.NewEncoder(w).Encode(rep)
+	})
+
+	// GET /badge/example.com.svg — a small badge with the last default check
+	// of the domain. It never starts a check, so it can't be used to scan.
+	mux.HandleFunc("GET /badge/{file}", func(w http.ResponseWriter, r *http.Request) {
+		d, ok := normalizeDomain(strings.TrimSuffix(r.PathValue("file"), ".svg"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		st := "unknown"
+		if rep := cch.get(d); rep != nil {
+			st = rep.Overall
+		}
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("Cache-Control", "max-age=3600")
+		if *corsOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		w.Write(badgeSVG(st))
 	})
 
 	useTLS := *certFile != ""
@@ -168,7 +241,7 @@ func main() {
 		Addr:              *addr,
 		Handler:           securityHeaders(mux, useTLS),
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      70 * time.Second,
 	}
 	if !useTLS {
 		log.Printf("pqready listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
@@ -199,4 +272,20 @@ func securityHeaders(h http.Handler, https bool) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:")
 		h.ServeHTTP(w, r)
 	})
+}
+
+// badgeSVG draws a flat two-part badge: "post-quantum" and the verdict.
+func badgeSVG(status string) []byte {
+	v := map[string][2]string{
+		StReady:    {"ready", "#137a4b"},
+		StPartial:  {"partly ready", "#9a6200"},
+		StNotReady: {"not ready", "#b3261e"},
+	}[status]
+	text, color := v[0], v[1]
+	if text == "" {
+		text, color = "not checked", "#6b7280"
+	}
+	lw, rw := 92, 12+7*len(text)
+	return []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="20" role="img" aria-label="post-quantum: %s"><title>post-quantum: %s</title><rect width="%d" height="20" rx="3" fill="#374151"/><rect x="%d" width="%d" height="20" rx="3" fill="%s"/><rect x="%d" width="4" height="20" fill="%s"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="%d" y="14">post-quantum</text><text x="%d" y="14">%s</text></g></svg>`,
+		lw+rw, text, text, lw+rw, lw, rw, color, lw, color, lw/2, lw+rw/2, text))
 }

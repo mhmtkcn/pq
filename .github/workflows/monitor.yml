@@ -1,0 +1,30 @@
+name: monitor
+
+# Weekly post-quantum check of your own domains. Put them in a repository
+# variable (Settings -> Secrets and variables -> Actions -> Variables) named
+# PQ_DOMAINS, separated by spaces. Nothing is committed to the repository.
+# A run fails when any domain is not fully ready, and GitHub emails you about
+# failed scheduled runs.
+on:
+  schedule:
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    if: vars.PQ_DOMAINS != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check
+        env:
+          DOMAINS: ${{ vars.PQ_DOMAINS }}
+        run: |
+          go build -o pqready .
+          ./pqready check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"

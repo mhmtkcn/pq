@@ -4,17 +4,43 @@ Type in a domain and find out whether its website, email and DNS are ready for
 post-quantum cryptography. Works as a website or as a command-line script.
 One Go binary, no dependencies outside the standard library.
 
+## Post-quantum status
+
+**Ready.** PQ Ready's own website and API are served over TLS 1.3 with the
+hybrid X25519 + ML-KEM-768 key exchange, and it checks itself with the same
+test it runs on everyone else.
+
+Not post-quantum yet: the TLS certificate signature (ECDSA or RSA, until public
+certificate authorities issue post-quantum certificates).
+
 ## What it checks
 
-| Service | How | Counts toward verdict |
+| Check | How | Counts toward verdict |
 |---|---|---|
-| Website | TLS handshake to `domain:443` and `www.domain:443`, once offering **only** `X25519MLKEM768`, once offering classical groups | Yes |
-| Email | Same test over SMTP STARTTLS on port 25, for up to 3 MX hosts | Yes |
-| DNS | DNSKEY algorithms and the resolver's AD flag | No (no PQ DNSSEC algorithm exists yet) |
+| Website | TLS to `domain:443` and `www.domain:443` like a browser (post-quantum and classical offered together), plus one handshake offering **only** `X25519MLKEM768`. Supported but not chosen = partly ready | Yes |
+| Website extras | ML-KEM-1024 for CNSA 2.0 (pure and P-384 hybrid), TLS 1.0/1.1, HSTS, server software and CDN | Shown, with fixes |
+| Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first | Yes (on by default) |
+| Email | STARTTLS on port 25 for up to 3 MX hosts, same tests | Yes |
+| Email downgrade protection | MTA-STS policy mode and DNSSEC-validated DANE TLSA | Warning |
+| DNS | DNSSEC algorithms, chain of trust, smallest RSA key, SHA-1 algorithms, NSEC3 iterations | No (no PQ DNSSEC algorithm exists yet) |
+| SSH *(opt-in)* | Key exchanges offered on port 22 (`mlkem768x25519-sha256`, `sntrup761x25519`) | Yes |
+| Email clients *(opt-in)* | IMAPS, POP3S, submission (465/587) from SRV records, your mail provider, or `imap.`/`smtp.`/`mail.` | Yes |
+| Name servers *(opt-in)* | DNS over TLS on port 853 (RFC 9539) | No |
+| Time server *(named host)* | NTS key establishment on port 4460 | Yes |
+| DNS resolver *(named host)* | DNS over TLS (853) and DNS over HTTPS (`/dns-query`) | Yes |
 
-If the PQ-only handshake succeeds, that endpoint is protected against
-harvest-now, decrypt-later. The classical handshake supplies the TLS version,
-cipher and certificate details.
+ML-KEM-1024 is tested with a hand-built TLS 1.3 ClientHello that offers one
+group and no key share: a server that supports it must answer with a
+HelloRetryRequest naming it. That covers groups Go's TLS client doesn't
+implement, without completing a handshake.
+
+Every problem comes with a fix for the software it detects: nginx, Apache,
+IIS, Caddy, Postfix, Exim, Exchange or OpenSSH, or "ask your CDN or mail
+provider" when someone else runs the TLS. Risks that don't change the key
+exchange verdict, such as strippable STARTTLS, are listed as warnings.
+
+The probes beyond web, email and DNS are opt-in because they touch more
+ports. Nothing logs in or sends mail.
 
 ## Run it as a script
 
@@ -23,7 +49,13 @@ go build -o pqready .
 ./pqready check example.com
 ./pqready check -format markdown example.com example.org
 ./pqready check -format json example.com > report.json
+./pqready check -format csv -extended example.com example.org > report.csv
+./pqready check -nts time.example.com -resolver dns.example.com example.com
 ```
+
+Flags: `-subdomains=false` skips the certificate logs, `-extended` adds SSH,
+email-client ports and DNS over TLS on the name servers, `-nts HOST` and
+`-resolver HOST` test a time server and a resolver.
 
 Exit code is 0 when every domain is ready, 1 when any isn't, 2 when a domain
 couldn't be checked at all. That makes it easy to drop into cron or CI.
@@ -35,6 +67,14 @@ results appear on the run's summary page. A `report.json` is attached too.
 
 Email checks need outbound port 25. GitHub's runners allowed it in testing,
 but if a run shows "Couldn't check" for email, run pqready on your own server.
+
+## Watch your own domains every week
+
+Add a repository variable named `PQ_DOMAINS` (Settings → Secrets and variables
+→ Actions → Variables) with your domains, separated by spaces. The `monitor`
+workflow checks them every Monday and fails when any isn't fully ready, and
+GitHub emails you about failed scheduled runs. Your domain list stays out of
+the code.
 
 ## Run it as a website
 
@@ -66,13 +106,20 @@ Flags for `serve`:
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
 
+API: `GET /api/check?domain=example.com`, with `subdomains=0`, `extended=1`,
+`nts=HOST` and `resolver=HOST` as options.
+
+Badge: `GET /badge/example.com.svg` shows the latest standard check of that
+domain. It never starts a check itself.
+
 Docker: `docker build -t pqready . && docker run -p 8080:8080 pqready`
 
 ## Deployment notes
 
 - **Outbound port 25 must be open** for the email check. AWS, GCP, Azure and
   most home ISPs block it.
-- Needs Go 1.24 or newer (that's when `X25519MLKEM768` landed in `crypto/tls`).
+- Needs Go 1.25 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated).
+- The subdomain check reads https://crt.sh and https://api.certspotter.com, so the server needs outbound HTTPS to them.
 - DNSSEC lookups go to Google (8.8.8.8) and Quad9 (9.9.9.9).
 - Every outbound connection is refused if it resolves to a private or reserved
   address, so the tool can't be pointed at your internal network.
@@ -83,8 +130,10 @@ Docker: `docker build -t pqready . && docker run -p 8080:8080 pqready`
 go test ./...
 ```
 
-The tests start local TLS and SMTP servers with and without ML-KEM support and
-check that each one is classified correctly. They also check that pqready's own
+The tests start local TLS, SMTP and SSH servers with and without ML-KEM
+support, including one that supports it but prefers classical, and check that
+each one is classified correctly. They check the hand-built ClientHello against
+Go's TLS 1.3 server, fuzz the ServerHello parser, and check the fix advice. They also check that pqready's own
 HTTPS server accepts post-quantum key exchange.
 
 ## License

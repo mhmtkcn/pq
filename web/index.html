@@ -58,6 +58,19 @@ footer{margin-top:40px;font-size:13px;color:var(--muted)}
 footer a,.explain a{color:var(--accent)}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
+.opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--muted)}
+.opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.opts input[type=checkbox]{flex:none;width:16px;height:16px;padding:0;accent-color:var(--accent)}
+details.more{margin-top:8px;font-size:14px;color:var(--muted)}
+details.more summary{cursor:pointer}
+details.more .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+details.more input{flex:1 1 220px;padding:9px 12px;font-size:14px}
+.warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--partial-bg);color:var(--partial);font-size:14px}
+.fix{margin:10px 0 0;padding:10px 12px 10px 30px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 8px 8px 0;font-size:14px}
+.fix li{margin:3px 0}
+.fix code{font-size:12.5px;background:var(--surface);padding:1px 4px;border-radius:4px}
+.badge{margin-top:16px;font-size:13px;color:var(--muted)}
+.badge code{display:block;margin-top:6px;padding:8px 10px;background:var(--bg);border-radius:8px;font-size:12px;overflow-wrap:anywhere}
 @media (max-width:520px){dl{grid-template-columns:1fr} dt{margin-top:6px}}
 </style>
 </head>
@@ -70,18 +83,35 @@ footer a,.explain a{color:var(--accent)}
     <input id="d" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Domain name">
     <button id="b" type="submit">Check</button>
   </form>
+  <div class="opts">
+    <label><input type="checkbox" id="o-subs" checked> Subdomains from certificate logs</label>
+    <label><input type="checkbox" id="o-ext"> Also probe SSH, mail-client ports and name servers</label>
+  </div>
+  <details class="more">
+    <summary>Also test a time server or a DNS resolver</summary>
+    <div class="row">
+      <input id="o-nts" placeholder="NTS time server, e.g. time.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="NTS time server">
+      <input id="o-res" placeholder="DoT/DoH resolver, e.g. dns.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="DNS resolver">
+    </div>
+  </details>
   <div id="err" class="err" role="alert"></div>
   <div id="out" aria-live="polite"></div>
 
   <section class="explain">
     <h4>What we check</h4>
-    <p><strong>Website.</strong> We open two TLS connections to the domain and to www. One offers only the hybrid post-quantum key exchange X25519MLKEM768; the other offers classical options. If the first one works, the site is protected.</p>
+    <p><strong>Website.</strong> We connect to the domain and to www like a browser would, offering post-quantum and classical key exchange together, and see which one the server picks. A second connection offers only the hybrid post-quantum X25519MLKEM768, to tell "not supported" apart from "supported but not preferred".</p>
     <p><strong>Email.</strong> We do the same through STARTTLS on port 25 for up to three mail servers from your MX records.</p>
-    <p><strong>DNS.</strong> We read your DNSSEC keys. No post-quantum DNSSEC algorithm is in production yet, so this is shown for context and doesn't affect the verdict.</p>
+    <p><strong>Subdomains.</strong> We read public Certificate Transparency logs and test up to ten subdomains, login, API, VPN and mail names first. That's often where the sensitive traffic is.</p>
+    <p><strong>Does it prefer post-quantum?</strong> Browsers offer post-quantum and classical key exchange together. Some servers support post-quantum but still pick classical, so we test that too and mark it "partly ready".</p>
+    <p><strong>Can encryption be stripped?</strong> For email we check MTA-STS and DANE. Without one of them, an attacker can remove STARTTLS and read mail in the clear, post-quantum or not. For websites we check HSTS and whether TLS 1.0/1.1 are still on.</p>
+    <p><strong>CNSA 2.0.</strong> We test whether the site also accepts ML-KEM-1024 (pure or with P-384), which the NSA's CNSA 2.0 requires. This is shown for information.</p>
+    <p><strong>DNS.</strong> We read your DNSSEC keys and flag what's weak today: SHA-1 algorithms, short RSA keys and NSEC3 iteration counts. No post-quantum DNSSEC algorithm is in production yet, so this doesn't affect the verdict.</p>
+    <p><strong>Opt-in probes.</strong> If you tick the box, we also read the key exchanges your SSH server offers on port 22, test your IMAP, POP3 and submission servers, and check whether your name servers offer DNS over TLS. You can also name a time server (NTS) or a DNS resolver (DoT and DoH) to test.</p>
+    <p><strong>How to fix it.</strong> For each problem we show what to change, for the software we detect (nginx, Apache, IIS, Caddy, Postfix, Exim, Exchange, OpenSSH) or your CDN or mail provider.</p>
     <h4>Why key exchange comes first</h4>
     <p>Someone can record encrypted traffic today and decrypt it once a large enough quantum computer exists. That's called harvest now, decrypt later. The fix is post-quantum key exchange, and it's deployable now. Certificates and signatures matter too, but a signature can't be forged after the fact, so they're a later step.</p>
     <h4>What we don't do</h4>
-    <p>We don't send email, log in, or test anything beyond a TLS handshake. Results are cached for ten minutes.</p>
+    <p>We don't send email or log in. Each test is a TLS handshake, the start of an SMTP or SSH conversation, or a DNS lookup. Results are cached for ten minutes.</p>
   </section>
 
   <footer>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under the <a href="https://github.com/mhmtkcn/pqready">Apache 2.0 license</a>.</footer>
@@ -91,11 +121,15 @@ footer a,.explain a{color:var(--accent)}
 const $ = s => document.querySelector(s);
 const label = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// fix text uses `backticks` for config; show them as code, everything else escaped
+const code = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const pill = st => `<span class="pill ${esc(st)}">${esc(label[st] || st)}</span>`;
 
 function render(r){
-  const order = ["Key exchange","TLS version","Cipher","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Provider","DNSSEC","Algorithm","Chain of trust","Name servers"];
-  let h = `<div class="verdict">${pill(r.overall)}<h2>${esc(r.domain)}</h2><p>${esc(r.headline)}</p></div>`;
+  const order = ["Key exchange","TLS version","Cipher","CNSA 2.0 (ML-KEM-1024)","Old TLS (1.0/1.1)","HSTS","TLS handled by","Server","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Provider","MTA-STS","DANE (TLSA)","DNSSEC","Algorithm","Smallest RSA key","Denial of existence","Chain of trust","Name servers"];
+  let h = `<div class="verdict">${pill(r.overall)}<h2>${esc(r.domain)}</h2><p>${esc(r.headline)}</p>`;
+  for (const w of (r.warnings || [])) h += `<p class="warn">${esc(w)}</p>`;
+  h += `</div>`;
   for (const s of r.sections){
     h += `<div class="section"><header><h3>${esc(s.title)}</h3>${pill(s.status)}</header><p class="why">${esc(s.why)}</p>`;
     for (const it of s.items){
@@ -103,11 +137,14 @@ function render(r){
       const f = it.facts || {};
       const keys = Object.keys(f).sort((a,b)=>{const i=order.indexOf(a),j=order.indexOf(b);return (i<0?99:i)-(j<0?99:j)});
       if (keys.length){ h += "<dl>" + keys.map(k=>`<dt>${esc(k)}</dt><dd>${esc(f[k])}</dd>`).join("") + "</dl>"; }
+      if ((it.fix || []).length) h += `<ul class="fix">${it.fix.map(x=>`<li>${code(x)}</li>`).join("")}</ul>`;
       h += "</div>";
     }
     h += "</div>";
   }
   h += `<p class="meta">Checked ${esc(new Date(r.checked_at).toLocaleString())}</p>`;
+  const b = location.origin + "/badge/" + encodeURIComponent(r.domain) + ".svg";
+  h += `<div class="badge">Show your result on your own site (updates from the latest standard check):<code>${esc(`<a href="${location.origin}/?d=${r.domain}"><img src="${b}" alt="post-quantum readiness"></a>`)}</code></div>`;
   $("#out").innerHTML = h;
 }
 
@@ -115,7 +152,12 @@ async function run(domain){
   $("#err").textContent = ""; $("#out").innerHTML = "";
   const b = $("#b"); b.disabled = true; b.innerHTML = '<span class="spinner"></span>Checking';
   try{
-    const res = await fetch("/api/check?domain=" + encodeURIComponent(domain));
+    const q = new URLSearchParams({domain});
+    if (!$("#o-subs").checked) q.set("subdomains", "0");
+    if ($("#o-ext").checked) q.set("extended", "1");
+    if ($("#o-nts").value.trim()) q.set("nts", $("#o-nts").value.trim());
+    if ($("#o-res").value.trim()) q.set("resolver", $("#o-res").value.trim());
+    const res = await fetch("/api/check?" + q);
     const j = await res.json();
     if (!res.ok) throw new Error(j.error || "Something went wrong.");
     render(j);

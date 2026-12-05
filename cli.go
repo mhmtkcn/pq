@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -28,10 +29,14 @@ var words = map[string]string{
 // Exit code: 0 all ready, 1 at least one domain not fully ready, 2 bad input or nothing reachable.
 func runCheck(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
-	format := fs.String("format", "text", "output format: text, markdown or json")
+	format := fs.String("format", "text", "output format: text, markdown, json or csv")
+	subs := fs.Bool("subdomains", true, "also test subdomains found in Certificate Transparency logs")
+	extended := fs.Bool("extended", false, "also probe SSH (22), email-client ports and DNS over TLS on the name servers")
+	ntsHost := fs.String("nts", "", "also test this host as an NTS time server")
+	resolver := fs.String("resolver", "", "also test this host as a DoT/DoH resolver")
 	timeout := fs.Duration("timeout", 45*time.Second, "time limit per domain")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json] domain [domain...]")
+		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-nts host] [-resolver host] domain [domain...]")
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)
@@ -41,6 +46,23 @@ func runCheck(args []string) int {
 	}
 
 	checker := NewChecker(true)
+	opt := Options{Subdomains: *subs, Extended: *extended}
+	if *ntsHost != "" {
+		h, ok := normalizeDomain(*ntsHost)
+		if !ok {
+			fmt.Fprintln(os.Stderr, "-nts: not a host name")
+			return 2
+		}
+		opt.NTSHost = h
+	}
+	if *resolver != "" {
+		h, ok := normalizeDomain(*resolver)
+		if !ok {
+			fmt.Fprintln(os.Stderr, "-resolver: not a host name")
+			return 2
+		}
+		opt.Resolver = h
+	}
 	var reports []*Report
 	code := 0
 	for _, raw := range fs.Args() {
@@ -52,7 +74,7 @@ func runCheck(args []string) int {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), *timeout)
-			rep := checker.Check(ctx, d)
+			rep := checker.Check(ctx, d, opt)
 			cancel()
 			reports = append(reports, rep)
 			switch rep.Overall {
@@ -72,6 +94,8 @@ func runCheck(args []string) int {
 		enc.Encode(reports)
 	case "markdown", "md":
 		writeMarkdown(os.Stdout, reports)
+	case "csv":
+		writeCSV(os.Stdout, reports)
 	default:
 		for _, r := range reports {
 			writeText(os.Stdout, r)
@@ -81,8 +105,7 @@ func runCheck(args []string) int {
 }
 
 func sortedFacts(f map[string]string) []string {
-	order := []string{"Key exchange", "TLS version", "Cipher", "Certificate key", "Certificate signed with",
-		"Certificate valid", "Certificate expires", "Provider", "DNSSEC", "Algorithm", "Chain of trust", "Name servers"}
+	order := factOrder
 	rank := func(k string) int {
 		for i, o := range order {
 			if o == k {
@@ -101,12 +124,18 @@ func sortedFacts(f map[string]string) []string {
 
 func writeText(w io.Writer, r *Report) {
 	fmt.Fprintf(w, "\n%s  %s — %s\n   %s\n", icon[r.Overall], r.Domain, words[r.Overall], r.Headline)
+	for _, wn := range r.Warnings {
+		fmt.Fprintf(w, "   ⚠️  %s\n", wn)
+	}
 	for _, s := range r.Sections {
 		fmt.Fprintf(w, "\n  %s %s: %s\n", icon[s.Status], s.Title, words[s.Status])
 		for _, it := range s.Items {
 			fmt.Fprintf(w, "     %s %s\n       %s\n", icon[it.Status], it.Target, it.Summary)
 			for _, k := range sortedFacts(it.Facts) {
 				fmt.Fprintf(w, "       %-24s %s\n", k+":", it.Facts[k])
+			}
+			for _, f := range it.Fix {
+				fmt.Fprintf(w, "       → %s\n", f)
 			}
 		}
 	}
@@ -116,17 +145,30 @@ func writeText(w io.Writer, r *Report) {
 func writeMarkdown(w io.Writer, reports []*Report) {
 	fmt.Fprintln(w, "## Post-quantum readiness")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "| Domain | Overall | Website | Email | DNS |")
-	fmt.Fprintln(w, "|---|---|---|---|---|")
+	cols := sectionColumns(reports)
+	head := []string{"Domain", "Overall"}
+	for _, c := range cols {
+		head = append(head, c.title)
+	}
+	fmt.Fprintf(w, "| %s |\n|%s\n", strings.Join(head, " | "), strings.Repeat("---|", len(head)))
 	for _, r := range reports {
 		cells := []string{r.Domain, icon[r.Overall] + " " + words[r.Overall]}
-		for _, s := range r.Sections {
-			cells = append(cells, icon[s.Status]+" "+words[s.Status])
+		for _, c := range cols {
+			st := StNA
+			for _, s := range r.Sections {
+				if s.ID == c.id {
+					st = s.Status
+				}
+			}
+			cells = append(cells, icon[st]+" "+words[st])
 		}
 		fmt.Fprintf(w, "| %s |\n", strings.Join(cells, " | "))
 	}
 	for _, r := range reports {
 		fmt.Fprintf(w, "\n### %s\n\n%s\n", r.Domain, r.Headline)
+		for _, wn := range r.Warnings {
+			fmt.Fprintf(w, "\n> ⚠️ %s\n", wn)
+		}
 		for _, s := range r.Sections {
 			fmt.Fprintf(w, "\n**%s** — %s %s\n\n", s.Title, icon[s.Status], words[s.Status])
 			for _, it := range s.Items {
@@ -134,8 +176,46 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 				for _, k := range sortedFacts(it.Facts) {
 					fmt.Fprintf(w, "  - %s: %s\n", k, it.Facts[k])
 				}
+				for _, f := range it.Fix {
+					fmt.Fprintf(w, "  - **Fix:** %s\n", f)
+				}
 			}
 		}
 	}
 	fmt.Fprintf(w, "\n_Checked %s UTC_\n", time.Now().UTC().Format("2006-01-02 15:04"))
+}
+
+// factOrder is the order facts are shown in, here and in the web page.
+var factOrder = []string{"Key exchange", "TLS version", "Cipher", "CNSA 2.0 (ML-KEM-1024)", "Old TLS (1.0/1.1)", "HSTS",
+	"TLS handled by", "Server", "Certificate key", "Certificate signed with", "Certificate valid", "Certificate expires",
+	"Provider", "MTA-STS", "DANE (TLSA)", "DNSSEC", "Algorithm", "Smallest RSA key", "Denial of existence", "Chain of trust", "Name servers"}
+
+type column struct{ id, title string }
+
+func sectionColumns(reports []*Report) []column {
+	var cols []column
+	seen := map[string]bool{}
+	for _, r := range reports {
+		for _, s := range r.Sections {
+			if !seen[s.ID] {
+				seen[s.ID] = true
+				cols = append(cols, column{s.ID, s.Title})
+			}
+		}
+	}
+	return cols
+}
+
+// writeCSV writes one row per tested endpoint, for spreadsheets and bulk runs.
+func writeCSV(w io.Writer, reports []*Report) {
+	cw := csv.NewWriter(w)
+	cw.Write([]string{"domain", "overall", "section", "target", "status", "key_exchange", "summary", "fix"})
+	for _, r := range reports {
+		for _, s := range r.Sections {
+			for _, it := range s.Items {
+				cw.Write([]string{r.Domain, r.Overall, s.ID, it.Target, it.Status, it.Facts["Key exchange"], it.Summary, strings.Join(it.Fix, " | ")})
+			}
+		}
+	}
+	cw.Flush()
 }

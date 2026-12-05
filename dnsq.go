@@ -188,3 +188,114 @@ func queryDNSKEY(ctx context.Context, zone string) (dnskeyResult, error) {
 	}
 	return dnskeyResult{}, lastErr
 }
+
+type rr struct {
+	typ  uint16
+	data []byte
+}
+
+type rrResult struct {
+	records   []rr
+	validated bool
+	rcode     int
+}
+
+// parseRRs returns the answer records of a response, for any type.
+func parseRRs(msg []byte, id uint16) (rrResult, bool, error) {
+	var r rrResult
+	if len(msg) < 12 || binary.BigEndian.Uint16(msg) != id {
+		return r, false, errors.New("bad response")
+	}
+	flags := binary.BigEndian.Uint16(msg[2:])
+	if flags&0x0200 != 0 {
+		return r, true, nil
+	}
+	r.rcode = int(flags & 0xF)
+	r.validated = flags&0x0020 != 0
+	qd := int(binary.BigEndian.Uint16(msg[4:]))
+	an := int(binary.BigEndian.Uint16(msg[6:]))
+	off := 12
+	var err error
+	for i := 0; i < qd; i++ {
+		if off, err = skipName(msg, off); err != nil {
+			return r, false, err
+		}
+		off += 4
+	}
+	for i := 0; i < an; i++ {
+		if off, err = skipName(msg, off); err != nil {
+			return r, false, err
+		}
+		if off+10 > len(msg) {
+			return r, false, errors.New("truncated record")
+		}
+		typ := binary.BigEndian.Uint16(msg[off:])
+		rdlen := int(binary.BigEndian.Uint16(msg[off+8:]))
+		off += 10
+		if off+rdlen > len(msg) {
+			return r, false, errors.New("truncated rdata")
+		}
+		r.records = append(r.records, rr{typ: typ, data: msg[off : off+rdlen]})
+		off += rdlen
+	}
+	return r, false, nil
+}
+
+// queryRRs asks a public validating resolver for name/qtype.
+func queryRRs(ctx context.Context, name string, qtype uint16) (rrResult, error) {
+	var lastErr error
+	for _, srv := range resolvers {
+		q, id, err := buildQuery(name, qtype)
+		if err != nil {
+			return rrResult{}, err
+		}
+		resp, err := exchange(ctx, srv, q, false)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		r, trunc, err := parseRRs(resp, id)
+		if trunc {
+			if resp, err = exchange(ctx, srv, q, true); err == nil {
+				r, _, err = parseRRs(resp, id)
+			}
+		}
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return r, nil
+	}
+	return rrResult{}, lastErr
+}
+
+// rsaBits returns the modulus size of an RSA DNSKEY public key (RFC 3110).
+func rsaBits(key []byte) int {
+	if len(key) < 1 {
+		return 0
+	}
+	el := int(key[0])
+	off := 1
+	if el == 0 {
+		if len(key) < 3 {
+			return 0
+		}
+		el = int(binary.BigEndian.Uint16(key[1:]))
+		off = 3
+	}
+	mod := key[off+el:]
+	if off+el > len(key) || len(mod) == 0 {
+		return 0
+	}
+	for len(mod) > 0 && mod[0] == 0 {
+		mod = mod[1:]
+	}
+	if len(mod) == 0 {
+		return 0
+	}
+	bits := len(mod) * 8
+	for b := mod[0]; b&0x80 == 0; b <<= 1 {
+		bits--
+	}
+	return bits
+}

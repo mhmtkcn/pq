@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/smtp"
 	"sort"
 	"strings"
 	"sync"
@@ -36,6 +35,7 @@ type Item struct {
 	Status  string            `json:"status"`
 	Summary string            `json:"summary"`
 	Facts   map[string]string `json:"facts,omitempty"`
+	Fix     []string          `json:"fix,omitempty"` // what to change, most important first
 }
 
 type Section struct {
@@ -51,6 +51,8 @@ type Report struct {
 	CheckedAt time.Time `json:"checked_at"`
 	Overall   string    `json:"overall"`
 	Headline  string    `json:"headline"`
+	Warnings  []string  `json:"warnings,omitempty"` // risks that don't change the key-exchange verdict
+	Options   Options   `json:"options"`
 	Sections  []Section `json:"sections"`
 }
 
@@ -97,17 +99,62 @@ func publicIP(ip net.IP) bool {
 }
 
 // Check runs every probe for the domain in parallel and assembles the report.
-func (c *Checker) Check(ctx context.Context, domain string) *Report {
-	rep := &Report{Domain: domain, CheckedAt: time.Now().UTC()}
-	var web, mail, dns Section
+func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report {
+	rep := &Report{Domain: domain, CheckedAt: time.Now().UTC(), Options: opt}
+	var web, subs, mail, clients, dns, nst, ssh, nts, res Section
 	var wg sync.WaitGroup
-	wg.Add(3)
-	go func() { defer wg.Done(); web = c.checkWeb(ctx, domain) }()
-	go func() { defer wg.Done(); mail = c.checkMail(ctx, domain) }()
-	go func() { defer wg.Done(); dns = c.checkDNS(ctx, domain) }()
+	run := func(f func()) { wg.Add(1); go func() { defer wg.Done(); f() }() }
+	run(func() { web = c.checkWeb(ctx, domain) })
+	if opt.Subdomains {
+		run(func() { subs = c.checkSubdomains(ctx, domain) })
+	}
+	run(func() {
+		var mx []string
+		mail, mx = c.checkMail(ctx, domain)
+		if opt.Extended && mail.Status != StNA {
+			clients = c.checkMailClients(ctx, domain, mx)
+		}
+	})
+	run(func() {
+		var ns []string
+		dns, ns = c.checkDNS(ctx, domain)
+		if opt.Extended {
+			nst = c.checkNSTransport(ctx, ns)
+		}
+	})
+	if opt.Extended {
+		run(func() { ssh = c.checkSSH(ctx, domain) })
+	}
+	if opt.NTSHost != "" {
+		run(func() { nts = c.checkNTS(ctx, opt.NTSHost) })
+	}
+	if opt.Resolver != "" {
+		run(func() { res = c.checkResolver(ctx, opt.Resolver) })
+	}
 	wg.Wait()
-	rep.Sections = []Section{web, mail, dns}
-	rep.Overall, rep.Headline = verdict(web, mail)
+	counted := []Section{web}
+	rep.Sections = []Section{web}
+	for _, s := range []Section{subs, mail, clients, ssh, nts, res} {
+		if s.ID != "" {
+			rep.Sections = append(rep.Sections, s)
+			counted = append(counted, s)
+		}
+	}
+	rep.Sections = append(rep.Sections, dns)
+	if nst.ID != "" {
+		rep.Sections = append(rep.Sections, nst)
+	}
+	rep.Overall, rep.Headline = verdict(counted...)
+	for _, it := range mail.Items {
+		if it.Target == "Downgrade protection" && it.Status != StReady {
+			rep.Warnings = append(rep.Warnings, "Email: nothing forces sending servers to use TLS (no MTA-STS in enforce mode or DANE), so an attacker on the path can strip encryption entirely.")
+		}
+	}
+	for _, it := range web.Items {
+		if it.Facts["Old TLS (1.0/1.1)"] == "Accepted" {
+			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" still accepts TLS 1.0/1.1.")
+		}
+	}
 	return rep
 }
 
@@ -132,7 +179,7 @@ func verdict(sections ...Section) (string, string) {
 	}
 	switch {
 	case tested == 0:
-		return StError, "We couldn't reach any web or mail service on this domain."
+		return StError, "We couldn't reach any service on this domain that uses TLS."
 	case notReady == 0:
 		return StReady, "Traffic to this domain is protected with post-quantum key exchange."
 	case ready == 0:
@@ -176,47 +223,47 @@ func rollup(items []Item) string {
 type tlsProbe struct {
 	pq       bool
 	pqErr    error
-	classic  *tls.ConnectionState
+	classic  *tls.ConnectionState // browser-like handshake
 	classErr error
+	banner   string // SMTP greeting, for STARTTLS probes
+}
+
+// preferred reports whether the server chose post-quantum key exchange when
+// offered both post-quantum and classical groups, as browsers do.
+func (p tlsProbe) preferred() bool {
+	return p.classic != nil && p.classic.CurveID == tls.X25519MLKEM768
 }
 
 // handshake opens a fresh connection (plain TLS, or SMTP STARTTLS) and
 // performs a TLS handshake with the given config.
 func (c *Checker) handshake(ctx context.Context, host, port string, starttls bool, cfg *tls.Config) (*tls.ConnectionState, error) {
+	st, _, err := c.handshakeB(ctx, host, port, starttls, cfg)
+	return st, err
+}
+
+func (c *Checker) handshakeB(ctx context.Context, host, port string, starttls bool, cfg *tls.Config) (*tls.ConnectionState, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	conn, err := c.dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer conn.Close()
 	if dl, ok := ctx.Deadline(); ok {
 		conn.SetDeadline(dl)
 	}
-	if !starttls {
-		tc := tls.Client(conn, cfg)
-		if err := tc.HandshakeContext(ctx); err != nil {
-			return nil, err
+	var banner string
+	if starttls {
+		if banner, err = smtpStartTLS(conn); err != nil {
+			return nil, banner, err
 		}
-		st := tc.ConnectionState()
-		return &st, nil
 	}
-	sc, err := smtp.NewClient(conn, host)
-	if err != nil {
-		return nil, fmt.Errorf("smtp greeting: %w", err)
+	tc := tls.Client(conn, cfg)
+	if err := tc.HandshakeContext(ctx); err != nil {
+		return nil, banner, err
 	}
-	if err := sc.Hello("pqready.check"); err != nil {
-		return nil, fmt.Errorf("smtp EHLO: %w", err)
-	}
-	if ok, _ := sc.Extension("STARTTLS"); !ok {
-		return nil, errNoStartTLS
-	}
-	if err := sc.StartTLS(cfg); err != nil {
-		return nil, err
-	}
-	st, _ := sc.TLSConnectionState()
-	sc.Quit()
-	return &st, nil
+	st := tc.ConnectionState()
+	return &st, banner, nil
 }
 
 var errNoStartTLS = errors.New("server does not offer STARTTLS")
@@ -230,7 +277,7 @@ func (c *Checker) probe(ctx context.Context, host, port string, starttls bool) t
 		// Offer ONLY the hybrid X25519 + ML-KEM-768 group. If the server
 		// doesn't support it, the handshake fails; if it succeeds, the
 		// session key is post-quantum protected.
-		_, p.pqErr = c.handshake(ctx, host, port, starttls, &tls.Config{
+		_, _, p.pqErr = c.handshakeB(ctx, host, port, starttls, &tls.Config{
 			ServerName:         host,
 			MinVersion:         tls.VersionTLS13,
 			CurvePreferences:   []tls.CurveID{tls.X25519MLKEM768},
@@ -240,10 +287,12 @@ func (c *Checker) probe(ctx context.Context, host, port string, starttls bool) t
 	}()
 	go func() {
 		defer wg.Done()
-		p.classic, p.classErr = c.handshake(ctx, host, port, starttls, &tls.Config{
+		p.classic, p.banner, p.classErr = c.handshakeB(ctx, host, port, starttls, &tls.Config{
+			// Go's default groups, like a browser: X25519MLKEM768 and X25519
+			// key shares both sent. Which one the server picks shows whether
+			// real visitors get post-quantum protection.
 			ServerName:         host,
 			MinVersion:         tls.VersionTLS10,
-			CurvePreferences:   []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
 			InsecureSkipVerify: true, // validity is checked separately below
 		})
 	}()
@@ -327,10 +376,17 @@ func tlsItem(target, host string, p tlsProbe) Item {
 			}
 		}
 	}
-	if p.pq {
+	if p.pq && (p.classic == nil || p.preferred()) {
 		it.Status = StReady
 		it.Facts["Key exchange"] = "X25519MLKEM768 (hybrid post-quantum)"
-		it.Summary = "Accepts hybrid post-quantum key exchange (X25519 + ML-KEM-768)."
+		it.Summary = "Uses hybrid post-quantum key exchange (X25519 + ML-KEM-768), and prefers it when a browser offers both."
+		if p.classic == nil {
+			it.Summary = "Accepts hybrid post-quantum key exchange (X25519 + ML-KEM-768)."
+		}
+	} else if p.pq {
+		it.Status = StPartial
+		it.Facts["Key exchange"] = "Supports X25519MLKEM768, but chose " + groupName(p.classic.CurveID) + " when offered both"
+		it.Summary = "Supports post-quantum key exchange, but picks a classical group when a browser offers both, so most visitors don't get it."
 	} else {
 		it.Status = StNotReady
 		it.Facts["Key exchange"] = "Classical only"
@@ -366,7 +422,12 @@ func (c *Checker) checkWeb(ctx context.Context, domain string) Section {
 				}
 				return
 			}
-			items[i] = tlsItem(h+":443", h, c.probe(ctx, h, "443", false))
+			p := c.probe(ctx, h, "443", false)
+			it := tlsItem(h+":443", h, p)
+			if it.Status != StError {
+				c.webExtras(ctx, &it, h, p)
+			}
+			items[i] = it
 		}(i, h)
 	}
 	wg.Wait()
@@ -385,7 +446,7 @@ func (c *Checker) checkWeb(ctx context.Context, domain string) Section {
 
 // ---------------- Email ----------------
 
-func (c *Checker) checkMail(ctx context.Context, domain string) Section {
+func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []string) {
 	s := Section{
 		ID:    "mail",
 		Title: "Email (inbound SMTP)",
@@ -395,12 +456,12 @@ func (c *Checker) checkMail(ctx context.Context, domain string) Section {
 	if err != nil && !notFound(err) {
 		s.Status = StError
 		s.Items = []Item{{Target: domain, Status: StError, Summary: "MX lookup failed: " + err.Error()}}
-		return s
+		return s, nil
 	}
 	if len(mxs) == 0 || (len(mxs) == 1 && mxs[0].Host == ".") {
 		s.Status = StNA
 		s.Items = []Item{{Target: domain, Status: StNA, Summary: "No MX records, so this domain doesn't receive email."}}
-		return s
+		return s, nil
 	}
 	sort.Slice(mxs, func(i, j int) bool { return mxs[i].Pref < mxs[j].Pref })
 	if len(mxs) > 3 {
@@ -413,7 +474,14 @@ func (c *Checker) checkMail(ctx context.Context, domain string) Section {
 		go func(i int, host string) {
 			defer wg.Done()
 			host = strings.TrimSuffix(host, ".")
-			it := tlsItem(host+":25", host, c.probe(ctx, host, "25", true))
+			p := c.probe(ctx, host, "25", true)
+			it := tlsItem(host+":25", host, p)
+			if it.Status != StError {
+				mailFix(&it, host, p.banner, p.pq, p.preferred())
+			}
+			if bp := bannerProduct(p.banner); bp != "" && mailProvider(host) == "" {
+				it.Facts["Server"] = bp
+			}
 			it.Facts["Provider"] = mailProvider(host)
 			if it.Facts["Provider"] == "" {
 				delete(it.Facts, "Provider")
@@ -422,9 +490,15 @@ func (c *Checker) checkMail(ctx context.Context, domain string) Section {
 		}(i, mx.Host)
 	}
 	wg.Wait()
-	s.Items = items
 	s.Status = rollup(items)
-	return s
+	var hosts []string
+	for _, mx := range mxs {
+		hosts = append(hosts, strings.TrimSuffix(mx.Host, "."))
+	}
+	// Downgrade protection is reported alongside, but the section status is
+	// about key exchange; a missing policy is raised as a warning instead.
+	s.Items = append(items, c.mailPolicy(ctx, domain, hosts))
+	return s, hosts
 }
 
 func notFound(err error) bool {
@@ -456,7 +530,7 @@ var dnssecAlgs = map[uint8]string{
 	13: "ECDSA P-256", 14: "ECDSA P-384", 15: "Ed25519", 16: "Ed448",
 }
 
-func (c *Checker) checkDNS(ctx context.Context, domain string) Section {
+func (c *Checker) checkDNS(ctx context.Context, domain string) (Section, []string) {
 	s := Section{
 		ID:    "dns",
 		Title: "DNS (DNSSEC)",
@@ -475,6 +549,9 @@ func (c *Checker) checkDNS(ctx context.Context, domain string) Section {
 		it.Facts["Name servers"] = strings.Join(nsNames, ", ")
 	}
 	res, err := queryDNSKEY(ctx, domain)
+	if err == nil && len(res.algs) > 0 {
+		c.dnssecHealth(ctx, domain, &it)
+	}
 	switch {
 	case err != nil:
 		it.Status = StError
@@ -504,5 +581,5 @@ func (c *Checker) checkDNS(ctx context.Context, domain string) Section {
 	}
 	s.Items = []Item{it}
 	s.Status = it.Status
-	return s
+	return s, nsNames
 }
