@@ -30,7 +30,7 @@ jobs:
           ./pqready check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
           ./pqready check -format json $DOMAINS > report.json
           echo
-          echo "> Email checks need outbound port 25. GitHub's runners usually block it, so email may show as \"Couldn't check\" here. Run pqready on your own server for the full email result." >> "$GITHUB_STEP_SUMMARY"
+          echo "> If email shows \"Couldn't check\", outbound port 25 was blocked on this runner. Run pqready on your own server for that part." >> "$GITHUB_STEP_SUMMARY"
           exit 0
       - uses: actions/upload-artifact@v4
         with:

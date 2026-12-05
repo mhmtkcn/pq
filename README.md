@@ -33,8 +33,8 @@ couldn't be checked at all. That makes it easy to drop into cron or CI.
 Go to **Actions → check → Run workflow**, type one or more domains, and the
 results appear on the run's summary page. A `report.json` is attached too.
 
-GitHub's runners usually block outbound port 25, so the email column will
-often say "Couldn't check" there. Website and DNS results are complete.
+Email checks need outbound port 25. GitHub's runners allowed it in testing,
+but if a run shows "Couldn't check" for email, run pqready on your own server.
 
 ## Run it as a website
 
