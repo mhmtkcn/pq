@@ -245,6 +245,38 @@ var ctClient = &http.Client{Timeout: 15 * time.Second}
 
 // ctNames returns names under domain from public CT logs (crt.sh, then
 // SSLMate's Cert Spotter as a fallback).
+type ctResult struct {
+	names []string
+	src   string
+}
+
+// ctNamesCached keeps certificate-log results for hours: they change slowly,
+// and crt.sh and Cert Spotter rate-limit repeated queries. When both fail,
+// the last good list (up to a day old) is used instead of an error.
+func (c *Checker) ctNamesCached(ctx context.Context, domain string) ([]string, string, error) {
+	key := "ct|" + domain
+	var ferr error
+	v := c.cache.do(key, ctTTL, ctStale, func() (any, bool) {
+		names, src, err := ctNames(ctx, domain)
+		if err != nil {
+			ferr = err
+			return nil, false
+		}
+		return ctResult{names, src}, true
+	})
+	if r, ok := v.(ctResult); ok {
+		return r.names, r.src, nil
+	}
+	if old, ok := c.cache.stale(key); ok {
+		r := old.(ctResult)
+		return r.names, r.src + " (saved earlier today)", nil
+	}
+	if ferr == nil {
+		ferr = errors.New("certificate logs unavailable")
+	}
+	return nil, "", ferr
+}
+
 func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 	seen := map[string]bool{}
 	add := func(n string) {
@@ -314,7 +346,7 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 		Title: "Subdomains (from certificate logs)",
 		Why:   "Sensitive traffic often goes to login, API, VPN and mail subdomains rather than the main site. We read public Certificate Transparency logs and test up to " + fmt.Sprint(maxSubdomains) + " of them, sensitive-looking names first.",
 	}
-	names, src, err := ctNames(ctx, domain)
+	names, src, err := c.ctNamesCached(ctx, domain)
 	if err != nil {
 		s.Status = StError
 		s.Items = []Item{{Target: domain, Status: StError, Summary: "The public certificate logs (crt.sh and Cert Spotter) didn't answer. Try again in a few minutes, or untick subdomains."}}

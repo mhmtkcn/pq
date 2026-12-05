@@ -9,6 +9,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -87,33 +88,6 @@ func cacheKey(d string, o Options) string {
 	return fmt.Sprintf("%s|%v|%v|%s|%s|%v", d, o.Subdomains, o.Extended, o.NTSHost, o.Resolver, o.SkipThirdParty)
 }
 
-// ---- small per-IP rate limiter and result cache ----
-
-type limiter struct {
-	mu   sync.Mutex
-	hits map[string][]time.Time
-	max  int
-	win  time.Duration
-}
-
-func (l *limiter) allow(ip string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	keep := l.hits[ip][:0]
-	for _, t := range l.hits[ip] {
-		if now.Sub(t) < l.win {
-			keep = append(keep, t)
-		}
-	}
-	if len(keep) >= l.max {
-		l.hits[ip] = keep
-		return false
-	}
-	l.hits[ip] = append(keep, now)
-	return true
-}
-
 type cacheEntry struct {
 	r   *Report
 	exp time.Time
@@ -161,7 +135,14 @@ func main() {
 	}
 	addr := flag.String("listen", ":8080", "address to listen on")
 	trustProxy := flag.Bool("trust-proxy", false, "use X-Forwarded-For for rate limiting (only behind your own reverse proxy)")
-	perMin := flag.Int("rate", 6, "checks allowed per client IP per minute")
+	perMin := flag.Int("rate", 4, "new checks allowed per client IP per minute (saved results are free)")
+	perHour := flag.Int("hourly", 30, "new checks allowed per client IP per hour")
+	targetHourly := flag.Int("target-hourly", 12, "new checks allowed per target domain (including its subdomains) per hour, from all visitors")
+	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to any one server IP")
+	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
+	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
+	tsSite := flag.String("turnstile-site-key", "", "Cloudflare Turnstile site key: use Turnstile as the CAPTCHA instead of proof of work")
+	tsSecret := flag.String("turnstile-secret", os.Getenv("TURNSTILE_SECRET"), "Cloudflare Turnstile secret (or env TURNSTILE_SECRET)")
 	allowPrivate := flag.Bool("allow-private", false, "allow checking private/loopback addresses (testing only)")
 	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
 	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
@@ -170,20 +151,54 @@ func main() {
 	flag.Parse()
 
 	checker := NewChecker(!*allowPrivate)
-	lim := &limiter{hits: map[string][]time.Time{}, max: *perMin, win: time.Minute}
-	cch := &cache{m: map[string]cacheEntry{}}
-
 	mux := http.NewServeMux()
+	checker.LimitTargets(*targetRate)
+	limMin := newWindowLimiter(*perMin, time.Minute)
+	limHour := newWindowLimiter(*perHour, time.Hour)
+	limTarget := newWindowLimiter(*targetHourly, time.Hour)
+	slots := make(chan struct{}, max(1, *maxConc))
+	var pow *powIssuer
+	if *powBits > 0 {
+		pow = newPowIssuer(min(*powBits, 24))
+	}
+	var ts *turnstile
+	if *tsSite != "" {
+		if *tsSecret == "" {
+			log.Fatal("-turnstile-site-key needs -turnstile-secret (or TURNSTILE_SECRET)")
+		}
+		ts = &turnstile{siteKey: *tsSite, secret: *tsSecret, client: &http.Client{Timeout: 10 * time.Second}}
+	}
+	cors := func(w http.ResponseWriter) {
+		if *corsOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", *corsOrigin)
+			w.Header().Set("Vary", "Origin")
+		}
+	}
+
+	// GET /api/challenge: what the browser must solve before a new check.
+	mux.HandleFunc("GET /api/challenge", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		cors(w)
+		out := map[string]any{}
+		switch {
+		case ts != nil:
+			out["turnstile_site_key"] = ts.siteKey
+		case pow != nil:
+			out["challenge"], out["bits"] = pow.issue(), pow.bits
+		}
+		json.NewEncoder(w).Encode(out)
+	})
+	cch := &cache{m: map[string]cacheEntry{}}
+	reports := newMemo()
+
 	static, _ := fs.Sub(webFS, "web")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
 
 	mux.HandleFunc("GET /api/check", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		if *corsOrigin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", *corsOrigin)
-			w.Header().Set("Vary", "Origin")
-		}
+		cors(w)
 		d, ok := normalizeDomain(r.URL.Query().Get("domain"))
 		if !ok {
 			w.WriteHeader(http.StatusBadRequest)
@@ -196,24 +211,75 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]string{"error": bad})
 			return
 		}
+		// Every visitor shares one result per domain and options for
+		// reportTTL: repeat checks, other visitors and "check again" within
+		// that window cost nothing, and two people checking the same domain
+		// at once share a single scan.
 		key := cacheKey(d, opt)
-		if rep := cch.get(key); rep != nil && r.URL.Query().Get("fresh") != "1" {
-			json.NewEncoder(w).Encode(rep)
+		if v, at, ok := reports.get(key); ok {
+			writeReport(w, v.(*Report), at, true)
 			return
 		}
-		if !lim.allow(clientIP(r, *trustProxy)) {
-			w.WriteHeader(http.StatusTooManyRequests)
-			json.NewEncoder(w).Encode(map[string]string{"error": "Too many checks from your address. Please wait a minute."})
+		fail := func(code int, msg string, extra map[string]any) {
+			w.WriteHeader(code)
+			out := map[string]any{"error": msg}
+			for k, v := range extra {
+				out[k] = v
+			}
+			json.NewEncoder(w).Encode(out)
+		}
+		ip := clientIP(r, *trustProxy)
+		// 1. A person, not a script: Turnstile or proof of work.
+		if ts != nil {
+			if err := ts.verify(r.Context(), r.URL.Query().Get("cf_token"), ip); err != nil {
+				fail(http.StatusPreconditionRequired, "Please complete the CAPTCHA, then check again.", map[string]any{"turnstile_site_key": ts.siteKey})
+				return
+			}
+		} else if pow != nil {
+			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce")); err != nil {
+				fail(http.StatusPreconditionRequired, "This check needs a quick proof of work first ("+err.Error()+").", map[string]any{"challenge": pow.issue(), "bits": pow.bits})
+				return
+			}
+		}
+		// 2. Per visitor.
+		if !limMin.allow(ip) || !limHour.allow(ip) {
+			fail(http.StatusTooManyRequests, "Too many new checks from your address. Saved results still load instantly; new checks open up again in a few minutes.", nil)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
-		defer cancel()
-		rep := checker.Check(ctx, d, opt)
-		cch.put(key, rep, 10*time.Minute)
-		if opt == (Options{Subdomains: true}) {
-			cch.put(d, rep, 24*time.Hour) // what the badge shows
+		res := reports.do(key, reportTTL, 0, func() (any, bool) {
+			// 3. Per target, from all visitors together: a domain and its
+			// subdomains can't be made to absorb more than a few scans an hour.
+			if !limTarget.allow(baseDomain(d)) {
+				return errors.New("This domain has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
+			}
+			// 4. Across the whole checker.
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			case <-time.After(20 * time.Second):
+				return errors.New("The checker is busy right now. Please try again in a minute."), false
+			}
+			// Not tied to this request: a visitor closing the tab shouldn't
+			// cancel a scan that others may be waiting on.
+			ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
+			defer cancel()
+			rep := checker.Check(ctx, d, opt)
+			if opt == (Options{Subdomains: true}) {
+				cch.put(d, rep, 24*time.Hour) // what the badge shows
+			}
+			return rep, true
+		})
+		rep, ok := res.(*Report)
+		if !ok {
+			msg := "The check couldn't run."
+			if e, isErr := res.(error); isErr {
+				msg = e.Error()
+			}
+			fail(http.StatusTooManyRequests, msg, nil)
+			return
 		}
-		json.NewEncoder(w).Encode(rep)
+		_, at, _ := reports.get(key)
+		writeReport(w, rep, at, false)
 	})
 
 	// GET /badge/example.com.svg — a small badge with the last default check
@@ -239,7 +305,7 @@ func main() {
 	useTLS := *certFile != ""
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           securityHeaders(mux, useTLS),
+		Handler:           securityHeaders(mux, useTLS, ts != nil),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      70 * time.Second,
 	}
@@ -262,14 +328,36 @@ func main() {
 	log.Fatal(srv.ListenAndServeTLS("", ""))
 }
 
-func securityHeaders(h http.Handler, https bool) http.Handler {
+// reportTTL is how long a finished check is reused for everyone.
+const reportTTL = 5 * time.Minute
+
+// writeReport adds cache information to the report: whether it came from
+// the cache, how old it is, and how long until a new check can run.
+func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) {
+	if at.IsZero() {
+		at = time.Now()
+	}
+	age := time.Since(at)
+	json.NewEncoder(w).Encode(struct {
+		*Report
+		Cached     bool `json:"cached"`
+		AgeSeconds int  `json:"age_seconds"`
+		RefreshIn  int  `json:"refresh_in_seconds"`
+	}{rep, cached, int(age.Seconds()), int(max(0, (reportTTL - age).Seconds()))})
+}
+
+func securityHeaders(h http.Handler, https, turnstile bool) http.Handler {
+	csp := "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+	if turnstile {
+		csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'"
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if https {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:")
+		w.Header().Set("Content-Security-Policy", csp)
 		h.ServeHTTP(w, r)
 	})
 }

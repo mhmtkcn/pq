@@ -62,28 +62,34 @@ type Report struct {
 type Checker struct {
 	dialer   *net.Dialer
 	resolver *net.Resolver
+	cache    *memo // endpoint results and CT name lists, shared by all checks
+	dest     *destLimiter
 }
 
 var errBlocked = errors.New("address is private or reserved; not tested")
 
 func NewChecker(blockPrivate bool) *Checker {
-	d := &net.Dialer{Timeout: 8 * time.Second}
-	if blockPrivate {
-		// Every outbound connection passes through here, so a domain that
-		// points at internal addresses can't be used to probe our own network.
-		d.Control = func(network, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
+	c := &Checker{resolver: net.DefaultResolver, cache: newMemo()}
+	// Every outbound connection passes through here: a domain that points at
+	// internal addresses can't be used to probe our own network, and no
+	// destination gets more than its share of connections (see LimitTargets).
+	c.dialer = &net.Dialer{Timeout: 8 * time.Second, Control: func(network, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return err
+		}
+		if blockPrivate {
 			ip := net.ParseIP(host)
 			if ip == nil || !publicIP(ip) {
 				return errBlocked
 			}
-			return nil
 		}
-	}
-	return &Checker{dialer: d, resolver: net.DefaultResolver}
+		if !c.dest.allow(host) {
+			return errTargetBusy
+		}
+		return nil
+	}}
+	return c
 }
 
 func publicIP(ip net.IP) bool {
@@ -284,7 +290,25 @@ func (c *Checker) handshakeB(ctx context.Context, host, port string, starttls bo
 
 var errNoStartTLS = errors.New("server does not offer STARTTLS")
 
+// probe runs probeOnce, retrying once on a network hiccup, and caches the
+// outcome per endpoint for a few minutes. Failed probes aren't cached, so
+// the next check tries again.
 func (c *Checker) probe(ctx context.Context, host, port string, starttls bool) tlsProbe {
+	key := fmt.Sprintf("probe|%s|%s|%v", host, port, starttls)
+	return c.cache.do(key, endpointTTL, 0, func() (any, bool) {
+		p := c.probeOnce(ctx, host, port, starttls)
+		if !p.pq && p.classErr != nil && transient(p.classErr) && ctx.Err() == nil {
+			select {
+			case <-time.After(time.Second):
+				p = c.probeOnce(ctx, host, port, starttls)
+			case <-ctx.Done():
+			}
+		}
+		return p, p.pq || p.classErr == nil
+	}).(tlsProbe)
+}
+
+func (c *Checker) probeOnce(ctx context.Context, host, port string, starttls bool) tlsProbe {
 	var p tlsProbe
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -347,6 +371,8 @@ func friendlyErr(err error) string {
 	switch {
 	case err == nil:
 		return ""
+	case errors.Is(err, errTargetBusy):
+		return "Skipped: this server was already tested many times in the last minute, and we limit how hard we knock."
 	case errors.Is(err, errBlocked):
 		return "Points to a private or reserved address, so we didn't test it."
 	case errors.Is(err, errNoStartTLS):
@@ -415,6 +441,17 @@ func tlsItem(target, host string, p tlsProbe) Item {
 	return it
 }
 
+// copyItem returns a copy that can be changed without touching the cached one.
+func copyItem(it Item) Item {
+	f := make(map[string]string, len(it.Facts))
+	for k, v := range it.Facts {
+		f[k] = v
+	}
+	it.Facts = f
+	it.Fix = append([]string(nil), it.Fix...)
+	return it
+}
+
 // ---------------- Web ----------------
 
 func (c *Checker) checkWeb(ctx context.Context, domain string) Section {
@@ -438,12 +475,15 @@ func (c *Checker) checkWeb(ctx context.Context, domain string) Section {
 				}
 				return
 			}
-			p := c.probe(ctx, h, "443", false)
-			it := tlsItem(h+":443", h, p)
-			if it.Status != StError {
-				c.webExtras(ctx, &it, h, p)
-			}
-			items[i] = it
+			v := c.cache.do("web|"+h, endpointTTL, 0, func() (any, bool) {
+				p := c.probe(ctx, h, "443", false)
+				it := tlsItem(h+":443", h, p)
+				if it.Status != StError {
+					c.webExtras(ctx, &it, h, p)
+				}
+				return it, it.Status != StError
+			}).(Item)
+			items[i] = copyItem(v)
 		}(i, h)
 	}
 	wg.Wait()

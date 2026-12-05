@@ -130,8 +130,47 @@ Flags for `serve`:
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
 
-API: `GET /api/check?domain=example.com`, with `subdomains=0`, `thirdparty=0`, `fresh=1` (skip the cache), `extended=1`,
+API: `GET /api/check?domain=example.com`, with `subdomains=0`, `thirdparty=0`, `extended=1`,
 `nts=HOST` and `resolver=HOST` as options.
+
+## Abuse protection
+
+A public checker opens connections to whatever domain someone types in, so
+it must not become a way to flood someone else's servers. Saved results
+are always free; the limits below apply only to new scans.
+
+- **Shared results.** A finished check is reused by every visitor for
+  5 minutes, and identical checks running at the same time share one scan.
+- **Per target server.** Every outbound connection goes through one
+  limiter: at most `-target-rate` (default 40) connections a minute to any
+  single IP address, whatever names point at it and however many checks
+  run. Probes over the limit are skipped and reported as skipped.
+- **Per target domain.** At most `-target-hourly` (default 12) new checks
+  an hour per registered domain, subdomains included, from all visitors.
+- **Per visitor.** `-rate` (default 4) new checks a minute and `-hourly`
+  (default 30) an hour per client IP.
+- **Whole checker.** At most `-max-concurrent` (default 6) scans at once;
+  others wait up to 20 seconds, then get "busy".
+- **CAPTCHA.** New checks need proof that a person asked. By default
+  that's a proof-of-work puzzle (`-pow-bits`, default 18): the page solves
+  it in well under a second, it needs no third-party service and tracks
+  nobody, and each puzzle works once. To use Cloudflare Turnstile instead,
+  pass `-turnstile-site-key` and `-turnstile-secret` (or `TURNSTILE_SECRET`).
+- Private and reserved addresses are never contacted, nothing logs in or
+  sends mail, and network errors are retried at most once.
+
+API clients get `428` with a `challenge` and `bits`: find a `nonce` such
+that `sha256(challenge + ":" + nonce)` starts with `bits` zero bits, then
+repeat the request with `&challenge=...&nonce=...`. A page on another site
+(`-cors-origin`) does the same.
+
+Caching: a finished check is shared by every visitor for 5 minutes (the
+response has `cached`, `age_seconds` and `refresh_in_seconds`), and two
+requests for the same domain at the same time share one scan. Each server's
+probe results are kept for 5 minutes too, so a host that many sites load is
+tested once. Subdomain names from the certificate logs are kept for 6 hours,
+and the last good list is reused for up to a day if the logs rate-limit us.
+Network errors are retried once.
 
 Badge: `GET /badge/example.com.svg` shows the latest standard check of that
 domain. It never starts a check itself.
