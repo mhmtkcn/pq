@@ -1,0 +1,38 @@
+name: check
+
+# Run a post-quantum readiness check from the GitHub website:
+# Actions -> check -> Run workflow -> type one or more domains.
+on:
+  workflow_dispatch:
+    inputs:
+      domains:
+        description: "Domains to check, separated by spaces or commas"
+        required: true
+        default: "edgeuno.com"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run checks
+        env:
+          DOMAINS: ${{ inputs.domains }}
+        run: |
+          go build -o pqready .
+          set +e
+          ./pqready check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
+          ./pqready check -format json $DOMAINS > report.json
+          echo
+          echo "> Email checks need outbound port 25. GitHub's runners usually block it, so email may show as \"Couldn't check\" here. Run pqready on your own server for the full email result." >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pqready-report
+          path: report.json

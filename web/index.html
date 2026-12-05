@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ Ready</title>
+<meta name="description" content="Check whether a domain's website, email and DNS are ready for post-quantum cryptography.">
+<style>
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --ink:#14171c; --muted:#5b6472; --line:#e2e6ec;
+  --accent:#2f5bea; --ready:#137a4b; --ready-bg:#e5f4ec; --partial:#9a6200; --partial-bg:#fdf1dc;
+  --bad:#b3261e; --bad-bg:#fbe7e5; --wait:#4b5563; --wait-bg:#eceff3;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1216; --surface:#171b21; --ink:#e8ebf0; --muted:#9aa3b2; --line:#2a3039;
+    --accent:#7c9bff; --ready:#5fd39a; --ready-bg:#14301f; --partial:#f0b44c; --partial-bg:#33270f;
+    --bad:#ff8a80; --bad-bg:#3a1714; --wait:#b4bcc8; --wait-bg:#232932;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1216; --surface:#171b21; --ink:#e8ebf0; --muted:#9aa3b2; --line:#2a3039;
+  --accent:#7c9bff; --ready:#5fd39a; --ready-bg:#14301f; --partial:#f0b44c; --partial-bg:#33270f;
+  --bad:#ff8a80; --bad-bg:#3a1714; --wait:#b4bcc8; --wait-bg:#232932;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:48px 16px 64px}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.02em;margin:0 0 8px}
+.lede{color:var(--muted);margin:0 0 28px;max-width:640px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1 1 280px;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;font-weight:600;padding:12px 22px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:progress}
+.err{color:var(--bad);margin-top:12px}
+.verdict{margin-top:32px;padding:22px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.verdict h2{margin:6px 0 4px;font-size:22px}
+.verdict p{margin:0;color:var(--muted)}
+.pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+.ready{color:var(--ready);background:var(--ready-bg)} .partial{color:var(--partial);background:var(--partial-bg)}
+.not_ready{color:var(--bad);background:var(--bad-bg)} .waiting,.na,.error{color:var(--wait);background:var(--wait-bg)}
+.section{margin-top:18px;padding:20px 22px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.section header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.section h3{margin:0;font-size:18px}
+.why{color:var(--muted);font-size:14px;margin:8px 0 4px}
+.item{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.item .t{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.item code{font-family:var(--mono);font-size:14px}
+.item p{margin:6px 0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0 0;font-size:14px}
+dt{color:var(--muted)} dd{margin:0;font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:13px;margin-top:14px}
+.explain{margin-top:44px;color:var(--muted);font-size:14px}
+.explain h4{color:var(--ink);font-size:15px;margin:18px 0 4px}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+footer a,.explain a{color:var(--accent)}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (max-width:520px){dl{grid-template-columns:1fr} dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Is your domain post-quantum ready?</h1>
+  <p class="lede">Enter a domain. We'll connect to its website, its mail servers and its DNS, and tell you which ones already use post-quantum cryptography.</p>
+
+  <form id="f">
+    <input id="d" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Domain name">
+    <button id="b" type="submit">Check</button>
+  </form>
+  <div id="err" class="err" role="alert"></div>
+  <div id="out" aria-live="polite"></div>
+
+  <section class="explain">
+    <h4>What we check</h4>
+    <p><strong>Website.</strong> We open two TLS connections to the domain and to www. One offers only the hybrid post-quantum key exchange X25519MLKEM768; the other offers classical options. If the first one works, the site is protected.</p>
+    <p><strong>Email.</strong> We do the same through STARTTLS on port 25 for up to three mail servers from your MX records.</p>
+    <p><strong>DNS.</strong> We read your DNSSEC keys. No post-quantum DNSSEC algorithm is in production yet, so this is shown for context and doesn't affect the verdict.</p>
+    <h4>Why key exchange comes first</h4>
+    <p>Someone can record encrypted traffic today and decrypt it once a large enough quantum computer exists. That's called harvest now, decrypt later. The fix is post-quantum key exchange, and it's deployable now. Certificates and signatures matter too, but a signature can't be forged after the fact, so they're a later step.</p>
+    <h4>What we don't do</h4>
+    <p>We don't send email, log in, or test anything beyond a TLS handshake. Results are cached for ten minutes.</p>
+  </section>
+
+  <footer>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under the BSD 3-Clause license.</footer>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const label = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pill = st => `<span class="pill ${esc(st)}">${esc(label[st] || st)}</span>`;
+
+function render(r){
+  const order = ["Key exchange","TLS version","Cipher","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Provider","DNSSEC","Algorithm","Chain of trust","Name servers"];
+  let h = `<div class="verdict">${pill(r.overall)}<h2>${esc(r.domain)}</h2><p>${esc(r.headline)}</p></div>`;
+  for (const s of r.sections){
+    h += `<div class="section"><header><h3>${esc(s.title)}</h3>${pill(s.status)}</header><p class="why">${esc(s.why)}</p>`;
+    for (const it of s.items){
+      h += `<div class="item"><div class="t"><code>${esc(it.target)}</code>${pill(it.status)}</div><p>${esc(it.summary)}</p>`;
+      const f = it.facts || {};
+      const keys = Object.keys(f).sort((a,b)=>{const i=order.indexOf(a),j=order.indexOf(b);return (i<0?99:i)-(j<0?99:j)});
+      if (keys.length){ h += "<dl>" + keys.map(k=>`<dt>${esc(k)}</dt><dd>${esc(f[k])}</dd>`).join("") + "</dl>"; }
+      h += "</div>";
+    }
+    h += "</div>";
+  }
+  h += `<p class="meta">Checked ${esc(new Date(r.checked_at).toLocaleString())}</p>`;
+  $("#out").innerHTML = h;
+}
+
+async function run(domain){
+  $("#err").textContent = ""; $("#out").innerHTML = "";
+  const b = $("#b"); b.disabled = true; b.innerHTML = '<span class="spinner"></span>Checking';
+  try{
+    const res = await fetch("/api/check?domain=" + encodeURIComponent(domain));
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || "Something went wrong.");
+    render(j);
+    history.replaceState(null, "", "?d=" + encodeURIComponent(j.domain));
+  }catch(e){ $("#err").textContent = e.message; }
+  finally{ b.disabled = false; b.textContent = "Check"; }
+}
+
+$("#f").addEventListener("submit", e => { e.preventDefault(); run($("#d").value); });
+const q = new URLSearchParams(location.search).get("d");
+if (q){ $("#d").value = q; run(q); }
+</script>
+</body>
+</html>
