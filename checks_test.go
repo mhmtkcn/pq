@@ -1,3 +1,6 @@
+// Copyright 2026 Mehmet Akcin
+// SPDX-License-Identifier: Apache-2.0
+
 package main
 
 import (
@@ -150,5 +153,23 @@ func TestSTARTTLS(t *testing.T) {
 		if it.Status != tc.want {
 			t.Fatalf("%s: got %s (%s)", name, it.Status, it.Summary)
 		}
+	}
+}
+
+// The site's own HTTPS must accept a client that offers only the hybrid
+// post-quantum group, and must still accept classical-only clients.
+func TestServerIsPostQuantum(t *testing.T) {
+	tmp := httptest.NewTLSServer(http.NotFoundHandler())
+	cert := tmp.TLS.Certificates[0]
+	tmp.Close()
+	cr := &certReloader{cert: &cert}
+	srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+	srv.TLS = serverTLSConfig(cr)
+	srv.StartTLS()
+	defer srv.Close()
+	h, p, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	it := tlsItem(h, h, NewChecker(false).probe(context.Background(), h, p, false))
+	if it.Status != StReady {
+		t.Fatalf("our own server is not post-quantum: %s", it.Summary)
 	}
 }

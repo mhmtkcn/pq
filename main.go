@@ -1,6 +1,5 @@
-// Copyright (c) 2026 Mehmet Akcin. All rights reserved.
-// Use of this source code is governed by a BSD-style license
-// that can be found in the LICENSE file.
+// Copyright 2026 Mehmet Akcin
+// SPDX-License-Identifier: Apache-2.0
 
 // pqready checks whether the public services under a domain
 // (web, email, DNS) are ready for post-quantum cryptography.
@@ -121,6 +120,9 @@ func main() {
 	trustProxy := flag.Bool("trust-proxy", false, "use X-Forwarded-For for rate limiting (only behind your own reverse proxy)")
 	perMin := flag.Int("rate", 6, "checks allowed per client IP per minute")
 	allowPrivate := flag.Bool("allow-private", false, "allow checking private/loopback addresses (testing only)")
+	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
+	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
+	httpRedirect := flag.String("http-redirect", "", "also listen on this address (e.g. :80) and redirect to HTTPS")
 	flag.Parse()
 
 	checker := NewChecker(!*allowPrivate)
@@ -156,18 +158,37 @@ func main() {
 		json.NewEncoder(w).Encode(rep)
 	})
 
+	useTLS := *certFile != ""
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           securityHeaders(mux),
+		Handler:           securityHeaders(mux, useTLS),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      60 * time.Second,
 	}
-	log.Printf("pqready listening on %s", *addr)
-	log.Fatal(srv.ListenAndServe())
+	if !useTLS {
+		log.Printf("pqready listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
+		log.Fatal(srv.ListenAndServe())
+	}
+	certs, err := newCertReloader(*certFile, *keyFile)
+	if err != nil {
+		log.Fatalf("loading certificate: %v", err)
+	}
+	srv.TLSConfig = serverTLSConfig(certs)
+	if *httpRedirect != "" {
+		go func() {
+			r := &http.Server{Addr: *httpRedirect, Handler: http.HandlerFunc(redirectToHTTPS), ReadHeaderTimeout: 5 * time.Second}
+			log.Fatal(r.ListenAndServe())
+		}()
+	}
+	log.Printf("pqready listening on %s (HTTPS, X25519MLKEM768 preferred)", *addr)
+	log.Fatal(srv.ListenAndServeTLS("", ""))
 }
 
-func securityHeaders(h http.Handler) http.Handler {
+func securityHeaders(h http.Handler, https bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if https {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:")

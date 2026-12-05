@@ -38,15 +38,29 @@ often say "Couldn't check" there. Website and DNS results are complete.
 
 ## Run it as a website
 
+For production, let pqready serve HTTPS itself. It prefers the hybrid
+post-quantum group `X25519MLKEM768`, falls back to classical groups for older
+browsers, sends HSTS, and picks up renewed certificates without a restart:
+
 ```sh
-./pqready serve -listen :8080
+./pqready serve -listen :443 -http-redirect :80 \
+  -tls-cert /etc/letsencrypt/live/example.com/fullchain.pem \
+  -tls-key  /etc/letsencrypt/live/example.com/privkey.pem
 ```
 
-Then open http://localhost:8080.
+Then check your own deployment with the tool itself:
+`./pqready check example.com`. A tool that grades post-quantum readiness
+should pass its own test.
+
+For local testing, plain HTTP is fine: `./pqready serve -listen :8080`.
+If you put a reverse proxy in front instead, make sure the proxy offers
+`X25519MLKEM768`, and confirm it with `pqready check`.
 
 Flags for `serve`:
 
 - `-listen` address (default `:8080`)
+- `-tls-cert`, `-tls-key` serve HTTPS with post-quantum key exchange
+- `-http-redirect` also listen on this address (e.g. `:80`) and redirect to HTTPS
 - `-rate` checks per client IP per minute (default 6)
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
@@ -69,8 +83,14 @@ go test ./...
 ```
 
 The tests start local TLS and SMTP servers with and without ML-KEM support and
-check that each one is classified correctly.
+check that each one is classified correctly. They also check that pqready's own
+HTTPS server accepts post-quantum key exchange.
 
 ## License
 
-BSD 3-Clause. See LICENSE.
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+You're free to use, change and redistribute it, commercially too. If you
+redistribute it or build on it, keep the NOTICE file and credit:
+
+> PQ Ready by Mehmet Akcin — https://github.com/mhmtkcn/pqready
