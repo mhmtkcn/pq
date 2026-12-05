@@ -61,6 +61,7 @@ Flags for `serve`:
 - `-listen` address (default `:8080`)
 - `-tls-cert`, `-tls-key` serve HTTPS with post-quantum key exchange
 - `-http-redirect` also listen on this address (e.g. `:80`) and redirect to HTTPS
+- `-cors-origin` let a page on another site call the API (used by https://mehmet.akcin.net/pq)
 - `-rate` checks per client IP per minute (default 6)
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)

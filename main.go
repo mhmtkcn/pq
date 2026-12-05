@@ -123,6 +123,7 @@ func main() {
 	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
 	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
 	httpRedirect := flag.String("http-redirect", "", "also listen on this address (e.g. :80) and redirect to HTTPS")
+	corsOrigin := flag.String("cors-origin", "", "let a page on this origin (e.g. https://mehmet.akcin.net) call the API")
 	flag.Parse()
 
 	checker := NewChecker(!*allowPrivate)
@@ -136,6 +137,10 @@ func main() {
 	mux.HandleFunc("GET /api/check", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		if *corsOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", *corsOrigin)
+			w.Header().Set("Vary", "Origin")
+		}
 		d, ok := normalizeDomain(r.URL.Query().Get("domain"))
 		if !ok {
 			w.WriteHeader(http.StatusBadRequest)
