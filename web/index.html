@@ -16,6 +16,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/style.css">
+<script src="/i18n.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -128,7 +129,8 @@
 <script src="/pow.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s);
-const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check", skipped:"Not reachable — skipped"};
+const tmap = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.map(x => typeof x === "string" ? t(x) : x) : t(v)]));
+const LABEL = tmap({ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check", skipped:"Not reachable — skipped"});
 const ICON = {ready:"✓", partial:"~", not_ready:"✕", waiting:"…", na:"–", error:"?", skipped:"–"};
 const ORDER = ["Key exchange","Servers behind this name","TLS version","Cipher","RSA key exchange (TLS 1.2)","CNSA 2.0 (ML-KEM-1024)","Old TLS (1.0/1.1)","HSTS","HTTP/3 (QUIC)","TLS handled by","Server","Provider","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Certificate lifetime","Certificate chain","Post-quantum certificate","Weak link in chain","MTA-STS","DANE (TLSA)","TLS reporting (TLS-RPT)","Zone","DNSSEC","Algorithm","Smallest RSA key","Denial of existence","Chain of trust","Name servers"];
 const GOOD = /^(Yes|Refused|Accepted: |X25519MLKEM768|Enforce|enforce|Signed|Validated|Published|Advertised|Set$|.*\b(\d+) of \1 accept)/;
@@ -156,17 +158,17 @@ const GLOSS = {
   "STARTTLS": "How email servers upgrade a plain connection to an encrypted one.",
 };
 const GLOSS_RE = new RegExp("(^|[^\\w-])(" + Object.keys(GLOSS).map(k => k.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&")).sort((a, b) => b.length - a.length).join("|") + ")(?![\\w-])", "g");
-const gloss = h => h.replace(GLOSS_RE, (m, pre, t) => `${pre}<abbr class="g" tabindex="0" data-tip="${esc(GLOSS[t])}">${t}</abbr>`);
+const gloss = h => h.replace(GLOSS_RE, (m, pre, k) => `${pre}<abbr class="g" tabindex="0" data-tip="${esc(t(GLOSS[k]))}">${k}</abbr>`);
 const code = s => String(s ?? "").split("`").map((p, i) => i % 2 ? `<code>${esc(p)}</code>` : gloss(esc(p))).join("");
 const view = () => localStorage.getItem("pqview") || "exec";
-const ctaLabel = () => view() === "exec" ? "Assess my business" : "Run scan";
+const ctaLabel = () => t(view() === "exec" ? "Assess my business" : "Run scan");
 // One switch for the whole page: plain business language or engineering detail.
 function setView(v){
   localStorage.setItem("pqview", v);
   document.body.classList.toggle("v-exec", v === "exec");
   document.querySelectorAll(".seg button[data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
   const b = document.querySelector("#b"); if (b && !b.disabled) b.textContent = ctaLabel();
-  const d = document.querySelector("#d"); if (d) d.placeholder = v === "exec" ? "yourcompany.com" : "example.com";
+  const d = document.querySelector("#d"); if (d) d.placeholder = v === "exec" ? t("yourcompany.com") : "example.com";
 }
 document.addEventListener("click", e => { const b = e.target.closest(".seg button[data-v]"); if (b) setView(b.dataset.v); });
 setView(view());
@@ -184,7 +186,7 @@ function opts(){
 }
 
 function showBoard(domain, q){
-  const tiles = [["🌐", domain], ["🌐", "www." + domain], ["🧭", "Every server address"], ["🔑", "RSA key exchange"]];
+  const tiles = [["🌐", domain], ["🌐", "www." + domain], ["🧭", t("Every server address")], ["🔑", t("RSA key exchange")]];
   if (q.get("subdomains") !== "0") tiles.push(["🗂️", "Subdomains from CT logs"]);
   tiles.push(["📨", "Mail servers (MX)"], ["🔒", "MTA-STS and DANE"]);
   if (q.get("thirdparty") !== "0") tiles.push(["🧩", "Third-party hosts"]);
@@ -193,7 +195,7 @@ function showBoard(domain, q){
   if (q.get("nts")) tiles.push(["⏱️", "NTS time server"]);
   if (q.get("resolver")) tiles.push(["🧪", "DNS resolver"]);
   const b = $("#board");
-  b.innerHTML = `<div class="board"><h2>Assessing ${esc(domain)}<span id="secs">0s</span></h2><p>All of these run in parallel. Most assessments finish in 10 to 30 seconds.</p><div class="tiles">${tiles.map(([e,t]) => `<div class="tile"><span class="dot"></span><span>${e} ${esc(t)}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
+  b.innerHTML = `<div class="board"><h2>${esc(t("Assessing {d}", {d: domain}))}<span id="secs">0s</span></h2><p>${esc(t("All of these run in parallel. Most assessments finish in 10 to 30 seconds."))}</p><div class="tiles">${tiles.map(([e, x]) => `<div class="tile"><span class="dot"></span><span>${e} ${esc(t(x))}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
   b.hidden = false;
   const t0 = Date.now();
   clearInterval(timer);
@@ -216,18 +218,18 @@ function render(rep){
   const pct = sc.value / 100;
   const C = 2 * Math.PI * 62;
   const vq = apiQuery(rep);
-  let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">Executive summary</button><button type="button" data-v="tech">Engineering detail</button></div><a class="btn noprint" href="/report.html?${esc(vq)}" target="_blank" rel="noopener">One-page report (PDF)</a></div>`;
+  let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">${t("Executive summary")}</button><button type="button" data-v="tech">${t("Engineering detail")}</button></div><a class="btn noprint" href="/report.html?${esc(vq)}" target="_blank" rel="noopener">${t("One-page report (PDF)")}</a></div>`;
   h += `<div class="verdict s-${esc(rep.overall)} ${gcls}">
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
-      <div class="mid"><b id="scoreNum">0</b><span>out of 100</span><span class="grade">${esc(sc.grade)}</span></div></div>
+      <div class="mid"><b id="scoreNum">0</b><span>${t("out of 100")}</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
-      <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.</p>` : ""}
-      <div class="meta">${c.r} of ${c.total} connections use post-quantum key exchange${c.p ? ` · ${c.p} support it but don't use it by default` : ""} · Checked ${esc(new Date(rep.checked_at).toLocaleString())}${rep.cached ? ` · saved result, ${ago(rep.age_seconds)}` : ""}</div>
-      <div class="actions"><button class="btn primary" id="share" type="button">Share this assessment</button><button class="btn" id="again" type="button">Re-assess</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
+      <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">${t("The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.")}</p>` : ""}
+      <div class="meta">${t("{r} of {total} connections use post-quantum key exchange", c)}${c.p ? " · " + t("{p} support it but don't use it by default", c) : ""} · ${esc(t("Checked {when}", {when: new Date(rep.checked_at).toLocaleString()}))}${rep.cached ? " · " + t("saved result, {ago}", {ago: ago(rep.age_seconds)}) : ""}</div>
+      <div class="actions"><button class="btn primary" id="share" type="button">${t("Share this assessment")}</button><button class="btn" id="again" type="button">${t("Re-assess")}</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
     </div></div>`;
 
   // overview tiles
-  const scope = s => s.counted ? "" : s.scored ? "Counts toward score, not verdict" : "For information only";
+  const scope = s => s.counted ? "" : t(s.scored ? "Counts toward score, not verdict" : "For information only");
   h += `<div class="overview">` + rep.sections.map(s => {
     const items = s.items.filter(i => i.status !== "na" && i.status !== "skipped" && !i.flag);
     const flags = s.items.filter(i => i.flag);
@@ -237,13 +239,13 @@ function render(rep){
     let n;
     if (s.id === "dns" && s.status === "waiting") {
       const weak = (s.items[0]?.fix || []).length > 1;
-      n = weak ? "Signed ✓ — with weaknesses to fix" : "Signed ✓ — best available today";
+      n = t(weak ? "Signed ✓ — with weaknesses to fix" : "Signed ✓ — best available today");
       bars = `<i class="w"></i>`;
-    } else if (s.id === "dns" && s.status === "not_ready") n = "Not signed";
-    else if (s.status === "na") n = esc(s.items[0]?.summary?.split(".")[0] || "Not present");
-    else n = `${ok} of ${items.length} ready`;
-    if (skipped) n += ` · ${skipped} skipped`;
-    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(f.target)}: ${f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off"}</span>`).join("");
+    } else if (s.id === "dns" && s.status === "not_ready") n = t("Not signed");
+    else if (s.status === "na") n = esc(s.items[0]?.summary?.split(".")[0] || t("Not present"));
+    else n = t("{ok} of {n} ready", {ok, n: items.length});
+    if (skipped) n += " · " + t("{n} skipped", {n: skipped});
+    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(f.target)}: ${t(f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off")}</span>`).join("");
     return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}</span>${items.length || bars ? `<span class="meter">${bars}</span>` : ""}${fl}${s.counted ? "" : `<span class="n sc">${scope(s)}</span>`}</a>`;
   }).join("") + `</div>`;
 
@@ -273,10 +275,10 @@ function render(rep){
   }
   // deadlines
   if ((rep.deadlines || []).length) {
-    const st = {ok: ["✓", "On track", "ready"], risk: ["⏰", "Has a deadline", "partial"], past: ["✕", "Overdue", "not_ready"], waiting: ["…", "Waiting on standards", "waiting"]};
-    h += `<div class="card"><h3>Deadlines</h3><p style="margin:2px 0 10px;color:var(--muted);font-size:14.5px">What your business uses today, lined up against the published cut-off dates.</p><div class="dls">` + rep.deadlines.map(d => {
+    const st = {ok: ["✓", t("On track"), "ready"], risk: ["⏰", t("Has a deadline"), "partial"], past: ["✕", t("Overdue"), "not_ready"], waiting: ["…", t("Waiting on standards"), "waiting"]};
+    h += `<div class="card"><h3>${t("Deadlines")}</h3><p style="margin:2px 0 10px;color:var(--muted);font-size:14.5px">${t("What your business uses today, lined up against the published cut-off dates.")}</p><div class="dls">` + rep.deadlines.map(d => {
       const [ic, word, cls] = st[d.status] || ["", d.status, "na"];
-      const left = d.years_left != null ? `<span class="left">${d.years_left === 0 ? "this year" : d.years_left === 1 ? "1 year left" : d.years_left + " years left"}</span>` : "";
+      const left = d.years_left != null ? `<span class="left">${d.years_left === 0 ? t("this year") : d.years_left === 1 ? t("1 year left") : t("{n} years left", {n: d.years_left})}</span>` : "";
       return `<div class="dl s-${cls}"><div class="dh"><span class="pill">${ic} ${word}</span><b>${esc(d.title)}</b>${left}</div><p>${esc(d.finding)}</p><div class="ms">${d.milestones.map(m => `<span title="${esc(m.source)}"><b>${esc(m.date)}</b> ${esc(m.what)} <i>${esc(m.source)}</i></span>`).join("")}</div></div>`;
     }).join("") + `</div></div>`;
   }
@@ -334,8 +336,9 @@ function render(rep){
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Score history"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(p.score).toFixed(1)}" r="2.5" fill="currentColor"><title>${esc(new Date(p.at).toLocaleDateString())}: ${p.score}/100 (${esc(p.grade)})</title></circle>`).join("")}</svg><span class="${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${word} · ${pts.length} checks</span>`;
     $(".verdict .meta")?.after(el);
   }).catch(() => {});
+  translateTree(r);
   wireBusiness(rep);
-  $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied ✓"; };
+  $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = t("Link copied ✓"); };
   again(rep);
   r.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", ev => {
     const t = document.getElementById(a.dataset.jump);
@@ -347,105 +350,125 @@ function render(rep){
   r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
 }
 
-// ---- industry benchmark ----
-function loadBench(rep, sector){
-  fetch(`/api/benchmark?score=${rep.score.value}&sector=${encodeURIComponent(sector)}`).then(x => x.ok ? x.json() : null).then(b => {
+// ---- benchmark: by industry and by region ----
+// A Latin American domain starts compared with its own country (or the
+// region when the country has too few sites); everyone else worldwide.
+let benchRegion = null;
+function loadBench(rep, sector, region){
+  if (region === undefined) region = benchRegion ?? (LATAM.has(rep.country) ? rep.country : "");
+  benchRegion = region;
+  fetch(`/api/benchmark?score=${rep.score.value}&sector=${encodeURIComponent(sector)}&region=${encodeURIComponent(region)}`).then(x => x.ok ? x.json() : null).then(b => {
     if (!b || !b.sites) return;
-    const top = Math.max(1, 100 - b.percentile), peers = b.sector_name ? b.sector_name.toLowerCase() + " sites" : "popular sites";
+    // the server drops a country with too few sites; fall back to the region
+    if (region && region !== "LATAM" && b.region !== region && LATAM.has(region)) return loadBench(rep, sector, "LATAM");
+    const top = Math.max(1, 100 - b.percentile);
+    const scope = [b.sector_name && t(b.sector_name), b.region_name && t(b.region_name)].filter(Boolean).join(" · ");
+    const peers = scope ? t("sites ({scope})", {scope}) : t("popular sites");
     const k = $("#bench");
-    k.innerHTML = `<b>Top ${top}%</b><span>of ${b.sites.toLocaleString()} ${esc(peers)}</span>`;
+    k.innerHTML = `<b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("of {sites} {peers}", {sites: b.sites.toLocaleString(), peers}))}</span>`;
     k.hidden = false;
     const webOK = (rep.sections.find(s => s.id === "web") || {}).status === "ready";
-    const W = 100, bars = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
+    const secs = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
+    const regs = (b.regions || []).slice().sort((a, c) => (a.id === "LATAM" ? -1 : c.id === "LATAM" ? 1 : c.median - a.median));
     const card = $("#benchCard");
-    card.innerHTML = `<h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">Industry benchmark
-      <select id="benchSel" aria-label="Compare with" class="bsel"><option value="">All popular sites</option>${bars.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></h3>
-      <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${rep.sector && rep.sector !== "other" ? `We think ${esc(rep.domain)} is in <b>${esc((bars.find(x => x.id === rep.sector) || {}).name || rep.sector)}</b>; pick another sector above if not. ` : ""}Compared with the most popular sites on the web, scanned every week.</p>
-      <div class="kpis"><div class="kpi"><b>Top ${top}%</b><span>you score higher than ${b.percentile}% of ${b.sites.toLocaleString()} ${esc(peers)}</span></div>
-      <div class="kpi"><b>${b.median}/100</b><span>typical (median) score${b.sector_name ? " in this sector" : ""}; top quarter starts at ${b.top_quarter}</span></div>
-      <div class="kpi"><b>${b.web_pq}%</b><span>of them protect their website with post-quantum encryption${webOK ? ". Yours does too." : ". Yours doesn't yet."}</span></div></div>
-      ${bars.length ? `<div class="sbars" aria-label="Typical score by sector">${bars.map(x => `<div class="sb${x.id === b.sector ? " on" : ""}"><span>${esc(x.name)}</span><i><u style="width:${x.median}%"></u><em style="left:${rep.score.value}%" title="Your score: ${rep.score.value}"></em></i><b>${x.median}</b></div>`).join("")}</div><p class="small">Bars show each sector's typical score; the line marks yours (${rep.score.value}). Sectors are a best guess from each site's homepage; ${esc(b.source)}, ${esc(b.generated)}.</p>` : ""}`;
+    const bar = (x, on) => `<div class="sb${on ? " on" : ""}"><span>${esc(t(x.name))}</span><i><u style="width:${x.median}%"></u><em style="left:${rep.score.value}%" title="${esc(t("Your score: {s}", {s: rep.score.value}))}"></em></i><b>${x.median}</b></div>`;
+    const known = secs.find(x => x.id === rep.sector);
+    card.innerHTML = `<h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">${t("Benchmark")}
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
+      <select id="benchReg" aria-label="${esc(t("Country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}</select></span></h3>
+      <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus Latin American organisations, scanned every week.")}</p>
+      <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(), peers}))}</span></div>
+      <div class="kpi"><b>${b.median}/100</b><span>${esc(t("typical (median) score; top quarter starts at {q}", {q: b.top_quarter}))}</span></div>
+      <div class="kpi"><b>${b.web_pq}%</b><span>${esc(t(webOK ? "of them protect their website with post-quantum encryption. Yours does too." : "of them protect their website with post-quantum encryption. Yours doesn't yet."))}</span></div></div>
+      ${secs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By industry")}</h4><div class="sbars">${secs.map(x => bar(x, x.id === b.sector)).join("")}</div>` : ""}
+      ${regs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By country")}</h4><div class="sbars">${regs.map(x => bar(x, x.id === b.region)).join("")}</div>` : ""}
+      <p class="small">${esc(t("Bars show the typical score; the line marks yours ({s}). Sectors are a best guess from each site's homepage, countries come from the domain or our list of Latin American organisations; {source}, {generated}.", {s: rep.score.value, source: b.source, generated: b.generated}))}</p>`;
     card.hidden = false;
-    $("#benchSel").onchange = e => loadBench(rep, e.target.value);
+    $("#benchSel").onchange = e => loadBench(rep, e.target.value, $("#benchReg").value);
+    $("#benchReg").onchange = e => loadBench(rep, $("#benchSel").value, e.target.value);
   }).catch(() => {});
 }
+const LATAM = new Set(["BR", "MX", "AR", "CL", "CO", "PE", "UY", "EC", "BO", "PY", "VE", "CR", "PA", "GT", "DO", "SV", "HN", "NI", "CU", "PR"]);
 
 // ---- business view ----
 const RISKWORD = {low: "Low", moderate: "Moderate", high: "High", critical: "Critical"};
+// The hosts an action applies to, so repeated titles stay distinguishable.
+const targetsHint = a => { const tg = [...new Set((a.targets || []).map(x => x.target))]; return tg.length ? `<div class="small" style="margin:2px 0 0">${tg.slice(0, 3).map(esc).join(", ")}${tg.length > 3 ? ` +${tg.length - 3}` : ""}</div>` : ""; };
 const firstSentence = t => String(t).split(/(?<=\.)\s/)[0];
 function ownerHTML(a, i){
   if (!a.owner && !a.effort) return "";
-  return `<div class="owner">${a.owner ? `<span>Owner: <b>${esc(a.owner)}</b></span>` : ""}${a.effort ? `<span>Effort: <b>${esc(a.effort)}</b></span>` : ""}<button type="button" class="tkt" data-ticket="${i}">Copy as ticket</button></div>`;
+  return `<div class="owner">${a.owner ? `<span>${t("Owner:")} <b>${esc(a.owner)}</b></span>` : ""}${a.effort ? `<span>${t("Effort:")} <b>${esc(a.effort)}</b></span>` : ""}<button type="button" class="tkt" data-ticket="${i}">${t("Copy as ticket")}</button></div>`;
 }
 function businessHTML(rep, c){
   const s = rep.summary || {}, sc = rep.score || {value: 0, grade: "F"}, pj = rep.projected;
   const acts = (rep.actions || []).filter(a => a.points > 0).slice(0, 3);
-  let h = `<div class="card"><h3>Executive summary</h3><div class="risk r-${esc(s.risk)}" style="margin-top:12px"><div class="lvl"><small>Quantum risk</small><b>${esc(RISKWORD[s.risk] || "—")}</b></div><div><h4>${esc(s.headline)}</h4>`;
+  let h = `<div class="card"><h3>${t("Executive summary")}</h3><div class="risk r-${esc(s.risk)}" style="margin-top:12px"><div class="lvl"><small>${t("Quantum risk")}</small><b>${esc(s.risk_label || RISKWORD[s.risk] || "—")}</b></div><div><h4>${esc(s.headline)}</h4>`;
   if ((s.impact || []).length) h += `<ul>${s.impact.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
   if ((s.good || []).length) h += `<ul class="good" style="margin-top:6px">${s.good.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
-  h += `</div></div><div class="kpis"><div class="kpi"><b>${sc.value}/100 · ${esc(sc.grade)}</b><span>Readiness score</span></div><div class="kpi"><b>${c.r} of ${c.total}</b><span>connections already post-quantum</span></div>`;
-  if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>after the ${acts.length === 1 ? "fix" : "fixes"} below</span></div>`;
+  h += `</div></div><div class="kpis"><div class="kpi"><b>${sc.value}/100 · ${esc(sc.grade)}</b><span>${t("Readiness score")}</span></div><div class="kpi"><b>${t("{a} of {b}", {a: c.r, b: c.total})}</b><span>${t("connections already post-quantum")}</span></div>`;
+  if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>${t(acts.length === 1 ? "after the fix below" : "after the fixes below")}</span></div>`;
   h += `<div class="kpi" id="bench" hidden></div></div>`;
-  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:15px">Top ${acts.length === 1 ? "action" : acts.length + " actions"}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">+${Math.max(1, Math.round(a.points))} pts</span> ${code(firstSentence(a.text))}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.</p></div>`;
+  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:15px">${acts.length === 1 ? t("Top action") : t("Top {n} actions", {n: acts.length})}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">+${Math.max(1, Math.round(a.points))} pts</span> ${esc(a.title || firstSentence(a.text))}${targetsHint(a)}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">${t('Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.')}</p></div>`;
   return h + `</div>`;
 }
 function complianceHTML(rep){
   const cs = rep.compliance || [];
   if (!cs.length) return "";
-  const W = {ok: "✓ In line", attention: "! Needs attention", info: "i For context"};
-  return `<div class="card"><h3>Regulations and frameworks</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">How these findings relate to rules your auditors and customers may ask about.</p><div class="tablewrap2"><table class="grid"><thead><tr><th>Framework</th><th>Status</th><th>What it asks · what we found</th></tr></thead><tbody>${cs.map(x => `<tr><td><b>${esc(x.framework)}</b></td><td class="st"><span class="chip c-${esc(x.status)}">${esc(W[x.status] || x.status)}</span></td><td>${code(x.requirement)}<div class="small" style="margin-top:4px">${code(x.note)}</div></td></tr>`).join("")}</tbody></table></div><p class="small">Guidance only, based on public, external checks. Not legal advice or a compliance certification.</p></div>`;
+  const W = tmap({ok: "✓ In line", attention: "! Needs attention", info: "i For context"});
+  return `<div class="card"><h3>${t("Regulations and frameworks")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${t("How these findings relate to rules your auditors and customers may ask about.")}</p><div class="tablewrap2"><table class="grid"><thead><tr><th>${t("Framework")}</th><th>${t("Status")}</th><th>${t("What it asks · what we found")}</th></tr></thead><tbody>${cs.map(x => `<tr><td><b>${esc(x.framework)}</b></td><td class="st"><span class="chip c-${esc(x.status)}">${esc(W[x.status] || x.status)}</span></td><td>${code(x.requirement)}<div class="small" style="margin-top:4px">${code(x.note)}</div></td></tr>`).join("")}</tbody></table></div><p class="small">${t("Guidance only, based on public, external checks. Not legal advice or a compliance certification.")}</p></div>`;
 }
 function suppliersHTML(rep){
   const ss = rep.suppliers || [];
   if (!ss.length) return "";
-  const W = {ready: ["c-ok", "✓ Post-quantum"], partial: ["c-attention", "~ Partly"], not_ready: ["c-attention", "✕ Classical only"], unknown: ["c-unknown", "… No PQ standard yet"]};
-  return `<div class="card"><h3>Your suppliers</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Companies that run encryption on your behalf. Their readiness is your readiness; ask the ones that aren't ready for a date.</p><div class="tablewrap2"><table class="grid"><thead><tr><th>Supplier</th><th>Role</th><th>Status</th></tr></thead><tbody>${ss.map(x => { const [cl, w] = W[x.status] || W.unknown; return `<tr><td><b>${esc(x.name)}</b>${(x.hosts || []).length ? `<div class="small" style="margin:2px 0 0">${x.hosts.slice(0, 3).map(esc).join(", ")}${x.hosts.length > 3 ? ` +${x.hosts.length - 3}` : ""}</div>` : ""}</td><td>${esc(x.role)}</td><td class="st"><span class="chip ${cl}">${w}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+  const W = {ready: ["c-ok", t("✓ Post-quantum")], partial: ["c-attention", t("~ Partly")], not_ready: ["c-attention", t("✕ Classical only")], unknown: ["c-unknown", t("… No PQ standard yet")]};
+  return `<div class="card"><h3>${t("Your suppliers")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${t("Companies that run encryption on your behalf. Their readiness is your readiness; ask the ones that aren't ready for a date.")}</p><div class="tablewrap2"><table class="grid"><thead><tr><th>${t("Supplier")}</th><th>${t("Role")}</th><th>${t("Status")}</th></tr></thead><tbody>${ss.map(x => { const [cl, w] = W[x.status] || W.unknown; return `<tr><td><b>${esc(x.name)}</b>${(x.hosts || []).length ? `<div class="small" style="margin:2px 0 0">${x.hosts.slice(0, 3).map(esc).join(", ")}${x.hosts.length > 3 ? ` +${x.hosts.length - 3}` : ""}</div>` : ""}</td><td>${esc(x.role)}</td><td class="st"><span class="chip ${cl}">${w}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
 }
 const INDUSTRY = [["General business", 5], ["Retail and e-commerce", 3], ["Finance and banking", 10], ["Insurance", 15], ["Legal", 15], ["Healthcare", 25], ["Government and defense", 30], ["R&D and trade secrets", 20]];
 function moscaHTML(rep){
   const y0 = {low: 1, moderate: 2, high: 3, critical: 4}[rep.summary?.risk] ?? 3;
-  return `<div class="card" id="mosca"><h3>How long does your data need to stay secret?</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Mosca's rule of thumb: if the years your data must stay confidential plus the years you need to migrate add up to more than the years until a quantum computer can break today's encryption, data you send now is already at risk.</p>
-  <div class="mosca"><label>Industry<select id="m-ind">${INDUSTRY.map(([n, v]) => `<option value="${v}">${esc(n)}</option>`).join("")}</select></label>
-  <label><span>Data must stay secret <b id="m-xv"></b></span><input type="range" id="m-x" min="0" max="40" value="5"></label>
-  <label><span>Time to finish migrating <b id="m-yv"></b></span><input type="range" id="m-y" min="0" max="10" step="0.5" value="${y0}"></label>
-  <label>Quantum computer could break it by<select id="m-z"><option value="2030">2030 (early estimate)</option><option value="2033">2033</option><option value="2035" selected>2035 (NIST's planning date)</option><option value="2040">2040 (late estimate)</option></select></label></div>
-  <div class="mbar" id="m-bar"></div><div class="mleg"><span style="--c:var(--accent)">Migrating (y)</span><span style="--c:var(--teal)">Data must stay secret (x)</span><span style="--c:var(--bad)" id="m-zl">Quantum estimate (z)</span></div><div class="mverdict" id="m-out"></div>
-  <p class="small">A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.</p></div>`;
+  return `<div class="card" id="mosca"><h3>${t("How long does your data need to stay secret?")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${t("Mosca's rule of thumb: if the years your data must stay confidential plus the years you need to migrate add up to more than the years until a quantum computer can break today's encryption, data you send now is already at risk.")}</p>
+  <div class="mosca"><label>${t("Industry")}<select id="m-ind">${INDUSTRY.map(([n, v]) => `<option value="${v}" data-en="${esc(n)}">${esc(t(n))}</option>`).join("")}</select></label>
+  <label><span>${t("Data must stay secret")} <b id="m-xv"></b></span><input type="range" id="m-x" min="0" max="40" value="5"></label>
+  <label><span>${t("Time to finish migrating")} <b id="m-yv"></b></span><input type="range" id="m-y" min="0" max="10" step="0.5" value="${y0}"></label>
+  <label>${t("Quantum computer could break it by")}<select id="m-z"><option value="2030">${t("2030 (early estimate)")}</option><option value="2033">2033</option><option value="2035" selected>${t("2035 (NIST's planning date)")}</option><option value="2040">${t("2040 (late estimate)")}</option></select></label></div>
+  <div class="mbar" id="m-bar"></div><div class="mleg"><span style="--c:var(--accent)">${t("Migrating (y)")}</span><span style="--c:var(--teal)">${t("Data must stay secret (x)")}</span><span style="--c:var(--bad)" id="m-zl">${t("Quantum estimate (z)")}</span></div><div class="mverdict" id="m-out"></div>
+  <p class="small">${t("A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.")}</p></div>`;
 }
 function moscaUpdate(){
   const now = new Date().getFullYear();
   const x = +$("#m-x").value, y = +$("#m-y").value, z = +$("#m-z").value - now;
-  $("#m-xv").textContent = x + (x === 1 ? " year" : " years");
-  $("#m-yv").textContent = y + (y === 1 ? " year" : " years");
+  const yrs = n => t(n === 1 ? "{n} year" : "{n} years", {n});
+  $("#m-xv").textContent = yrs(x);
+  $("#m-yv").textContent = yrs(y);
   const span = Math.max(x + y, z) + 2, pc = v => (100 * v / span).toFixed(2) + "%";
-  $("#m-bar").innerHTML = `<i class="y" style="left:0;width:${pc(y)}" title="Migration">${y >= 1.5 ? "Migrating" : ""}</i><i class="x" style="left:${pc(y)};width:${pc(x)}" title="Data stays sensitive">${x >= 3 ? "Data stays sensitive" : ""}</i><i class="z" style="left:${pc(z)}" title="Quantum computer"></i>`;
-  $("#m-zl").textContent = `Quantum estimate: ${now + z} (z = ${z} years)`;
+  $("#m-bar").innerHTML = `<i class="y" style="left:0;width:${pc(y)}" title="Migration">${y >= 1.5 ? t("Migrating") : ""}</i><i class="x" style="left:${pc(y)};width:${pc(x)}" title="Data stays sensitive">${x >= 3 ? t("Data stays sensitive") : ""}</i><i class="z" style="left:${pc(z)}" title="Quantum computer"></i>`;
+  $("#m-zl").textContent = t("Quantum estimate: {year} (z = {z} years)", {year: now + z, z});
   const end = now + Math.ceil(x + y), gap = Math.ceil(x + y - z), out = $("#m-out");
-  if (x + y > z) { out.style.setProperty("--cb", "var(--bad-bg)"); out.innerHTML = `<b>At risk.</b> Data sent before your migration finishes must stay secret until about ${end}, roughly ${gap} year${gap === 1 ? "" : "s"} past ${now + z}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.`; }
-  else { out.style.setProperty("--cb", "var(--ready-bg)"); out.innerHTML = `<b>On track by this estimate</b>, with about ${Math.floor(z - x - y)} year${Math.floor(z - x - y) === 1 ? "" : "s"} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.`; }
+  if (x + y > z) { out.style.setProperty("--cb", "var(--bad-bg)"); out.innerHTML = t("<b>At risk.</b> Data sent before your migration finishes must stay secret until about {end}, roughly {gap} past {zyear}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.", {end, gap: yrs(gap), zyear: now + z}); }
+  else { out.style.setProperty("--cb", "var(--ready-bg)"); out.innerHTML = t("<b>On track by this estimate</b>, with about {spare} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.", {spare: yrs(Math.floor(z - x - y))}); }
 }
 function ticketText(rep, a){
   const url = `${location.origin}/?d=${encodeURIComponent(rep.domain)}`;
-  let t = `## [Post-quantum] ${firstSentence(a.text).replace(/`/g, "")}\n\n`;
-  t += `**Domain:** ${rep.domain}  \n`;
-  if (a.owner) t += `**Owner:** ${a.owner}  \n`;
-  if (a.effort) t += `**Effort:** ${a.effort}  \n`;
-  if (a.points > 0) t += `**Score impact:** +${Math.max(1, Math.round(a.points))} points (now ${rep.score.value}/100)  \n`;
-  t += `\n### What to do\n${a.text}\n`;
   const tg = [...new Set(a.targets.map(x => x.target))];
-  if (tg.length) t += `\n### Affected\n${tg.map(x => `- ${x}`).join("\n")}\n`;
-  for (const sn of a.snippets || []) t += `\n### ${sn.stack}\n\`\`\`\n${sn.code}\n\`\`\`\n`;
-  t += `\n### Done when\nA new check at ${url} no longer lists this fix.\n`;
-  return t;
+  let s = `## ${t("[Post-quantum]")} ${(a.title || firstSentence(a.text)).replace(/`/g, "")}${a.title && tg.length ? ` (${tg.slice(0, 2).join(", ")}${tg.length > 2 ? " …" : ""})` : ""}\n\n`;
+  s += `**${t("Domain")}:** ${rep.domain}  \n`;
+  if (a.owner) s += `**${t("Owner")}:** ${a.owner}  \n`;
+  if (a.effort) s += `**${t("Effort")}:** ${a.effort}  \n`;
+  if (a.points > 0) s += `**${t("Score impact")}:** ${t("+{p} points (now {s}/100)", {p: Math.max(1, Math.round(a.points)), s: rep.score.value})}  \n`;
+  s += `\n### ${t("What to do")}\n${a.text}\n`;
+  if (tg.length) s += `\n### ${t("Affected")}\n${tg.map(x => `- ${x}`).join("\n")}\n`;
+  for (const sn of a.snippets || []) s += `\n### ${sn.stack}\n\`\`\`\n${sn.code}\n\`\`\`\n`;
+  s += `\n### ${t("Done when")}\n${t("A new check at {url} no longer lists this fix.", {url})}\n`;
+  return s;
 }
 function wireBusiness(rep){
   const r = $("#report");
   r.querySelectorAll("a[data-v]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); setView(a.dataset.v); r.scrollIntoView({behavior: "smooth"}); }));
   setView(view());
   r.querySelectorAll(".ov").forEach(a => a.addEventListener("click", () => { if (view() === "exec") setView("tech"); }));
-  r.querySelectorAll("[data-ticket]").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(ticketText(rep, rep.actions[+b.dataset.ticket])); b.textContent = "Copied ✓"; }));
+  r.querySelectorAll("[data-ticket]").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(ticketText(rep, rep.actions[+b.dataset.ticket])); b.textContent = t("Copied ✓"); }));
   const all = $("#allTickets");
-  if (all) all.onclick = () => { navigator.clipboard.writeText(rep.actions.filter(a => a.points > 0 || a.kind !== "note").map(a => ticketText(rep, a)).join("\n---\n\n")); all.textContent = "Copied ✓"; };
+  if (all) all.onclick = () => { navigator.clipboard.writeText(rep.actions.filter(a => a.points > 0 || a.kind !== "note").map(a => ticketText(rep, a)).join("\n---\n\n")); all.textContent = t("Copied ✓"); };
   // Mosca calculator
   if ($("#mosca")) {
     $("#m-ind").onchange = () => { $("#m-x").value = $("#m-ind").value; moscaUpdate(); };
@@ -453,10 +476,11 @@ function wireBusiness(rep){
     moscaUpdate();
   }
   // industry benchmark against the weekly leaderboard
+  benchRegion = null;
   loadBench(rep, rep.sector || "");
   // start the calculator from the likely industry
   const ind = {finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government and defense", retail: "Retail and e-commerce"}[rep.sector];
-  if (ind && $("#m-ind")) { const o = [...$("#m-ind").options].find(o => o.text === ind); if (o) { $("#m-ind").value = o.value; $("#m-x").value = o.value; moscaUpdate(); } }
+  if (ind && $("#m-ind")) { const o = [...$("#m-ind").options].find(o => o.dataset.en === ind); if (o) { $("#m-ind").value = o.value; $("#m-x").value = o.value; moscaUpdate(); } }
   // weekly monitoring, when the server can send email
   fetch("/api/watch").then(x => x.json()).then(w => {
     if (!w.enabled) return;
@@ -485,7 +509,7 @@ fetch("/api/stats").then(r => r.json()).then(st => {
   if (!st.checks) return;
   const n = x => x.toLocaleString();
   const c = $("#count");
-  c.innerHTML = `<b>${n(st.checks)}</b> assessment${st.checks === 1 ? "" : "s"} run so far, covering <b>${n(st.domains)}</b> organisation${st.domains === 1 ? "" : "s"}`;
+  c.innerHTML = LANG === "en" ? `<b>${n(st.checks)}</b> assessment${st.checks === 1 ? "" : "s"} run so far, covering <b>${n(st.domains)}</b> organisation${st.domains === 1 ? "" : "s"}` : t("<b>{n}</b> assessments run so far, covering <b>{d}</b> organisations", {n: n(st.checks), d: n(st.domains)});
   c.hidden = false;
 }).catch(() => {});
 
@@ -497,7 +521,7 @@ fetch("/api/version").then(r => r.json()).then(v => {
 
 function boardNote(t){ const p = $("#board .board p"); if (p) p.textContent = t; }
 
-function ago(s){ return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
+function ago(s){ return s < 60 ? t("just now") : t("{n} min ago", {n: Math.round(s / 60)}); }
 
 // Results are shared for five minutes, so "Check again" counts down until a
 // new check can actually run instead of returning the same saved result.
@@ -510,11 +534,11 @@ function again(rep){
     const left = Math.ceil((until - Date.now()) / 1000);
     if (left > 0) {
       b.disabled = true;
-      b.textContent = `New check in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-      b.title = "Results are saved for 5 minutes so repeat checks don't load the servers being tested.";
+      b.textContent = t("New check in {t}", {t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`});
+      b.title = t("Results are saved for 5 minutes so repeat checks don't load the servers being tested.");
     } else {
       clearInterval(againTimer);
-      b.disabled = false; b.textContent = "Re-assess"; b.title = "";
+      b.disabled = false; b.textContent = t("Re-assess"); b.title = "";
     }
   };
   tick();
@@ -530,6 +554,7 @@ function apiQuery(rep){
   if (o.Extended) q.set("extended", "1");
   if (o.NTSHost) q.set("nts", o.NTSHost);
   if (o.Resolver) q.set("resolver", o.Resolver);
+  if (LANG !== "en") q.set("lang", LANG);
   return q.toString();
 }
 
@@ -549,8 +574,9 @@ async function run(domain){
   $("#report").hidden = true;
   $("#landing").hidden = true;
   $("#d").value = domain;
-  const btn = $("#b"); btn.disabled = true; btn.textContent = view() === "exec" ? "Assessing…" : "Scanning…";
+  const btn = $("#b"); btn.disabled = true; btn.textContent = t(view() === "exec" ? "Assessing…" : "Scanning…");
   const q = opts(); q.set("domain", domain);
+  if (LANG !== "en") q.set("lang", LANG);
   showBoard(domain.replace(/^https?:\/\//, "").replace(/[\/?#:].*$/, "").replace(/^www\./, "").toLowerCase(), q);
   $("#board").scrollIntoView({behavior: "smooth", block: "center"});
   try {
@@ -559,12 +585,12 @@ async function run(domain){
     // New (not saved) checks need proof that a person asked: a small
     // proof-of-work puzzle the browser solves.
     if (res.status === 428) {
-      if (j.challenge) { boardNote("Solving a small puzzle so we know you're not a bot…"); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
-      boardNote("All of these run in parallel. Most assessments finish in 10 to 30 seconds.");
+      if (j.challenge) { boardNote(t("Solving a small puzzle so we know you're not a bot…")); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
+      boardNote(t("All of these run in parallel. Most assessments finish in 10 to 30 seconds."));
       res = await fetch("/api/check?" + q);
       j = await res.json();
     }
-    if (!res.ok) throw new Error(j.error || "Something went wrong.");
+    if (!res.ok) throw new Error(j.error || t("Something went wrong."));
     if (j.cached) { clearInterval(timer); $("#board").hidden = true; } else await finishBoard(j);
     render(j);
     const u = new URL(location.href); u.search = ""; u.searchParams.set("d", j.domain);
@@ -575,7 +601,7 @@ async function run(domain){
     clearInterval(timer);
     $("#board").hidden = true;
     $("#landing").hidden = false;
-    const er = $("#err"); er.textContent = e.message || "The checker didn't answer. Try again."; er.hidden = false;
+    const er = $("#err"); er.textContent = e.message || t("The checker didn't answer. Try again."); er.hidden = false;
   } finally {
     btn.disabled = false; btn.textContent = ctaLabel();
   }

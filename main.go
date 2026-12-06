@@ -488,7 +488,7 @@ func main() {
 		// at once share a single scan.
 		key := cacheKey(d, opt)
 		if v, at, ok := reports.get(key); ok {
-			writeReport(w, v.(*Report), at, true)
+			writeReport(w, localize(v.(*Report), r.URL.Query().Get("lang")), at, true)
 			return
 		}
 		fail := func(code int, msg string, extra map[string]any) {
@@ -549,7 +549,7 @@ func main() {
 			return
 		}
 		_, at, _ := reports.get(key)
-		writeReport(w, rep, at, false)
+		writeReport(w, localize(rep, r.URL.Query().Get("lang")), at, false)
 	})
 
 	// GET /api/cbom?domain=…: the last result as a CycloneDX CBOM. Like the

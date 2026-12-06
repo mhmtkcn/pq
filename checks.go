@@ -77,6 +77,7 @@ type Report struct {
 	Country    string           `json:"country,omitempty"` // ISO code, from the domain; see sector.go
 	Suppliers  []Supplier       `json:"suppliers,omitempty"`
 	Compliance []ComplianceItem `json:"compliance,omitempty"`
+	Lang       string           `json:"lang,omitempty"` // set when the business layer is translated; see i18n.go
 	Options    Options          `json:"options"`
 	Sections   []Section        `json:"sections"`
 }

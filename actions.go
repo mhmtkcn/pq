@@ -26,6 +26,7 @@ type ActionTarget struct {
 // fix on several hosts is one action.
 type Action struct {
 	Kind     string         `json:"kind"`
+	Title    string         `json:"title,omitempty"` // a few plain words, for summaries and tickets
 	Text     string         `json:"text"`
 	Points   float64        `json:"points"`
 	Targets  []ActionTarget `json:"targets"`
@@ -172,6 +173,7 @@ func planActions(r *Report) {
 		a.Points = math.Max(0, round1(ComputeScore(trial).raw-base))
 		a.Snippets = snippetsFor(a.Kind, r)
 		a.Owner, a.Effort = ownerEffort(*a, r)
+		a.Title = actionTitles[a.Kind]
 		r.Actions = append(r.Actions, *a)
 	}
 	rank := map[string]int{"kexweb": 0, "kexmail": 1, "quic": 2, "mtasts": 3, "kexother": 4, "rsakex": 5, "oldtls": 6, "hsts": 7, "dnssec": 8, "caa": 9, "httpsrr": 10, "ech": 11, "dnssecfix": 12, "kexthird": 13, "certchain": 14, "certlife": 15}

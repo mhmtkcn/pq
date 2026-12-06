@@ -103,11 +103,15 @@ Every report also carries a plain-language layer, shown on the website as **Exec
 - **Owner and effort** on every fix (web team, email or DNS administrator, or the named supplier), and **Copy as ticket** for Jira or GitHub markdown.
 - **Suppliers**: the CDN, email provider, DNS host and third parties the domain depends on, with their readiness.
 - **Regulations and frameworks**: findings related to NIST IR 8547, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
-- **Benchmark** against the weekly leaderboard (`GET /api/benchmark?score=N`).
+- **Benchmark** against the weekly leaderboard by industry and by region: `GET /api/benchmark?score=N&sector=finance&region=BR` (`region` is `LATAM` or a country code; a filter with fewer than 8 sites is dropped). The leaderboard adds a sample of banks, insurers, hospitals and Latin American organisations (seed lists in `sectors.txt` and `countries.txt`), and each entry carries a best-guess `sector` and `country`.
 - **Data-lifetime calculator** (Mosca's rule) and a printable **one-page report** at `/report.html?domain=…`.
 - `/about.html` explains the method, score and terms; jargon on the results page has hover definitions.
 
-In JSON these are `summary`, `suppliers`, `compliance`, and `owner`/`effort` on each action.
+In JSON these are `summary`, `suppliers`, `compliance`, and `title`/`owner`/`effort` on each action.
+
+### Languages
+
+The site is in English, Portuguese (Brazil) and Spanish. It picks the language from `?lang=pt|es`, then the visitor's earlier choice, then the browser, with a picker in the header (`web/i18n.js`). `GET /api/check?…&lang=pt` returns the business layer translated: headline, summary, risk, action titles, owners and effort, deadlines, regulations, supplier roles and section titles (`i18n.go`). Findings and config fixes in the engineering detail stay in English.
 
 ### Weekly email monitoring
 

@@ -8,6 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/style.css">
+<script src="/i18n.js"></script>
 <style>
 .cmp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0 10px}
 .cmp-form input{font:16px var(--sans);padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
@@ -57,12 +58,12 @@ table.cmp td.best{background:var(--ready-bg)}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"};
+const LABEL = Object.fromEntries(Object.entries({ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"}).map(([k, v]) => [k, t(v)]));
 
 // one row per question; each returns [text, tone, rank-for-best]
 const sec = (r, id) => r.sections.find(s => s.id === id);
 const items = (s) => (s ? s.items : []).filter(i => !i.flag && i.status !== "na" && i.status !== "skipped");
-const frac = (s) => { const it = items(s); if (!it.length) return ["Not present", "", null]; const ok = it.filter(i => i.status === "ready").length; return [`${ok} of ${it.length} ready`, ok === it.length ? "good" : ok ? "mid" : "bad", ok / it.length]; };
+const frac = (s) => { const it = items(s); if (!it.length) return [t("Not present"), "", null]; const ok = it.filter(i => i.status === "ready").length; return [t("{ok} of {n} ready", {ok, n: it.length}), ok === it.length ? "good" : ok ? "mid" : "bad", ok / it.length]; };
 const fact = (r, k) => { const w = sec(r, "web"); return w && w.items[0] && w.items[0].facts ? w.items[0].facts[k] : undefined; };
 const ROWS = [
   ["Score", r => [`<span class="big">${r.score.value}<small>${esc(r.score.grade)}</small></span>`, "", r.score.value], true],
@@ -79,29 +80,30 @@ const ROWS = [
   ["DNSSEC", r => { const s = sec(r, "dns"); return s?.status === "waiting" ? ["Signed", "good", null] : ["Not signed", "bad", null]; }],
   ["CAA", r => { const i = (sec(r, "agility")?.items || [])[0]; return i ? [i.status === "ready" ? "Published" : "Not published", i.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
   ["Encrypted Client Hello", r => { const i = (sec(r, "agility")?.items || [])[2]; return i ? [i.status === "ready" ? "Advertised" : "No", i.status === "ready" ? "good" : "", null] : ["—", "", null]; }],
-  ["Top fix", r => [r.actions && r.actions[0] ? (r.actions[0].points > 0 ? `+${Math.round(r.actions[0].points)}: ` : "") + r.actions[0].text.split(". ")[0] + "." : "Nothing to fix", "", null]],
+  ["Top fix", r => [r.actions && r.actions[0] ? (r.actions[0].points > 0 ? `+${Math.round(r.actions[0].points)}: ` : "") + (r.actions[0].title || r.actions[0].text.split(". ")[0] + ".") : "Nothing to fix", "", null]],
 ];
 
 function table(reps){
   const best = Math.max(...reps.map(r => r.score.value));
   let h = `<div class="tablewrap"><table class="cmp"><thead><tr><th></th>${reps.map(r => `<th><a href="/?d=${encodeURIComponent(r.domain)}">${esc(r.domain)}</a></th>`).join("")}</tr></thead><tbody>`;
   for (const [name, f, hl] of ROWS) {
-    h += `<tr><th>${esc(name)}</th>` + reps.map(r => { const [t, tone, v] = f(r); return `<td class="${tone}${hl && v === best && reps.length > 1 ? " best" : ""}">${name === "Score" ? t : esc(t)}</td>`; }).join("") + `</tr>`;
+    h += `<tr><th>${esc(t(name))}</th>` + reps.map(r => { const [x, tone, v] = f(r); return `<td class="${tone}${hl && v === best && reps.length > 1 ? " best" : ""}">${name === "Score" ? x : esc(t(x))}</td>`; }).join("") + `</tr>`;
   }
   return h + `</tbody></table></div>`;
 }
 
 async function compare(list){
   list = [...new Set(list.map(d => d.trim().toLowerCase()).filter(Boolean))].slice(0, 4);
-  if (list.length < 2) { $("#err").textContent = "Enter at least two companies."; $("#err").hidden = false; return; }
+  if (list.length < 2) { $("#err").textContent = t("Enter at least two companies."); $("#err").hidden = false; return; }
   $("#err").hidden = true; $("#go").disabled = true; $("#out").innerHTML = "";
   list.forEach((d, i) => $("#d" + i).value = d);
   const reps = [];
   try {
     for (const [i, d] of list.entries()) {
-      $("#st").textContent = `Checking ${d} (${i + 1} of ${list.length})… most take 10 to 30 seconds.`;
+      $("#st").textContent = t("Checking {d} ({i} of {n})… most take 10 to 30 seconds.", {d, i: i + 1, n: list.length});
       const q = new URLSearchParams({domain: d});
-      reps.push(await pqCheck(q, t => $("#st").textContent = `${d}: ${t}`));
+      if (LANG !== "en") q.set("lang", LANG);
+      reps.push(await pqCheck(q, m => $("#st").textContent = `${d}: ${t(m)}`));
       $("#out").innerHTML = table(reps);
     }
     $("#st").textContent = "";
