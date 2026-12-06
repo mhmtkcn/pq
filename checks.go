@@ -28,6 +28,7 @@ const (
 	StWaiting  = "waiting"   // no post-quantum standard is deployable yet; nobody passes this today
 	StNA       = "na"        // service not present
 	StError    = "error"     // could not reach / test
+	StSkipped  = "skipped"   // listed somewhere but not reachable; left out of the score
 )
 
 type Item struct {
@@ -36,6 +37,10 @@ type Item struct {
 	Summary string            `json:"summary"`
 	Facts   map[string]string `json:"facts,omitempty"`
 	Fix     []string          `json:"fix,omitempty"` // what to change, most important first
+	// Flag marks a policy check shown with a section (like email downgrade
+	// protection) that is not one of its servers: it's left out of the
+	// section's server count and status.
+	Flag bool `json:"flag,omitempty"`
 }
 
 type Section struct {
@@ -46,6 +51,8 @@ type Section struct {
 	Items  []Item `json:"items"`
 	// Counted is true when the section's key exchange decides the verdict.
 	Counted bool `json:"counted"`
+	// Scored is true when the section adds points to the score.
+	Scored bool `json:"scored"`
 }
 
 type Report struct {
@@ -55,8 +62,16 @@ type Report struct {
 	Headline  string    `json:"headline"`
 	Warnings  []string  `json:"warnings,omitempty"` // risks that don't change the key-exchange verdict
 	Score     Score     `json:"score"`
-	Options   Options   `json:"options"`
-	Sections  []Section `json:"sections"`
+	// Actions are the fixes, worth the most points first; Projected is the
+	// score once they're all done. Notes are advice with nothing to do.
+	Actions   []Action    `json:"actions,omitempty"`
+	Projected *Projection `json:"projected,omitempty"`
+	Notes     []string    `json:"notes,omitempty"`
+	// Deadlines line findings up against published transition dates.
+	Deadlines []Deadline `json:"deadlines,omitempty"`
+	Checker   BuildInfo  `json:"checker"`
+	Options   Options    `json:"options"`
+	Sections  []Section  `json:"sections"`
 }
 
 type Checker struct {
@@ -110,10 +125,11 @@ func publicIP(ip net.IP) bool {
 // Check runs every probe for the domain in parallel and assembles the report.
 func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report {
 	rep := &Report{Domain: domain, CheckedAt: time.Now().UTC(), Options: opt}
-	var web, subs, mail, clients, dns, nst, ssh, nts, res, third Section
+	var web, subs, mail, clients, dns, nst, ssh, nts, res, third, agil, ports Section
 	var wg sync.WaitGroup
 	run := func(f func()) { wg.Add(1); go func() { defer wg.Done(); f() }() }
 	run(func() { web = c.checkWeb(ctx, domain) })
+	run(func() { agil = c.checkAgility(ctx, domain) })
 	if opt.Subdomains {
 		run(func() { subs = c.checkSubdomains(ctx, domain) })
 	}
@@ -136,6 +152,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	})
 	if opt.Extended {
 		run(func() { ssh = c.checkSSH(ctx, domain) })
+		run(func() { ports = c.checkOtherPorts(ctx, domain) })
 	}
 	if opt.NTSHost != "" {
 		run(func() { nts = c.checkNTS(ctx, opt.NTSHost) })
@@ -146,7 +163,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	wg.Wait()
 	counted := []Section{web}
 	rep.Sections = []Section{web}
-	for _, s := range []Section{subs, mail, clients, ssh, nts, res} {
+	for _, s := range []Section{subs, mail, clients, ssh, ports, nts, res} {
 		if s.ID != "" {
 			rep.Sections = append(rep.Sections, s)
 			counted = append(counted, s)
@@ -159,6 +176,9 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 		rep.Sections = append(rep.Sections, third)
 	}
 	rep.Sections = append(rep.Sections, dns)
+	if agil.ID != "" {
+		rep.Sections = append(rep.Sections, agil)
+	}
 	if nst.ID != "" {
 		rep.Sections = append(rep.Sections, nst)
 	}
@@ -177,6 +197,9 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 		}
 	}
 	rep.Score = ComputeScore(rep)
+	planActions(rep)
+	rep.Deadlines = buildDeadlines(rep, time.Now())
+	rep.Checker = buildInfo()
 	return rep
 }
 
@@ -212,20 +235,28 @@ func verdict(sections ...Section) (string, string) {
 }
 
 func rollup(items []Item) string {
-	var ready, notReady, other int
+	var ready, notReady, absent, other int
 	for _, it := range items {
+		if it.Flag {
+			continue
+		}
 		switch it.Status {
 		case StReady:
 			ready++
+		case StPartial:
+			ready++
+			notReady++
 		case StNotReady:
 			notReady++
+		case StNA, StSkipped:
+			absent++
 		default:
 			other++
 		}
 	}
 	switch {
 	case ready == 0 && notReady == 0:
-		if len(items) > 0 && items[0].Status == StNA {
+		if absent > 0 && other == 0 {
 			return StNA
 		}
 		return StError
@@ -277,6 +308,11 @@ func (c *Checker) handshakeB(ctx context.Context, host, port string, starttls bo
 	var banner string
 	if starttls {
 		if banner, err = smtpStartTLS(conn); err != nil {
+			return nil, banner, err
+		}
+	}
+	if port == "3389" {
+		if err := rdpNegotiate(conn); err != nil {
 			return nil, banner, err
 		}
 	}
@@ -411,11 +447,16 @@ func tlsItem(target, host string, p tlsProbe) Item {
 			for _, ic := range st.PeerCertificates[1:] {
 				inter.AddCert(ic)
 			}
-			if _, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter}); err != nil {
+			chain := st.PeerCertificates
+			if chains, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter}); err != nil {
 				it.Facts["Certificate valid"] = "No — " + err.Error()
 			} else {
 				it.Facts["Certificate valid"] = "Yes"
+				if len(chains) > 0 {
+					chain = chains[0] // includes the trusted root
+				}
 			}
+			chainFacts(&it, chain, time.Now())
 		}
 	}
 	if p.pq && (p.classic == nil || p.preferred()) {
@@ -532,6 +573,8 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 			host = strings.TrimSuffix(host, ".")
 			p := c.probe(ctx, host, "25", true)
 			it := tlsItem(host+":25", host, p)
+			it.Summary = strings.Replace(it.Summary, "a browser offers", "a sending server offers", 1)
+			it.Summary = strings.Replace(it.Summary, "so most visitors don't get it", "so most incoming mail doesn't get it", 1)
 			if it.Status != StError {
 				mailFix(&it, host, p.banner, p.pq, p.preferred())
 			}

@@ -23,15 +23,18 @@ certificate authorities issue post-quantum certificates).
 | Website extras | ML-KEM-1024 for CNSA 2.0 (pure and P-384 hybrid), TLS 1.0/1.1, HSTS, server software and CDN | Shown, with fixes |
 | Every server behind the name | Each A/AAAA address (IPv4 and IPv6, up to 8) is offered only `X25519MLKEM768`, so a load-balancer node that was never upgraded can't hide behind a good one | Yes (downgrades Ready to Partly ready) |
 | RSA key exchange | TLS 1.2 `TLS_RSA_WITH_*` suites have no forward secrecy: whoever later breaks the certificate's RSA key decrypts every recorded session | Warning, with fix |
-| HTTP/3 | Whether the site advertises QUIC (same TLS 1.3 key exchange) | Shown |
+| HTTP/3 (QUIC) | A real QUIC v1 handshake to the port in `Alt-Svc`, built in-house (RFC 9001 Initial packets, Go's TLS for the ClientHello), reading which group the server picks. CDNs often run a different TLS stack for QUIC | Yes (classical over QUIC downgrades Ready to Partly ready) |
+| Certificate chain | Every certificate up to the trusted root: key types, weak links (RSA under 2048 bits, SHA-1), ML-DSA/SLH-DSA/composite signatures, and lifetime against the CA/Browser Forum limits (100 days from March 2027, 47 days from March 2029) | Shown, with fixes |
 | Third parties | Outside hosts the homepage HTML loads (scripts first, then frames, styles, images), up to 8, same post-quantum test | No (other companies run them) |
-| Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first | Yes (on by default) |
+| Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first. Names that no longer resolve or don't answer on 443 are shown as "Not reachable — skipped" and left out of the score | Yes (on by default) |
 | Email | STARTTLS on port 25 for up to 3 MX hosts, same tests | Yes |
-| Email downgrade protection | MTA-STS policy mode and DNSSEC-validated DANE TLSA | Warning |
-| DNS | DNSSEC algorithms, chain of trust, smallest RSA key, SHA-1 algorithms, NSEC3 iterations | No (no PQ DNSSEC algorithm exists yet) |
+| Email downgrade protection | MTA-STS policy mode, TLS-RPT, and DNSSEC-validated DANE TLSA; when the mail servers publish no TLSA records (as with most hosted providers) the advice is MTA-STS, starting in testing mode | Shown as a flag on the email card, not as a server |
+| DNS | DNSSEC at the enclosing zone: algorithms, chain of trust, smallest RSA key, SHA-1 algorithms, NSEC3 iterations | No (no PQ DNSSEC algorithm exists yet) |
+| Crypto agility | CAA records (which CAs may issue), HTTPS/SVCB records (RFC 9460) and an Encrypted Client Hello key in them | No |
 | SSH *(opt-in)* | Key exchanges offered on port 22 (`mlkem768x25519-sha256`, `sntrup761x25519`) | Yes |
 | Email clients *(opt-in)* | IMAPS, POP3S, submission (465/587) from SRV records, your mail provider, or `imap.`/`smtp.`/`mail.` | Yes |
 | Name servers *(opt-in)* | DNS over TLS on port 853 (RFC 9539) | No |
+| Other TLS services *(opt-in)* | Alternate HTTPS (8443, 4443), LDAPS (636), FTPS (990), RDP (3389, after the X.224 negotiation), SIP-TLS (5061), XMPP (5223), MQTT (8883). Only open ports are tested | Yes |
 | Time server *(named host)* | NTS key establishment on port 4460 | Yes |
 | DNS resolver *(named host)* | DNS over TLS (853) and DNS over HTTPS (`/dns-query`) | Yes |
 
@@ -49,7 +52,31 @@ Every report has a score and a letter grade, in the JSON (`score.value`,
 | Email downgrade protection | 5 | MTA-STS in enforce mode or DANE |
 | DNSSEC | 5 | Signed and validating (3 if it has weaknesses to fix) |
 | Third parties | 5 | Every outside host the homepage loads uses ML-KEM |
-| Each optional probe | 5 | SSH, mail clients, NTS, resolver, when you run them |
+| Crypto agility | 5 | CAA, an HTTPS record, and ECH |
+| Each optional probe | 5 | SSH, mail clients, other TLS services, NTS, resolver, when you run them |
+
+The verdict (Ready / Partly ready / Not ready) looks only at key exchange on
+your own servers. Third parties, DNSSEC and crypto agility count toward the
+score but can't change the verdict; the results page labels them that way.
+
+## What to fix first, deadlines and CBOM
+
+Every report has a ranked list of fixes. Each one says what it's worth
+("+5 points", worked out by re-scoring the report with that fix done), the
+same fix on several hosts is listed once, and the top of the list shows the
+projected score once they're all done. Fixes come with copy-paste snippets
+for nginx, Caddy, HAProxy, Apache and Go (Postfix and Exim for mail; DNS
+records and the policy file for MTA-STS). Advice with nothing to do goes
+under "Worth knowing".
+
+The deadlines view lines each finding up against published dates: NIST IR
+8547 (quantum-vulnerable algorithms deprecated after 2030, disallowed after
+2035), the EU's coordinated PQC roadmap, NSA CNSA 2.0, the CA/Browser Forum
+certificate lifetime limits, and RFC 8996 for TLS 1.0/1.1.
+
+`-format cbom` (and the CBOM button on a result) exports a Cryptography Bill
+of Materials in CycloneDX 1.6: every algorithm, protocol and certificate
+found, with NIST quantum security levels.
 
 Parts that don't apply (no mail, no subdomains, probes not run, or
 couldn't be checked) are left out, and the score is scaled to 100 over
@@ -77,14 +104,22 @@ go build -o pqready .
 ./pqready check -format json example.com > report.json
 ./pqready check -format csv -extended example.com example.org > report.csv
 ./pqready check -nts time.example.com -resolver dns.example.com example.com
+./pqready check -format cbom example.com > example.cbom.json
+./pqready check -state scores.json -alert-drop 5 -webhook "$SLACK_URL" example.com
+./pqready version
 ```
 
 Flags: `-subdomains=false` skips the certificate logs, `-thirdparty=false` skips the outside hosts the homepage loads, `-extended` adds SSH,
 email-client ports and DNS over TLS on the name servers, `-nts HOST` and
 `-resolver HOST` test a time server and a resolver.
 
+`-state FILE` remembers each domain's score between runs; with
+`-alert-drop N` a fall of N points or more prints an alert, posts it to
+`-webhook` (Slack, Teams, Google Chat; or env `PQ_WEBHOOK`) and exits 3.
+
 Exit code is 0 when every domain is ready, 1 when any isn't, 2 when a domain
-couldn't be checked at all. That makes it easy to drop into cron or CI.
+couldn't be checked at all, 3 when a score dropped. That makes it easy to
+drop into cron or CI.
 
 ## Run it from GitHub
 
@@ -98,9 +133,22 @@ but if a run shows "Couldn't check" for email, run pqready on your own server.
 
 Add a repository variable named `PQ_DOMAINS` (Settings → Secrets and variables
 → Actions → Variables) with your domains, separated by spaces. The `monitor`
-workflow checks them every Monday and fails when any isn't fully ready, and
-GitHub emails you about failed scheduled runs. Your domain list stays out of
-the code.
+workflow checks them every Monday and fails when any isn't fully ready or a
+score dropped, and GitHub emails you about failed scheduled runs. Scores are
+kept between runs in the Actions cache. Optionally set `PQ_ALERT_DROP`
+(points, default 5) as a variable and `PQ_WEBHOOK` as a secret to get the
+alert in Slack, Teams or Google Chat too. Your domain list stays out of the
+code.
+
+## Leaderboard
+
+`pqready leaderboard -out data/leaderboard.json` checks the top 1,000 sites of
+the latest [Tranco](https://tranco-list.eu) research list (or `-list FILE`),
+three at a time, web, mail and DNS only, with the per-server connection cap
+on. `serve -data data` shows the result at `/leaderboard.html`. pq.akcin.net
+runs it weekly from a systemd timer.
+
+`/compare.html` compares up to four domains side by side.
 
 ## Run it as a website
 
@@ -147,9 +195,15 @@ Flags for `serve`:
 - `-rate` checks per client IP per minute (default 6)
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
+- `-data DIR` keep score history (`history.jsonl`) and serve the leaderboard from here
+- `-public-url` the address pages are shared from, for share-card links (default: from the request)
 
 API: `GET /api/check?domain=example.com`, with `subdomains=0`, `thirdparty=0`, `extended=1`,
-`nts=HOST` and `resolver=HOST` as options.
+`nts=HOST` and `resolver=HOST` as options. These never start a check:
+`GET /api/cbom?domain=…` (the last result as CycloneDX), `GET /api/history?domain=…`
+(past scores from standard checks), `GET /api/leaderboard`, `GET /api/version`,
+`GET /badge/example.com.svg` and `GET /og/example.com.png` (the 1200×630
+share card; links to `/?d=example.com` carry it in their Open Graph tags).
 
 ## Abuse protection
 

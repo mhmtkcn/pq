@@ -3,8 +3,12 @@ name: monitor
 # Weekly post-quantum check of your own domains. Put them in a repository
 # variable (Settings -> Secrets and variables -> Actions -> Variables) named
 # PQ_DOMAINS, separated by spaces. Nothing is committed to the repository.
-# A run fails when any domain is not fully ready, and GitHub emails you about
-# failed scheduled runs.
+#
+# A run fails when any domain is not fully ready or its score dropped, and
+# GitHub emails you about failed scheduled runs. Scores are remembered
+# between runs in the Actions cache. Optional:
+#   variable PQ_ALERT_DROP  points a score must fall to alert (default 5)
+#   secret   PQ_WEBHOOK     Slack, Teams or Google Chat webhook for alerts
 on:
   schedule:
     - cron: "17 11 * * 1"
@@ -22,9 +26,31 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/cache/restore@v4
+        with:
+          path: pq-state.json
+          key: pq-state-${{ github.run_id }}
+          restore-keys: pq-state-
       - name: Check
+        id: check
         env:
           DOMAINS: ${{ vars.PQ_DOMAINS }}
+          PQ_WEBHOOK: ${{ secrets.PQ_WEBHOOK }}
+          DROP: ${{ vars.PQ_ALERT_DROP || '5' }}
         run: |
           go build -o pqready .
-          ./pqready check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
+          set +e
+          ./pqready check -format markdown -state pq-state.json -alert-drop "$DROP" $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: pq-state.json
+          key: pq-state-${{ github.run_id }}
+      - name: Result
+        run: |
+          case "${{ steps.check.outputs.code }}" in
+            0) echo "All domains ready." ;;
+            3) echo "::error::A score dropped. See the alerts above."; exit 1 ;;
+            *) echo "::warning::Not every domain is fully ready."; exit 1 ;;
+          esac

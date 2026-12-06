@@ -7,198 +7,14 @@
 <meta name="description" content="Check whether a domain's website, email, subdomains and DNS use post-quantum cryptography, and get the fix for each gap.">
 <meta property="og:title" content="PQ Ready">
 <meta property="og:description" content="Is your domain ready for quantum computers? Free post-quantum readiness check.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="/">
+<meta property="og:image" content="/og/site.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232347d6'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<style>
-:root{
-  --bg:#f5f7fb; --surface:#fff; --surface2:#f0f3f8; --ink:#101521; --muted:#566074; --faint:#8b93a5; --line:#e1e6ef;
-  --accent:#2347d6; --accent-ink:#fff; --accent-soft:#e8edfd;
-  --ready:#0f7a48; --ready-bg:#e2f5eb; --partial:#9a5d00; --partial-bg:#fdf0d8;
-  --bad:#b4261c; --bad-bg:#fce6e3; --wait:#4d5869; --wait-bg:#edf0f4;
-  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;
-  --shadow:0 1px 2px rgba(16,21,33,.04),0 10px 30px -18px rgba(16,21,33,.25);
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0a0e16; --surface:#121925; --surface2:#182131; --ink:#e9edf5; --muted:#9ca7ba; --faint:#6e7a90; --line:#243045;
-  --accent:#86a5ff; --accent-ink:#0a0e16; --accent-soft:#1a2544;
-  --ready:#5fd59c; --ready-bg:#11301f; --partial:#f2b950; --partial-bg:#33260c;
-  --bad:#ff8a7e; --bad-bg:#3b1612; --wait:#a9b3c3; --wait-bg:#1d2534;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -18px rgba(0,0,0,.7); color-scheme:dark;
-}}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:var(--accent)}
-code{font-family:var(--mono);font-size:.88em;background:var(--surface2);padding:1px 5px;border-radius:5px}
-.wrap{max-width:960px;margin:0 auto;padding:0 20px}
-button{font:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-/* top bar */
-.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
-.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
-.brand svg{width:30px;height:30px}
-.top nav{display:flex;gap:20px;font-size:14px}
-.top nav a{color:var(--muted);text-decoration:none}
-.top nav a:hover{color:var(--ink)}
-
-/* hero */
-.hero{padding:44px 0 8px;text-align:center}
-.eyebrow{display:inline-flex;gap:8px;align-items:center;font:600 13px var(--sans);color:var(--accent);background:var(--accent-soft);padding:5px 12px;border-radius:999px}
-.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
-@keyframes pulse{50%{opacity:.25}}
-h1{font-size:clamp(32px,5.6vw,56px);line-height:1.04;letter-spacing:-.035em;margin:18px auto 14px;max-width:15ch}
-.lede{color:var(--muted);font-size:clamp(16px,2.2vw,19px);max-width:600px;margin:0 auto 30px}
-form.scan{max-width:640px;margin:0 auto;display:flex;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:8px;box-shadow:var(--shadow);transition:border-color .15s}
-form.scan:focus-within{border-color:var(--accent)}
-form.scan input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:500 19px var(--mono);padding:10px 12px;outline:none}
-form.scan button{border:0;border-radius:11px;background:var(--accent);color:var(--accent-ink);font-weight:650;font-size:16px;padding:0 24px;white-space:nowrap}
-form.scan button:disabled{opacity:.65;cursor:progress}
-.try{margin:14px auto 0;font-size:14px;color:var(--faint)}
-.try button{font:500 13px var(--mono);background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 11px;margin:3px}
-.try button:hover{color:var(--ink);border-color:var(--faint)}
-details.opts{max-width:640px;margin:14px auto 0;text-align:left;font-size:14px;color:var(--muted)}
-details.opts summary{cursor:pointer;width:max-content;margin:0 auto;list-style:none}
-details.opts summary::before{content:"⚙ "}
-details.opts[open] summary{margin-bottom:10px}
-.optbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
-.optbox label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
-.optbox input[type=checkbox]{margin-top:4px;accent-color:var(--accent)}
-.optbox .row{display:flex;gap:8px;flex-wrap:wrap}
-.optbox input[type=text]{flex:1 1 220px;font:14px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.err{max-width:640px;margin:16px auto 0;color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:10px 14px;font-size:15px}
-
-/* scanning board */
-.board{margin:36px auto 0;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
-.board h2{margin:0 0 4px;font-size:19px;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:10px}
-.board h2 span{font:500 14px var(--mono);color:var(--faint)}
-.board p{margin:0 0 16px;color:var(--muted);font-size:14px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-.tile{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface2);font-size:14px;transition:background .3s}
-.tile .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
-.tile.done .dot{animation:none;border:0;display:grid;place-items:center;font:800 11px var(--sans)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.bar{height:4px;border-radius:4px;background:var(--surface2);overflow:hidden;margin-top:16px}
-.bar i{display:block;height:100%;width:30%;background:var(--accent);border-radius:4px;animation:slide 1.4s ease-in-out infinite}
-@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
-
-/* status colors */
-.s-ready{--c:var(--ready);--cb:var(--ready-bg)} .s-partial{--c:var(--partial);--cb:var(--partial-bg)}
-.s-not_ready{--c:var(--bad);--cb:var(--bad-bg)} .s-waiting,.s-na,.s-error{--c:var(--wait);--cb:var(--wait-bg)}
-.pill{display:inline-flex;align-items:center;gap:6px;font:700 12px var(--sans);letter-spacing:.03em;text-transform:uppercase;padding:4px 10px;border-radius:999px;color:var(--c);background:var(--cb);white-space:nowrap}
-.ic{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 12px var(--sans);color:var(--c);background:var(--cb)}
-
-/* report */
-#report{margin-top:36px}
-.verdict{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
-.verdict::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--c)}
-.ring{position:relative;width:148px;height:148px}
-.ring svg{width:148px;height:148px;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:12}
-.ring .track{stroke:var(--surface2)}
-.ring .arc{stroke:var(--c);stroke-linecap:round;transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
-.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring .mid b{font-size:36px;letter-spacing:-.03em;line-height:1}
-.ring .mid span{font-size:12px;color:var(--muted);margin-top:4px;max-width:96px;line-height:1.25}
-.verdict h2{margin:10px 0 2px;font-size:clamp(24px,3.6vw,32px);letter-spacing:-.025em;word-break:break-word}
-.verdict .head{color:var(--muted);margin:0;font-size:16.5px;max-width:56ch}
-.verdict .meta{margin-top:12px;font-size:13px;color:var(--faint)}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.btn{font:600 13.5px var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn:hover{border-color:var(--faint)}
-.btn:disabled{opacity:.6;cursor:default;font-variant-numeric:tabular-nums}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-@media (max-width:620px){.verdict{grid-template-columns:1fr;justify-items:start;padding:22px}}
-
-.overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
-.ov{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);transition:transform .12s,border-color .12s}
-.ov:hover{transform:translateY(-2px);border-color:var(--c)}
-.ov .k{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14.5px}
-.ov .n{font-size:13px;color:var(--muted)}
-.ov .meter{display:flex;gap:3px;margin-top:2px}
-.ov .meter i{height:6px;flex:1;border-radius:3px;background:var(--surface2)}
-.ov .meter i.r{background:var(--ready)} .ov .meter i.p{background:var(--partial)} .ov .meter i.x{background:var(--bad)}
-.ov.info{opacity:.85}
-
-.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 24px;margin-top:14px}
-.card h3{margin:0 0 4px;font-size:18px;letter-spacing:-.01em}
-.warns{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.warns li{display:flex;gap:10px;font-size:14.5px;background:var(--partial-bg);color:var(--ink);padding:10px 12px;border-radius:10px}
-.warns li::before{content:"!";flex:none;width:20px;height:20px;border-radius:50%;background:var(--partial);color:var(--surface);display:grid;place-items:center;font:800 12px var(--sans)}
-ol.fixes{margin:14px 0 0;padding:0;list-style:none;counter-reset:f;display:grid;gap:10px}
-ol.fixes li{counter-increment:f;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start}
-ol.fixes li::before{content:counter(f);width:28px;height:28px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:800 14px var(--sans)}
-ol.fixes .where{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-ol.fixes .where a{font:12px var(--mono);color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:6px;text-decoration:none}
-ol.fixes .where a:hover{color:var(--ink)}
-
-.sec{margin-top:26px;scroll-margin-top:16px}
-.sec-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.sec-h h3{margin:0;font-size:20px;letter-spacing:-.015em}
-.tag{font:600 11.5px var(--sans);color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
-.sec .why{margin:6px 0 12px;color:var(--muted);font-size:14.5px;max-width:75ch}
-.item{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden;scroll-margin-top:16px}
-.item.flash{animation:flash 1.6s}
-@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
-.item summary{list-style:none;display:grid;grid-template-columns:22px 1fr auto;gap:12px;padding:14px 16px;cursor:pointer;align-items:start}
-.item summary::-webkit-details-marker{display:none}
-.item .tgt{font:600 14.5px var(--mono);word-break:break-all}
-.item .sum{color:var(--muted);font-size:14.5px;margin-top:2px}
-.item .chev{color:var(--faint);transition:transform .15s;margin-top:2px}
-.item[open] .chev{transform:rotate(90deg)}
-.item .body{padding:0 16px 16px 50px}
-dl{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:0;margin:0;font-size:14px}
-dt,dd{padding:7px 0;border-top:1px solid var(--line)}
-dt{color:var(--muted);padding-right:16px}
-dd{margin:0;font:13px var(--mono);overflow-wrap:anywhere}
-dd.good{color:var(--ready)} dd.bad{color:var(--bad)}
-ul.fix{margin:12px 0 0;padding:12px 14px 12px 32px;background:var(--accent-soft);border-radius:10px;font-size:14px}
-ul.fix li{margin:3px 0}
-ul.fix code{background:var(--surface)}
-@media (max-width:560px){dl{grid-template-columns:1fr} dt{border-top:1px solid var(--line);padding-bottom:0} dd{border-top:0;padding-top:2px} .item .body{padding-left:16px}}
-
-.badge{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
-.badge img{display:block}
-.badge textarea{width:100%;font:12px var(--mono);border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px;resize:none;height:56px}
-
-.g-a{--g:var(--ready);--gb:var(--ready-bg)} .g-b{--g:var(--accent);--gb:var(--accent-soft)} .g-c{--g:var(--partial);--gb:var(--partial-bg)} .g-d,.g-f{--g:var(--bad);--gb:var(--bad-bg)}
-.ring .arc{stroke:var(--g,var(--c))}
-.grade{display:inline-grid;place-items:center;min-width:34px;height:24px;padding:0 7px;border-radius:7px;font:800 13px var(--sans);color:var(--g);background:var(--gb);margin-top:6px}
-.bd{display:grid;gap:12px;margin-top:14px}
-.bd .row{display:grid;grid-template-columns:minmax(150px,210px) 1fr auto;gap:14px;align-items:center;font-size:14.5px}
-.bd .nm{font-weight:600}
-.bd .nt{grid-column:1/-1;margin-top:-8px;color:var(--muted);font-size:13px}
-.bd .track{height:10px;border-radius:6px;background:var(--surface2);overflow:hidden}
-.bd .track i{display:block;height:100%;border-radius:6px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
-.bd .pts{font:600 13px var(--mono);color:var(--muted);white-space:nowrap}
-.scale{display:flex;gap:4px;margin-top:16px;font:600 11.5px var(--sans);color:var(--faint)}
-.scale span{flex:1;text-align:center;padding:5px 0;border-radius:6px;background:var(--surface2)}
-.scale span.on{color:var(--g);background:var(--gb);outline:1.5px solid var(--g)}
-@media (max-width:560px){.bd .row{grid-template-columns:1fr auto}.bd .track{grid-column:1/-1;grid-row:2}}
-
-/* landing explainer */
-.landing{margin-top:72px}
-.hndl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
-.step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative}
-.step .n{font:800 13px var(--mono);color:var(--accent)}
-.step h4{margin:6px 0 6px;font-size:17px}
-.step p{margin:0;color:var(--muted);font-size:14.5px}
-.step svg{width:40px;height:40px;margin-bottom:6px}
-@media (max-width:720px){.hndl{grid-template-columns:1fr}}
-.landing h2{font-size:clamp(24px,3.4vw,32px);letter-spacing:-.025em;margin:0 0 6px}
-.landing .sub{color:var(--muted);margin:0;max-width:62ch}
-.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:20px}
-.chk{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
-.chk .e{font-size:22px}
-.chk h4{margin:6px 0 4px;font-size:16px}
-.chk p{margin:0;color:var(--muted);font-size:14px}
-.legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:18px;font-size:14px;color:var(--muted)}
-.legend span{display:flex;gap:8px;align-items:center}
-footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font-size:13.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="wrap">
@@ -207,7 +23,7 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 17l5 5 9-11" stroke="var(--accent-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       PQ Ready
     </a>
-    <nav><a href="#how">How it works</a><a href="#what">What we check</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+    <nav><a href="#how">How it works</a><a href="#what">What we check</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
   </header>
 
   <section class="hero">
@@ -227,7 +43,7 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
       <div class="optbox">
         <label><input type="checkbox" id="o-subs" checked><span><b>Subdomains</b> from public certificate logs (login, API and VPN names first)</span></label>
         <label><input type="checkbox" id="o-3p" checked><span><b>Third parties</b> the homepage loads: scripts, fonts, analytics, embeds</span></label>
-        <label><input type="checkbox" id="o-ext"><span><b>More ports:</b> SSH, IMAP/POP3/submission, DNS-over-TLS on name servers</span></label>
+        <label><input type="checkbox" id="o-ext"><span><b>More ports:</b> SSH, IMAP/POP3/submission, LDAPS, RDP, SIP, XMPP, MQTT, alternate HTTPS, DNS-over-TLS on name servers</span></label>
         <div class="row">
           <input type="text" id="o-nts" placeholder="NTS time server (optional)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="NTS time server">
           <input type="text" id="o-res" placeholder="DoT/DoH resolver (optional)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="DNS resolver">
@@ -273,11 +89,14 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
         <div class="chk"><div class="e">🗂️</div><h4>Subdomains</h4><p>Login, API, VPN and mail names from public certificate logs. That's where the sensitive traffic usually is.</p></div>
         <div class="chk"><div class="e">📨</div><h4>Email</h4><p>STARTTLS on each MX host, plus MTA-STS and DANE, without which an attacker can strip encryption entirely.</p></div>
         <div class="chk"><div class="e">🧩</div><h4>Third parties</h4><p>Scripts, fonts and analytics your homepage pulls in run in the visitor's browser over their own TLS connections. We test those too.</p></div>
-        <div class="chk"><div class="e">🛡️</div><h4>TLS floor</h4><p>TLS 1.3, TLS 1.0/1.1 turned off, HSTS, HTTP/3, and ML-KEM-1024 for NSA's CNSA 2.0.</p></div>
+        <div class="chk"><div class="e">🛡️</div><h4>TLS floor</h4><p>TLS 1.3, TLS 1.0/1.1 turned off, HSTS, and ML-KEM-1024 for NSA's CNSA 2.0.</p></div>
+        <div class="chk"><div class="e">⚡</div><h4>HTTP/3 (QUIC)</h4><p>A real QUIC handshake, separate from TCP. CDNs often run a different TLS stack for HTTP/3, so it can differ.</p></div>
+        <div class="chk"><div class="e">🔗</div><h4>Certificate chain</h4><p>Every certificate up to the root: algorithms, weak links, any ML-DSA, and lifetime against the coming 100- and 47-day limits.</p></div>
+        <div class="chk"><div class="e">🧷</div><h4>CAA, HTTPS records, ECH</h4><p>Who may issue your certificates, whether DNS announces HTTP/3, and Encrypted Client Hello, which hides the site name.</p></div>
         <div class="chk"><div class="e">📜</div><h4>Certificates and DNSSEC</h4><p>Key types, signatures, expiry and DNSSEC health. Public CAs can't issue post-quantum certificates yet, so these don't affect the verdict.</p></div>
-        <div class="chk"><div class="e">⏱️</div><h4>Optional: SSH, NTS, DoT/DoH</h4><p>SSH key exchange on port 22, mail-client ports, DNS over TLS on name servers, and any time server or resolver you name.</p></div>
+        <div class="chk"><div class="e">⏱️</div><h4>Optional: more ports</h4><p>SSH, mail-client ports, LDAPS, RDP, SIP, XMPP, MQTT and alternate HTTPS ports (only the open ones are tested), DNS over TLS on name servers, and any time server or resolver you name.</p></div>
       </div>
-      <p class="sub" style="margin-top:22px">Every domain gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
+      <p class="sub" style="margin-top:22px">Every domain gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, crypto agility (CAA, HTTPS record, ECH) 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
       <div class="legend">
         <span class="s-ready"><span class="ic">✓</span>Ready: post-quantum key exchange is used</span>
         <span class="s-partial"><span class="ic">~</span>Partly ready: supported, but not always used</span>
@@ -289,17 +108,19 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
 
   <footer>
     <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pqready">Apache 2.0</a>.</span>
-    <span>Results are cached for 10 minutes.</span>
+    <span>Results are cached for 5 minutes.</span>
+    <span id="ver" class="ver"></span>
   </footer>
 </div>
 
+<script src="/pow.js"></script>
 <script>
 const $ = (s, r = document) => r.querySelector(s);
-const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"};
-const ICON = {ready:"✓", partial:"~", not_ready:"✕", waiting:"…", na:"–", error:"?"};
-const ORDER = ["Key exchange","Servers behind this name","TLS version","Cipher","RSA key exchange (TLS 1.2)","CNSA 2.0 (ML-KEM-1024)","Old TLS (1.0/1.1)","HSTS","HTTP/3 (QUIC)","TLS handled by","Server","Provider","Certificate key","Certificate signed with","Certificate valid","Certificate expires","MTA-STS","DANE (TLSA)","Zone","DNSSEC","Algorithm","Smallest RSA key","Denial of existence","Chain of trust","Name servers"];
-const GOOD = /^(Yes|Refused|Accepted: |X25519MLKEM768|Enforce|Signed|Validated|.*\b(\d+) of \1 accept)/;
-const BAD = /^(No\b|Accepted \(|Accepted$|Not set|Not accepted|Classical only|Not published|Not found|Not signed|Supports X25519MLKEM768, but)/;
+const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check", skipped:"Not reachable — skipped"};
+const ICON = {ready:"✓", partial:"~", not_ready:"✕", waiting:"…", na:"–", error:"?", skipped:"–"};
+const ORDER = ["Key exchange","Servers behind this name","TLS version","Cipher","RSA key exchange (TLS 1.2)","CNSA 2.0 (ML-KEM-1024)","Old TLS (1.0/1.1)","HSTS","HTTP/3 (QUIC)","TLS handled by","Server","Provider","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Certificate lifetime","Certificate chain","Post-quantum certificate","Weak link in chain","MTA-STS","DANE (TLSA)","TLS reporting (TLS-RPT)","Zone","DNSSEC","Algorithm","Smallest RSA key","Denial of existence","Chain of trust","Name servers"];
+const GOOD = /^(Yes|Refused|Accepted: |X25519MLKEM768|Enforce|enforce|Signed|Validated|Published|Advertised|Set$|.*\b(\d+) of \1 accept)/;
+const BAD = /^(No\b|Accepted \(|Accepted$|Not set|Not accepted|Classical only|Not published|Not advertised|Not found|Not signed|Chose |Supports X25519MLKEM768, but)/;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const code = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -320,8 +141,8 @@ function showBoard(domain, q){
   if (q.get("subdomains") !== "0") tiles.push(["🗂️", "Subdomains from CT logs"]);
   tiles.push(["📨", "Mail servers (MX)"], ["🔒", "MTA-STS and DANE"]);
   if (q.get("thirdparty") !== "0") tiles.push(["🧩", "Third-party hosts"]);
-  tiles.push(["📜", "DNSSEC"]);
-  if (q.get("extended") === "1") tiles.push(["⌨️", "SSH (port 22)"], ["📬", "IMAP / POP3 / SMTP"], ["🛰️", "Name servers (DoT)"]);
+  tiles.push(["📜", "DNSSEC"], ["⚡", "HTTP/3 (QUIC)"], ["🔗", "Certificate chains"], ["🧷", "CAA, HTTPS record, ECH"]);
+  if (q.get("extended") === "1") tiles.push(["⌨️", "SSH (port 22)"], ["📬", "IMAP / POP3 / SMTP"], ["🛰️", "Name servers (DoT)"], ["🔌", "LDAPS, RDP, SIP, MQTT…"]);
   if (q.get("nts")) tiles.push(["⏱️", "NTS time server"]);
   if (q.get("resolver")) tiles.push(["🧪", "DNS resolver"]);
   const b = $("#board");
@@ -335,7 +156,7 @@ function showBoard(domain, q){
 function counts(sections){
   let r = 0, p = 0, x = 0;
   for (const s of sections) if (s.counted) for (const it of s.items) {
-    if (it.target === "Downgrade protection") continue;
+    if (it.flag) continue;
     if (it.status === "ready") r++; else if (it.status === "partial") p++; else if (it.status === "not_ready") x++;
   }
   return {r, p, x, total: r + p + x};
@@ -351,58 +172,74 @@ function render(rep){
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
       <div class="mid"><b id="scoreNum">0</b><span>out of 100</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
-      <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>
+      <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.</p>` : ""}
       <div class="meta">${c.r} of ${c.total} connections use post-quantum key exchange${c.p ? ` · ${c.p} support it but don't use it by default` : ""} · Checked ${esc(new Date(rep.checked_at).toLocaleString())}${rep.cached ? ` · saved result, ${ago(rep.age_seconds)}` : ""}</div>
-      <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn" href="/api/check?${esc(apiQuery(rep))}" target="_blank" rel="noopener">JSON</a></div>
+      <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn" href="/api/check?${esc(apiQuery(rep))}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(apiQuery(rep))}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
     </div></div>`;
 
   // overview tiles
+  const scope = s => s.counted ? "" : s.scored ? "Counts toward score, not verdict" : "For information only";
   h += `<div class="overview">` + rep.sections.map(s => {
-    const items = s.items.filter(i => i.status !== "na");
-    const bars = items.slice(0, 12).map(i => `<i class="${i.status === "ready" ? "r" : i.status === "partial" ? "p" : i.status === "not_ready" ? "x" : ""}"></i>`).join("");
+    const items = s.items.filter(i => i.status !== "na" && i.status !== "skipped" && !i.flag);
+    const flags = s.items.filter(i => i.flag);
+    const skipped = s.items.filter(i => i.status === "skipped").length;
+    let bars = items.slice(0, 12).map(i => `<i class="${i.status === "ready" ? "r" : i.status === "partial" ? "p" : i.status === "not_ready" ? "x" : ""}"></i>`).join("");
     const ok = items.filter(i => i.status === "ready").length;
-    const n = s.status === "na" ? esc(s.items[0]?.summary?.split(".")[0] || "Not present") : `${ok} of ${items.length} ready`;
-    return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}${s.counted ? "" : " · for information"}</span>${items.length ? `<span class="meter">${bars}</span>` : ""}</a>`;
+    let n;
+    if (s.id === "dns" && s.status === "waiting") {
+      const weak = (s.items[0]?.fix || []).length > 1;
+      n = weak ? "Signed ✓ — with weaknesses to fix" : "Signed ✓ — best available today";
+      bars = `<i class="w"></i>`;
+    } else if (s.id === "dns" && s.status === "not_ready") n = "Not signed";
+    else if (s.status === "na") n = esc(s.items[0]?.summary?.split(".")[0] || "Not present");
+    else n = `${ok} of ${items.length} ready`;
+    if (skipped) n += ` · ${skipped} skipped`;
+    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(f.target)}: ${f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off"}</span>`).join("");
+    return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}</span>${items.length || bars ? `<span class="meter">${bars}</span>` : ""}${fl}${s.counted ? "" : `<span class="n sc">${scope(s)}</span>`}</a>`;
   }).join("") + `</div>`;
 
   // score breakdown
   if ((sc.breakdown || []).length) {
     const bands = [["F", 0], ["D", 30], ["C", 50], ["B", 70], ["A", 85], ["A+", 95]];
-    h += `<div class="card ${gcls}"><h3>Readiness score: ${sc.value}/100</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Key exchange carries the most weight, because recorded traffic is the risk today. Parts that don't apply to this domain are left out and the score is scaled to 100.</p><div class="bd">` +
+    h += `<div class="card ${gcls}"><h3>Readiness score: ${sc.value}/100</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Key exchange carries the most weight, because recorded traffic is the risk today. Parts that don't apply to this domain are left out and the score is scaled to 100. The <b>verdict</b> above looks only at key exchange on your own servers; parts marked "Counts toward score, not verdict" add points but can't change it.</p><div class="bd">` +
       sc.breakdown.map(p => { const f = p.max ? p.points / p.max : 0; const col = f >= .85 ? "var(--ready)" : f >= .5 ? "var(--partial)" : "var(--bad)"; return `<div class="row"><span class="nm">${esc(p.name)}</span><span class="track"><i data-w="${(f * 100).toFixed(1)}" style="background:${col}"></i></span><span class="pts">${+p.points.toFixed(1)} / ${p.max}</span><span class="nt">${esc(p.note)}</span></div>`; }).join("") +
       `</div><div class="scale">${bands.map(([g, min], i) => `<span class="${sc.grade === g ? "on" : ""}">${g} ${min}${i < bands.length - 1 ? "–" + (bands[i + 1][1] - 1) : "+"}</span>`).join("")}</div></div>`;
   }
 
-  // what to fix first
-  const fixes = new Map();
-  const rank = {not_ready: 0, partial: 1, error: 3, waiting: 4};
-  rep.sections.forEach(s => s.items.forEach((it, i) => {
-    if (!(it.fix || []).length || it.status === "ready" && !s.counted) return;
-    const w = (rank[it.status] ?? 2) + (s.counted ? 0 : 5);
-    it.fix.forEach((f, j) => {
-      const e = fixes.get(f) || {f, w: 99, where: []};
-      e.w = Math.min(e.w, w + j * 0.1);
-      e.where.push({id: `it-${s.id}-${i}`, t: it.target});
-      fixes.set(f, e);
-    });
-  }));
-  const top = [...fixes.values()].sort((a, b) => a.w - b.w).slice(0, 6);
-  if (top.length || (rep.warnings || []).length) {
-    h += `<div class="card"><h3>${top.length ? "What to fix first" : "Worth knowing"}</h3>`;
-    if (top.length) h += `<ol class="fixes">${top.map(e => `<li><div>${code(e.f)}<div class="where">${e.where.slice(0, 6).map(w => `<a href="#${w.id}" data-jump="${w.id}">${esc(w.t)}</a>`).join("")}${e.where.length > 6 ? `<a>+${e.where.length - 6} more</a>` : ""}</div></div></li>`).join("")}</ol>`;
-    if ((rep.warnings || []).length) h += `<ul class="warns">${rep.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
-    h += `</div>`;
+  // what to fix first: computed by the checker, worth the most points first
+  const acts = rep.actions || [];
+  if (acts.length) {
+    const scored = acts.filter(a => a.points > 0);
+    const pj = rep.projected;
+    h += `<div class="card"><h3>What to fix first</h3>`;
+    if (pj && pj.value > sc.value) h += `<p class="proj">Fix ${scored.length === 1 ? "this one" : `these ${scored.length}`} → <b>${pj.value}/100 (${esc(pj.grade)})</b></p>`;
+    h += `<ol class="fixes">${acts.slice(0, 10).map(a => {
+      const pts = a.points >= 0.5 ? `+${Math.round(a.points)} point${Math.round(a.points) === 1 ? "" : "s"}` : a.points > 0 ? "+<1 point" : "no score change";
+      const where = a.targets.map(t => ({id: `it-${t.section}-${t.index}`, t: t.target}));
+      const snip = (a.snippets || []).length ? `<details class="snips"><summary>Config snippets: ${a.snippets.map(x => esc(x.stack)).join(", ")}</summary>${a.snippets.map(x => `<div class="snip"><div class="sh"><b>${esc(x.stack)}</b><button type="button" class="copy">Copy</button></div><pre>${esc(x.code)}</pre></div>`).join("")}</details>` : "";
+      return `<li><div><span class="ptsb${a.points > 0 ? "" : " zero"}">${pts}</span> ${code(a.text)}<div class="where">${where.slice(0, 6).map(w => `<a href="#${w.id}" data-jump="${w.id}">${esc(w.t)}</a>`).join("")}${where.length > 6 ? `<a>+${where.length - 6} more</a>` : ""}</div>${snip}</div></li>`;
+    }).join("")}</ol></div>`;
   }
+  // deadlines
+  if ((rep.deadlines || []).length) {
+    const st = {ok: ["✓", "On track", "ready"], risk: ["⏰", "Has a deadline", "partial"], past: ["✕", "Overdue", "not_ready"], waiting: ["…", "Waiting on standards", "waiting"]};
+    h += `<div class="card"><h3>Deadlines</h3><p style="margin:2px 0 10px;color:var(--muted);font-size:14.5px">What this domain uses, lined up against the published cut-off dates.</p><div class="dls">` + rep.deadlines.map(d => {
+      const [ic, word, cls] = st[d.status] || ["", d.status, "na"];
+      const left = d.years_left != null ? `<span class="left">${d.years_left === 0 ? "this year" : d.years_left === 1 ? "1 year left" : d.years_left + " years left"}</span>` : "";
+      return `<div class="dl s-${cls}"><div class="dh"><span class="pill">${ic} ${word}</span><b>${esc(d.title)}</b>${left}</div><p>${esc(d.finding)}</p><div class="ms">${d.milestones.map(m => `<span title="${esc(m.source)}"><b>${esc(m.date)}</b> ${esc(m.what)} <i>${esc(m.source)}</i></span>`).join("")}</div></div>`;
+    }).join("") + `</div></div>`;
+  }
+  if ((rep.notes || []).length) h += `<div class="card"><h3>Worth knowing</h3><ul class="notes">${rep.notes.map(n => `<li>${code(n)}</li>`).join("")}</ul></div>`;
 
   // sections
   for (const s of rep.sections) {
-    h += `<section class="sec" id="sec-${esc(s.id)}"><div class="sec-h s-${esc(s.status)}"><h3>${esc(s.title)}</h3><span class="pill">${ICON[s.status] || ""} ${esc(LABEL[s.status] || s.status)}</span>${s.counted ? "" : `<span class="tag">Doesn't affect verdict</span>`}</div><p class="why">${esc(s.why)}</p>`;
+    h += `<section class="sec" id="sec-${esc(s.id)}"><div class="sec-h s-${esc(s.status)}"><h3>${esc(s.title)}</h3><span class="pill">${ICON[s.status] || ""} ${esc(LABEL[s.status] || s.status)}</span>${s.counted ? "" : `<span class="tag">${scope(s)}</span>`}</div><p class="why">${esc(s.why)}</p>`;
     s.items.forEach((it, i) => {
       const f = it.facts || {};
       const keys = Object.keys(f).sort((a, b) => { const x = ORDER.indexOf(a), y = ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
       const hasBody = keys.length || (it.fix || []).length;
-      const open = hasBody && (it.status === "not_ready" || it.status === "partial") && s.counted;
-      h += `<details class="item s-${esc(it.status)}" id="it-${esc(s.id)}-${i}"${open ? " open" : ""}><summary><span class="ic" title="${esc(LABEL[it.status] || "")}">${ICON[it.status] || ""}</span><div><div class="tgt">${esc(it.target)}</div><div class="sum">${esc(it.summary)}</div></div>${hasBody ? `<span class="chev">›</span>` : "<span></span>"}</summary>`;
+      const open = hasBody && (it.status === "not_ready" || it.status === "partial") && s.counted && !it.flag;
+      h += `<details class="item s-${esc(it.status)}" id="it-${esc(s.id)}-${i}"${open ? " open" : ""}><summary><span class="ic" title="${esc(LABEL[it.status] || "")}">${ICON[it.status] || ""}</span><div><div class="tgt">${esc(it.target)}${it.flag ? ` <span class="tag">Policy, not a server</span>` : ""}</div><div class="sum">${esc(it.summary)}</div></div>${hasBody ? `<span class="chev">›</span>` : "<span></span>"}</summary>`;
       if (hasBody) {
         h += `<div class="body">`;
         if (keys.length) h += `<dl>${keys.map(k => { const v = String(f[k]); const cls = GOOD.test(v) ? "good" : BAD.test(v) ? "bad" : ""; return `<dt>${esc(k)}</dt><dd class="${cls}">${esc(v)}</dd>`; }).join("")}</dl>`;
@@ -429,6 +266,20 @@ function render(rep){
     const tick = now => { const k = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(sc.value * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }));
+  // score trend from earlier standard checks
+  fetch(`/api/history?domain=${encodeURIComponent(rep.domain)}`).then(x => x.json()).then(hd => {
+    const pts = (hd.points || []).slice(-20);
+    if (pts.length < 2) return;
+    const W = 220, H = 44, xs = i => 4 + i * (W - 8) / (pts.length - 1), ys = v => H - 4 - v / 100 * (H - 8);
+    const path = pts.map((p, i) => `${i ? "L" : "M"}${xs(i).toFixed(1)},${ys(p.score).toFixed(1)}`).join("");
+    const first = pts[0], last = pts[pts.length - 1], dv = last.score - first.score;
+    const since = new Date(first.at).toLocaleDateString(undefined, {day: "numeric", month: "short"});
+    const word = dv > 0 ? `↑ ${dv} since ${since}` : dv < 0 ? `↓ ${-dv} since ${since}` : `No change since ${since}`;
+    const el = document.createElement("div");
+    el.className = "trend";
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Score history"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(p.score).toFixed(1)}" r="2.5" fill="currentColor"><title>${esc(new Date(p.at).toLocaleDateString())}: ${p.score}/100 (${esc(p.grade)})</title></circle>`).join("")}</svg><span class="${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${word} · ${pts.length} checks</span>`;
+    $(".verdict .meta")?.after(el);
+  }).catch(() => {});
   $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied ✓"; };
   again(rep);
   r.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", ev => {
@@ -438,38 +289,16 @@ function render(rep){
     t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
   }));
   r.querySelector("textarea")?.addEventListener("focus", e => e.target.select());
+  r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
 }
+
+// version and commit of the running checker, in the footer
+fetch("/api/version").then(r => r.json()).then(v => {
+  const c = (v.commit || "").slice(0, 7);
+  $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${c ? ` · ${esc(c)}` : ""}</a>${v.time ? ` · ${esc(v.time)}` : ""}${v.modified ? " · local changes" : ""}`;
+}).catch(() => {});
 
 function boardNote(t){ const p = $("#board .board p"); if (p) p.textContent = t; }
-
-// SHA-256 for the proof-of-work puzzle (sync, so the loop stays fast).
-const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-const W = new Uint32Array(64);
-function sha256first(bytes){ // returns the first 32 bits of the hash
-  const len = bytes.length, nb = ((len + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
-  m.set(bytes); m[len] = 0x80;
-  const bl = len * 8; m[nb - 4] = bl >>> 24; m[nb - 3] = bl >>> 16; m[nb - 2] = bl >>> 8; m[nb - 1] = bl;
-  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
-  for (let o = 0; o < nb; o += 64) {
-    for (let i = 0; i < 16; i++) W[i] = (m[o+4*i]<<24)|(m[o+4*i+1]<<16)|(m[o+4*i+2]<<8)|m[o+4*i+3];
-    for (let i = 16; i < 64; i++) { const a=W[i-15], b=W[i-2]; W[i] = (((a>>>7|a<<25)^(a>>>18|a<<14)^(a>>>3)) + W[i-7] + ((b>>>17|b<<15)^(b>>>19|b<<13)^(b>>>10)) + W[i-16]) | 0; }
-    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
-    for (let i = 0; i < 64; i++) {
-      const t1 = (h + ((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7)) + ((e&f)^(~e&g)) + K[i] + W[i]) | 0;
-      const t2 = (((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10)) + ((a&b)^(a&c)^(b&c))) | 0;
-      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
-    }
-    h0=(h0+a)|0; h1=(h1+b)|0; h2=(h2+c)|0; h3=(h3+d)|0; h4=(h4+e)|0; h5=(h5+f)|0; h6=(h6+g)|0; h7=(h7+h)|0;
-  }
-  return h0 >>> 0;
-}
-async function solvePow(challenge, bits){
-  const enc = new TextEncoder(), prefix = challenge + ":", limit = 2 ** (32 - bits);
-  for (let n = 0; ; n++) {
-    if (sha256first(enc.encode(prefix + n.toString(36))) < limit) return n.toString(36);
-    if (n % 20000 === 0) await new Promise(r => setTimeout(r)); // keep the page responsive
-  }
-}
 
 function ago(s){ return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
 

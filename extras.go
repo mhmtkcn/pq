@@ -198,8 +198,8 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 			it.Fix = append([]string{"Upgrade every server behind this name. These addresses refused X25519MLKEM768: " + strings.Join(spread.classical, ", ") + "."}, it.Fix...)
 		}
 	}
-	if info != nil && strings.Contains(info.altSvc, "h3") {
-		it.Facts["HTTP/3 (QUIC)"] = "Advertised. QUIC uses the same TLS 1.3 key exchange; not tested separately"
+	if port, ok := h3Port(info); ok {
+		c.quicFacts(ctx, it, host, port, p)
 	}
 	if info != nil {
 		if info.hsts != "" {
@@ -352,7 +352,10 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 		s.Items = []Item{{Target: domain, Status: StError, Summary: "The public certificate logs (crt.sh and Cert Spotter) didn't answer. Try again in a few minutes, or untick subdomains."}}
 		return s
 	}
-	var live []string
+	// Certificate logs keep every name forever, so retired hosts show up.
+	// Names that no longer resolve or answer are listed as skipped and
+	// left out of the score: retiring a host is a fix in itself.
+	var live, gone []string
 	for _, n := range names {
 		if len(live) >= maxSubdomains {
 			break
@@ -362,7 +365,18 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 		cancel()
 		if err == nil && len(addrs) > 0 {
 			live = append(live, n)
+		} else if len(gone) < 5 && (err == nil || notFound(err)) {
+			gone = append(gone, n)
 		}
+	}
+	var skipped []Item
+	for _, n := range gone {
+		skipped = append(skipped, Item{Target: n, Status: StSkipped, Summary: "Not reachable — skipped. It's in the certificate logs but no longer resolves, so it isn't scored."})
+	}
+	if len(live) == 0 && len(skipped) > 0 {
+		s.Items = skipped
+		s.Status = StNA
+		return s
 	}
 	if len(live) == 0 {
 		s.Status = StNA
@@ -380,6 +394,10 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 			defer func() { <-sem }()
 			p := c.probe(ctx, n, "443", false)
 			it := tlsItem(n+":443", n, p)
+			if !p.pq && p.classErr != nil && isReachErr(p.classErr) {
+				items[i] = Item{Target: n + ":443", Status: StSkipped, Summary: "Not reachable — skipped. It resolves but doesn't answer on port 443, so it isn't scored."}
+				return
+			}
 			if it.Status != StError {
 				webFix(&it, nil, p.classic != nil && p.classic.Version < tls.VersionTLS13, p.preferred(), p.pq)
 			}
@@ -387,8 +405,10 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 		}(i, n)
 	}
 	wg.Wait()
-	s.Items = items
-	s.Status = rollup(items)
+	// reachable ones first, skipped ones after
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Status != StSkipped && items[j].Status == StSkipped })
+	s.Items = append(items, skipped...)
+	s.Status = rollup(s.Items)
 	if len(names) > len(live) {
 		s.Why += fmt.Sprintf(" %s lists %d names; %d answered.", src, len(names), len(live))
 	}
@@ -398,7 +418,7 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 // ---------------- mail downgrade protection: MTA-STS and DANE ----------------
 
 func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) Item {
-	it := Item{Target: "Downgrade protection", Facts: map[string]string{}}
+	it := Item{Target: "Downgrade protection", Facts: map[string]string{}, Flag: true}
 	mode := ""
 	if txts, err := c.resolver.LookupTXT(ctx, "_mta-sts."+domain); err == nil {
 		for _, t := range txts {
@@ -424,21 +444,42 @@ func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) I
 	} else {
 		it.Facts["MTA-STS"] = "Not published"
 	}
-	dane := false
+	dane, tlsaSeen := false, false
 	for _, mx := range mxs {
 		r, err := queryRRs(ctx, "_25._tcp."+mx, 52) // TLSA
-		if err == nil && len(r.records) > 0 {
+		if err == nil {
 			for _, rec := range r.records {
-				if rec.typ == 52 && r.validated {
-					dane = true
+				if rec.typ == 52 {
+					tlsaSeen = true
+					dane = dane || r.validated
 				}
 			}
 		}
 	}
-	if dane {
+	switch {
+	case dane:
 		it.Facts["DANE (TLSA)"] = "Published and DNSSEC-validated"
-	} else {
+	case tlsaSeen:
+		it.Facts["DANE (TLSA)"] = "Published, but not DNSSEC-validated (ignored by senders)"
+	default:
 		it.Facts["DANE (TLSA)"] = "Not found"
+	}
+	rpt := false
+	if txts, err := c.resolver.LookupTXT(ctx, "_smtp._tls."+domain); err == nil {
+		for _, t := range txts {
+			rpt = rpt || strings.HasPrefix(strings.ToLower(t), "v=tlsrptv1")
+		}
+	}
+	if rpt {
+		it.Facts["TLS reporting (TLS-RPT)"] = "Published"
+	} else {
+		it.Facts["TLS reporting (TLS-RPT)"] = "Not published"
+	}
+	// DANE is only an option if the mail servers publish TLSA records,
+	// which hosted providers' shared servers usually don't.
+	daneNote := "or TLSA records for DANE if the zone is DNSSEC-signed"
+	if !tlsaSeen && len(mxs) > 0 {
+		daneNote = "DANE isn't an option here, because your mail servers (" + strings.Join(mxs[:min(2, len(mxs))], ", ") + ") publish no TLSA records, so MTA-STS is the way"
 	}
 	switch {
 	case mode == "enforce" || dane:
@@ -447,11 +488,15 @@ func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) I
 	case mode == "testing":
 		it.Status = StPartial
 		it.Summary = "MTA-STS is in testing mode: failures are reported but mail is still delivered without TLS."
-		it.Fix = append(it.Fix, "Move the MTA-STS policy from mode: testing to mode: enforce once reports look clean.")
+		fix := "Move the MTA-STS policy from mode: testing to mode: enforce once the TLS reports look clean, and change the id in the _mta-sts TXT record."
+		if !rpt {
+			fix = "Publish a TLS-RPT record (`_smtp._tls." + domain + ` TXT "v=TLSRPTv1; rua=mailto:tls-reports@` + domain + `"` + "`) so you get the reports, then " + strings.ToLower(fix[:1]) + fix[1:]
+		}
+		it.Fix = append(it.Fix, fix)
 	default:
 		it.Status = StNotReady
 		it.Summary = "Nothing tells sending servers that TLS is required, so an attacker on the path can remove STARTTLS and read mail in the clear, post-quantum or not."
-		it.Fix = append(it.Fix, "Publish an MTA-STS policy in enforce mode (a TXT record at _mta-sts plus a policy file at https://mta-sts."+domain+"/.well-known/mta-sts.txt), or TLSA records for DANE if the zone is DNSSEC-signed.")
+		it.Fix = append(it.Fix, "Publish an MTA-STS policy ("+daneNote+"). Start with mode: testing and a TLS-RPT record at _smtp._tls."+domain+", read the daily reports for a week or two, then switch to mode: enforce. The policy file goes at https://mta-sts."+domain+"/.well-known/mta-sts.txt.")
 	}
 	return it
 }
@@ -542,6 +587,7 @@ func (c *Checker) checkMailClients(ctx context.Context, domain string, mxHosts [
 			defer wg.Done()
 			p := c.probe(ctx, e.host, e.port, e.starttls)
 			it := tlsItem(e.host+":"+e.port+" ("+e.label+")", e.host, p)
+			it.Summary = strings.Replace(it.Summary, "a browser offers", "an email app offers", 1)
 			if it.Status != StError {
 				mailFix(&it, e.host, "", p.pq, p.preferred())
 			}

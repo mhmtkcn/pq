@@ -120,7 +120,7 @@ func transient(err error) bool {
 		return true
 	}
 	s := err.Error()
-	for _, k := range []string{"connection reset", "broken pipe", "EOF", "i/o timeout", "no route to host", "network is unreachable"} {
+	for _, k := range []string{"connection reset", "broken pipe", "EOF", "i/o timeout", "no route to host", "network is unreachable", "tls: internal error"} {
 		if strings.Contains(s, k) {
 			return true
 		}

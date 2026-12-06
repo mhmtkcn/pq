@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare domains · PQ Ready</title>
+<meta name="description" content="Compare the post-quantum readiness of up to four domains side by side.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232347d6'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<style>
+.cmp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0 10px}
+.cmp-form input{font:16px var(--sans);padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.cmp-go{font:650 15px var(--sans);background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:11px 18px;cursor:pointer}
+.cmp-go:disabled{opacity:.6}
+.tablewrap{overflow-x:auto;margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+table.cmp{border-collapse:collapse;width:100%;font-size:14px}
+table.cmp th,table.cmp td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.cmp thead th{font-size:15px}
+table.cmp tbody th{color:var(--muted);font-weight:500;white-space:nowrap}
+table.cmp td.good{color:var(--ready)} table.cmp td.bad{color:var(--bad)} table.cmp td.mid{color:var(--partial)}
+table.cmp td.best{background:var(--ready-bg)}
+.big{font:800 28px var(--sans)} .big small{font-size:14px;color:var(--muted);font-weight:600;margin-left:4px}
+.status{color:var(--muted);font-size:14px;margin-top:8px;min-height:1.4em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="PQ Ready home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 17l5 5 9-11" stroke="var(--accent-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      PQ Ready
+    </a>
+    <nav><a href="/">Check a domain</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+  </header>
+
+  <h1 style="margin:18px 0 4px">Compare domains</h1>
+  <p class="lede" style="margin:0;text-align:left">Up to four domains side by side: yours and your competitors', or before and after a change. Each runs the standard check; saved results load instantly.</p>
+
+  <form class="cmp-form" id="f">
+    <input id="d0" placeholder="yourdomain.com" aria-label="Domain 1" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d1" placeholder="competitor.com" aria-label="Domain 2" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d2" placeholder="optional" aria-label="Domain 3" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d3" placeholder="optional" aria-label="Domain 4" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="cmp-go" id="go" type="submit">Compare</button>
+  </form>
+  <div class="status" id="st" role="status"></div>
+  <div class="err" id="err" role="alert" hidden></div>
+  <div id="out"></div>
+
+  <footer>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pqready">Apache 2.0</a>.</span>
+    <span id="ver" class="ver"></span>
+  </footer>
+</div>
+<script src="/pow.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"};
+
+// one row per question; each returns [text, tone, rank-for-best]
+const sec = (r, id) => r.sections.find(s => s.id === id);
+const items = (s) => (s ? s.items : []).filter(i => !i.flag && i.status !== "na" && i.status !== "skipped");
+const frac = (s) => { const it = items(s); if (!it.length) return ["Not present", "", null]; const ok = it.filter(i => i.status === "ready").length; return [`${ok} of ${it.length} ready`, ok === it.length ? "good" : ok ? "mid" : "bad", ok / it.length]; };
+const fact = (r, k) => { const w = sec(r, "web"); return w && w.items[0] && w.items[0].facts ? w.items[0].facts[k] : undefined; };
+const ROWS = [
+  ["Score", r => [`<span class="big">${r.score.value}<small>${esc(r.score.grade)}</small></span>`, "", r.score.value], true],
+  ["Verdict", r => [LABEL[r.overall] || r.overall, r.overall === "ready" ? "good" : r.overall === "partial" ? "mid" : "bad", null]],
+  ["Website key exchange", r => frac(sec(r, "web"))],
+  ["HTTP/3 (QUIC)", r => { const v = fact(r, "HTTP/3 (QUIC)"); return v ? [v.startsWith("X25519MLKEM768") ? "Post-quantum" : v.split(":")[0], v.startsWith("X25519MLKEM768") ? "good" : "mid", null] : ["Not advertised", "", null]; }],
+  ["Subdomains", r => frac(sec(r, "subdomains"))],
+  ["Email key exchange", r => frac(sec(r, "mail"))],
+  ["Email downgrade protection", r => { const f = (sec(r, "mail")?.items || []).find(i => i.flag); return f ? [f.status === "ready" ? "On" : f.status === "partial" ? "Testing only" : "Off", f.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
+  ["TLS 1.0/1.1", r => { const v = fact(r, "Old TLS (1.0/1.1)"); return [v || "—", v === "Refused" ? "good" : v ? "bad" : "", null]; }],
+  ["RSA key exchange", r => { const v = fact(r, "RSA key exchange (TLS 1.2)") || "—"; return [v.split(" (")[0], v === "Refused" ? "good" : v.startsWith("Accepted") ? "bad" : "", null]; }],
+  ["HSTS", r => { const v = fact(r, "HSTS"); return [v && v !== "Not set" ? "Set" : v || "—", v && v !== "Not set" ? "good" : "bad", null]; }],
+  ["ML-KEM-1024 (CNSA 2.0)", r => { const v = fact(r, "CNSA 2.0 (ML-KEM-1024)") || "—"; return [v.startsWith("Accepted") ? "Accepted" : v, v.startsWith("Accepted") ? "good" : "", null]; }],
+  ["DNSSEC", r => { const s = sec(r, "dns"); return s?.status === "waiting" ? ["Signed", "good", null] : ["Not signed", "bad", null]; }],
+  ["CAA", r => { const i = (sec(r, "agility")?.items || [])[0]; return i ? [i.status === "ready" ? "Published" : "Not published", i.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
+  ["Encrypted Client Hello", r => { const i = (sec(r, "agility")?.items || [])[2]; return i ? [i.status === "ready" ? "Advertised" : "No", i.status === "ready" ? "good" : "", null] : ["—", "", null]; }],
+  ["Top fix", r => [r.actions && r.actions[0] ? (r.actions[0].points > 0 ? `+${Math.round(r.actions[0].points)}: ` : "") + r.actions[0].text.split(". ")[0] + "." : "Nothing to fix", "", null]],
+];
+
+function table(reps){
+  const best = Math.max(...reps.map(r => r.score.value));
+  let h = `<div class="tablewrap"><table class="cmp"><thead><tr><th></th>${reps.map(r => `<th><a href="/?d=${encodeURIComponent(r.domain)}">${esc(r.domain)}</a></th>`).join("")}</tr></thead><tbody>`;
+  for (const [name, f, hl] of ROWS) {
+    h += `<tr><th>${esc(name)}</th>` + reps.map(r => { const [t, tone, v] = f(r); return `<td class="${tone}${hl && v === best && reps.length > 1 ? " best" : ""}">${name === "Score" ? t : esc(t)}</td>`; }).join("") + `</tr>`;
+  }
+  return h + `</tbody></table></div>`;
+}
+
+async function compare(list){
+  list = [...new Set(list.map(d => d.trim().toLowerCase()).filter(Boolean))].slice(0, 4);
+  if (list.length < 2) { $("#err").textContent = "Enter at least two domains."; $("#err").hidden = false; return; }
+  $("#err").hidden = true; $("#go").disabled = true; $("#out").innerHTML = "";
+  list.forEach((d, i) => $("#d" + i).value = d);
+  const reps = [];
+  try {
+    for (const [i, d] of list.entries()) {
+      $("#st").textContent = `Checking ${d} (${i + 1} of ${list.length})… most take 10 to 30 seconds.`;
+      const q = new URLSearchParams({domain: d});
+      reps.push(await pqCheck(q, t => $("#st").textContent = `${d}: ${t}`));
+      $("#out").innerHTML = table(reps);
+    }
+    $("#st").textContent = "";
+    const u = new URL(location.href); u.search = ""; u.searchParams.set("d", reps.map(r => r.domain).join(","));
+    history.replaceState(null, "", u);
+    document.title = reps.map(r => `${r.domain} ${r.score.value}`).join(" vs ") + " · PQ Ready";
+  } catch (e) {
+    $("#st").textContent = "";
+    $("#err").textContent = e.message; $("#err").hidden = false;
+  } finally { $("#go").disabled = false; }
+}
+
+$("#f").addEventListener("submit", e => { e.preventDefault(); compare([0, 1, 2, 3].map(i => $("#d" + i).value)); });
+const pre = new URLSearchParams(location.search).get("d");
+if (pre) compare(pre.split(","));
+fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+</script>
+</body>
+</html>

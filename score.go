@@ -29,6 +29,7 @@ type Score struct {
 	Value     int         `json:"value"`
 	Grade     string      `json:"grade"`
 	Breakdown []ScorePart `json:"breakdown"`
+	raw       float64     // unrounded value, for working out what a fix is worth
 }
 
 const (
@@ -39,6 +40,7 @@ const (
 	wTLS        = 15 // TLS 1.3, no TLS 1.0/1.1, no RSA key exchange, HSTS
 	wDNSSEC     = 5
 	wThird      = 5 // outside hosts the homepage loads
+	wAgility    = 5 // CAA, HTTPS record, Encrypted Client Hello
 	wExtra      = 5 // each optional probe section that ran (SSH, mail clients, NTS, resolver)
 )
 
@@ -125,7 +127,9 @@ func ComputeScore(r *Report) Score {
 		return itoa(ready) + " of " + itoa(n) + " " + what + " " + plural(n, "uses", "use") + " post-quantum key exchange"
 	}
 
-	for _, s := range r.Sections {
+	for si := range r.Sections {
+		s := r.Sections[si]
+		before := len(parts)
 		switch s.ID {
 		case "web":
 			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
@@ -194,11 +198,16 @@ func ComputeScore(r *Report) Score {
 					add("dnssec", "DNSSEC", 0, wDNSSEC, "Not signed")
 				}
 			}
-		case "ssh", "mailclients", "nts", "resolver":
+		case "agility":
+			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
+				add("agility", "Crypto agility (CAA, HTTPS record, ECH)", frac, wAgility, itoa(ready)+" of "+itoa(n)+" in place")
+			}
+		case "ssh", "mailclients", "otherports", "nts", "resolver":
 			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
 				add(s.ID, s.Title, frac, wExtra, keyNote(n, ready, plural(n, "endpoint", "endpoints")))
 			}
 		}
+		r.Sections[si].Scored = len(parts) > before
 	}
 
 	var got, max float64
@@ -208,7 +217,8 @@ func ComputeScore(r *Report) Score {
 	}
 	sc := Score{Breakdown: parts}
 	if max > 0 {
-		sc.Value = int(math.Round(100 * got / max))
+		sc.raw = 100 * got / max
+		sc.Value = int(math.Round(sc.raw))
 	}
 	sc.Grade = gradeFor(sc.Value)
 	return sc

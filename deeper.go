@@ -76,12 +76,18 @@ func (c *Checker) addressSpread(ctx context.Context, host, port string) addrResu
 		wg.Add(1)
 		go func(i int, ip string) {
 			defer wg.Done()
-			_, err := c.handshakeAt(ctx, ip, port, host, &tls.Config{
+			cfg := &tls.Config{
 				ServerName:         host,
 				MinVersion:         tls.VersionTLS13,
 				CurvePreferences:   []tls.CurveID{tls.X25519MLKEM768},
 				InsecureSkipVerify: true,
-			})
+			}
+			_, err := c.handshakeAt(ctx, ip, port, host, cfg)
+			if err != nil && !refusedByServer(err) && !isReachErr(err) && ctx.Err() == nil {
+				// A reset or EOF is often a busy edge, not an answer: try once more.
+				time.Sleep(700 * time.Millisecond)
+				_, err = c.handshakeAt(ctx, ip, port, host, cfg)
+			}
 			res[i] = one{ip: ip, ok: err == nil, err: err}
 		}(i, ip)
 	}
@@ -93,12 +99,12 @@ func (c *Checker) addressSpread(ctx context.Context, host, port string) addrResu
 		case o.ok:
 			r.tested++
 			r.pq++
-		case isReachErr(o.err):
-			r.failed = append(r.failed, o.ip)
-			continue
-		default:
+		case refusedByServer(o.err):
 			r.tested++
 			r.classical = append(r.classical, o.ip)
+		default: // couldn't reach it, or the connection dropped: not a verdict
+			r.failed = append(r.failed, o.ip)
+			continue
 		}
 		if isV6 {
 			r.v6++
@@ -107,6 +113,23 @@ func (c *Checker) addressSpread(ctx context.Context, host, port string) addrResu
 		}
 	}
 	return r
+}
+
+// refusedByServer reports a handshake the server answered with a TLS alert,
+// which is how a server without ML-KEM refuses a client that offers only it.
+// An "internal error" alert means the server is busy, not that it lacks
+// ML-KEM, so it doesn't count.
+func refusedByServer(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	for _, a := range []string{"handshake failure", "illegal parameter", "insufficient security", "protocol version", "unsupported extension"} {
+		if strings.Contains(s, "remote error: tls: "+a) {
+			return true
+		}
+	}
+	return false
 }
 
 // isReachErr separates "couldn't connect" (no route, timeout, blocked) from

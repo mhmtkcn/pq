@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -18,25 +19,29 @@ import (
 )
 
 var icon = map[string]string{
-	StReady: "✅", StPartial: "🟡", StNotReady: "❌", StWaiting: "⏳", StNA: "➖", StError: "⚠️",
+	StReady: "✅", StPartial: "🟡", StNotReady: "❌", StWaiting: "⏳", StNA: "➖", StError: "⚠️", StSkipped: "➖",
 }
 
 var words = map[string]string{
 	StReady: "Ready", StPartial: "Partly ready", StNotReady: "Not ready",
-	StWaiting: "Waiting on standards", StNA: "Not present", StError: "Couldn't check",
+	StWaiting: "Waiting on standards", StNA: "Not present", StError: "Couldn't check", StSkipped: "Not reachable — skipped",
 }
 
 // runCheck implements `pqready check [flags] domain...`.
-// Exit code: 0 all ready, 1 at least one domain not fully ready, 2 bad input or nothing reachable.
+// Exit code: 0 all ready, 1 at least one domain not fully ready, 2 bad input
+// or nothing reachable, 3 a score dropped (with -state and -alert-drop).
 func runCheck(args []string) int {
 	fs := flag.NewFlagSet("check", flag.ExitOnError)
-	format := fs.String("format", "text", "output format: text, markdown, json or csv")
+	format := fs.String("format", "text", "output format: text, markdown, json, csv or cbom (CycloneDX 1.6)")
 	subs := fs.Bool("subdomains", true, "also test subdomains found in Certificate Transparency logs")
 	third := fs.Bool("thirdparty", true, "also test the outside hosts the homepage loads scripts and assets from")
 	extended := fs.Bool("extended", false, "also probe SSH (22), email-client ports and DNS over TLS on the name servers")
 	ntsHost := fs.String("nts", "", "also test this host as an NTS time server")
 	resolver := fs.String("resolver", "", "also test this host as a DoT/DoH resolver")
 	timeout := fs.Duration("timeout", 45*time.Second, "time limit per domain")
+	statePath := fs.String("state", "", "remember scores in this file and compare with the last run")
+	alertDrop := fs.Int("alert-drop", 0, "with -state: alert (exit code 3) when a score falls by at least this many points")
+	webhook := fs.String("webhook", os.Getenv("PQ_WEBHOOK"), "with -alert-drop: also post alerts to this Slack/Teams/Chat webhook URL (or env PQ_WEBHOOK)")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-thirdparty=false] [-nts host] [-resolver host] domain [domain...]")
 		fs.PrintDefaults()
@@ -89,11 +94,42 @@ func runCheck(args []string) int {
 		}
 	}
 
+	if *statePath != "" {
+		st := loadState(*statePath)
+		drops := scoreDrops(st, reports, max(1, *alertDrop))
+		if err := st.save(*statePath); err != nil {
+			fmt.Fprintln(os.Stderr, "saving -state:", err)
+		}
+		if *alertDrop > 0 && len(drops) > 0 {
+			for _, m := range drops {
+				fmt.Fprintln(os.Stderr, "ALERT:", m)
+			}
+			if *webhook != "" {
+				if err := postWebhook(*webhook, drops); err != nil {
+					fmt.Fprintln(os.Stderr, "webhook:", err)
+				}
+			}
+			code = 3
+		}
+	}
+
 	switch *format {
 	case "json":
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		enc.Encode(reports)
+	case "cbom":
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if len(reports) == 1 {
+			enc.Encode(BuildCBOM(reports[0]))
+		} else {
+			var all []CBOM
+			for _, r := range reports {
+				all = append(all, BuildCBOM(r))
+			}
+			enc.Encode(all)
+		}
 	case "markdown", "md":
 		writeMarkdown(os.Stdout, reports)
 	case "csv":
@@ -135,6 +171,38 @@ func writeText(w io.Writer, r *Report) {
 			fmt.Fprintf(w, "     %-28s %5.1f / %-3.0f %s\n", p.Name, p.Points, p.Max, p.Note)
 		}
 	}
+	if len(r.Actions) > 0 {
+		fmt.Fprintf(w, "\n  What to fix first")
+		if r.Projected != nil && r.Projected.Value > r.Score.Value {
+			fmt.Fprintf(w, " (fix these %d → %d/100, %s)", r.Projected.Fixes, r.Projected.Value, r.Projected.Grade)
+		}
+		fmt.Fprintln(w)
+		for i, a := range r.Actions {
+			pts := "no score change"
+			if a.Points > 0 {
+				pts = fmt.Sprintf("+%.0f", math.Max(1, math.Round(a.Points)))
+			}
+			var where []string
+			for _, t := range a.Targets {
+				where = append(where, t.Target)
+			}
+			fmt.Fprintf(w, "     %d. [%s] %s\n        (%s)\n", i+1, pts, a.Text, strings.Join(where, ", "))
+		}
+	}
+	if len(r.Deadlines) > 0 {
+		fmt.Fprintf(w, "\n  Deadlines\n")
+		mark := map[string]string{"ok": "✅", "risk": "⏰", "past": "❌", "waiting": "⏳"}
+		for _, d := range r.Deadlines {
+			var ms []string
+			for _, m := range d.Milestones {
+				ms = append(ms, m.Date+" "+m.What+" ("+m.Source+")")
+			}
+			fmt.Fprintf(w, "     %s %s: %s\n        %s\n", mark[d.Status], d.Title, d.Finding, strings.Join(ms, "; "))
+		}
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintf(w, "   ℹ️  %s\n", n)
+	}
 	for _, s := range r.Sections {
 		fmt.Fprintf(w, "\n  %s %s: %s\n", icon[s.Status], s.Title, words[s.Status])
 		for _, it := range s.Items {
@@ -143,7 +211,9 @@ func writeText(w io.Writer, r *Report) {
 				fmt.Fprintf(w, "       %-24s %s\n", k+":", it.Facts[k])
 			}
 			for _, f := range it.Fix {
-				fmt.Fprintf(w, "       → %s\n", f)
+				if f != dnssecNoAction {
+					fmt.Fprintf(w, "       → %s\n", f)
+				}
 			}
 		}
 	}

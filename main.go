@@ -12,12 +12,15 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html"
+	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -130,6 +133,14 @@ func clientIP(r *http.Request, trustProxy bool) string {
 }
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "-version") {
+		b := buildInfo()
+		fmt.Printf("pqready %s (commit %.12s, %s, %s)\n", b.Version, b.Commit, b.Time, b.Go)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "leaderboard" {
+		os.Exit(runLeaderboard(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "check" {
 		os.Exit(runCheck(os.Args[2:]))
 	}
@@ -148,6 +159,8 @@ func main() {
 	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
 	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
 	httpRedirect := flag.String("http-redirect", "", "also listen on this address (e.g. :80) and redirect to HTTPS")
+	publicURL := flag.String("public-url", "", "address the site is shared from, e.g. https://pq.example.com (default: from the request)")
+	dataDir := flag.String("data", "", "directory for score history and the leaderboard (off when empty)")
 	corsOrigin := flag.String("cors-origin", "", "let a page on this origin (e.g. https://mehmet.akcin.net) call the API")
 	flag.Parse()
 
@@ -169,6 +182,14 @@ func main() {
 		}
 	}
 
+	// GET /api/version: which code is running, for the page footer.
+	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "max-age=300")
+		cors(w)
+		json.NewEncoder(w).Encode(buildInfo())
+	})
+
 	// GET /api/challenge: what the browser must solve before a new check.
 	mux.HandleFunc("GET /api/challenge", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -181,10 +202,108 @@ func main() {
 		json.NewEncoder(w).Encode(out)
 	})
 	cch := &cache{m: map[string]cacheEntry{}}
+	var hist *history
+	if *dataDir != "" {
+		h, err := openHistory(*dataDir)
+		if err != nil {
+			log.Fatalf("score history: %v", err)
+		}
+		hist = h
+	}
+	// GET /api/leaderboard: the latest weekly scan, written by
+	// `pqready leaderboard -out <data>/leaderboard.json`.
+	mux.HandleFunc("GET /api/leaderboard", func(w http.ResponseWriter, r *http.Request) {
+		cors(w)
+		if *dataDir == "" {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := os.ReadFile(filepath.Join(*dataDir, "leaderboard.json"))
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(map[string]string{"error": "The first weekly scan hasn't finished yet."})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "max-age=600")
+		w.Write(b)
+	})
+	// GET /api/history?domain=…: past scores from standard checks.
+	mux.HandleFunc("GET /api/history", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		cors(w)
+		d, _ := normalizeDomain(r.URL.Query().Get("domain"))
+		json.NewEncoder(w).Encode(map[string]any{"domain": d, "points": hist.get(d)})
+	})
 	reports := newMemo()
 
 	static, _ := fs.Sub(webFS, "web")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
+
+	// The address pages are shared from, for absolute Open Graph links.
+	base := func(r *http.Request) string {
+		if *publicURL != "" {
+			return strings.TrimSuffix(*publicURL, "/")
+		}
+		scheme := "http"
+		if r.TLS != nil || (*trustProxy && r.Header.Get("X-Forwarded-Proto") == "https") {
+			scheme = "https"
+		}
+		return scheme + "://" + r.Host
+	}
+	// lastReport is the latest standard check of a domain, if any.
+	lastReport := func(d string) *Report {
+		if rep := cch.get(d); rep != nil {
+			return rep
+		}
+		if v, _, ok := reports.get(cacheKey(d, Options{Subdomains: true})); ok {
+			return v.(*Report)
+		}
+		return nil
+	}
+
+	// GET / and /?d=example.com: the page, with share tags for the result,
+	// since link previews (LinkedIn, X, Slack) don't run JavaScript.
+	indexHTML, _ := fs.ReadFile(webFS, "web/index.html")
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		page := string(indexHTML)
+		b := base(r)
+		img, title, desc, u := b+"/og/site.png", "PQ Ready", "", b+"/"
+		if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
+			img, u = b+"/og/"+d+".png", b+"/?d="+d
+			title = d + " · PQ Ready"
+			if rep := lastReport(d); rep != nil {
+				title = fmt.Sprintf("%s: %d/100 (%s) · PQ Ready", d, rep.Score.Value, rep.Score.Grade)
+				desc = rep.Headline
+			}
+		}
+		esc := html.EscapeString
+		page = strings.Replace(page, `<meta property="og:title" content="PQ Ready">`, `<meta property="og:title" content="`+esc(title)+`">`, 1)
+		page = strings.Replace(page, `<meta property="og:url" content="/">`, `<meta property="og:url" content="`+esc(u)+`">`, 1)
+		page = strings.Replace(page, `<meta property="og:image" content="/og/site.png">`, `<meta property="og:image" content="`+esc(img)+`">`, 1)
+		if desc != "" {
+			page = strings.Replace(page, `<meta property="og:description" content="Is your domain ready for quantum computers? Free post-quantum readiness check.">`, `<meta property="og:description" content="`+esc(desc)+`">`, 1)
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		io.WriteString(w, page)
+	})
+
+	// GET /og/example.com.png: the share card for a domain's latest
+	// standard result (or the generic card). Never starts a check.
+	mux.HandleFunc("GET /og/{file}", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimSuffix(r.PathValue("file"), ".png")
+		host := strings.TrimPrefix(strings.TrimPrefix(base(r), "https://"), "http://")
+		var rep *Report
+		if d, ok := normalizeDomain(name); ok && name != "site" && name != "leaderboard" {
+			rep = lastReport(d)
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "max-age=900")
+		w.Write(ogImage(rep, host))
+	})
 
 	mux.HandleFunc("GET /api/check", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -252,6 +371,9 @@ func main() {
 			rep := checker.Check(ctx, d, opt)
 			if opt == (Options{Subdomains: true}) {
 				cch.put(d, rep, 24*time.Hour) // what the badge shows
+				if rep.Overall != StError {
+					hist.add(d, rep) // the trend compares like with like
+				}
 			}
 			return rep, true
 		})
@@ -266,6 +388,27 @@ func main() {
 		}
 		_, at, _ := reports.get(key)
 		writeReport(w, rep, at, false)
+	})
+
+	// GET /api/cbom?domain=…: the last result as a CycloneDX CBOM. Like the
+	// badge, it never starts a check: run /api/check first.
+	mux.HandleFunc("GET /api/cbom", func(w http.ResponseWriter, r *http.Request) {
+		cors(w)
+		d, ok := normalizeDomain(r.URL.Query().Get("domain"))
+		opt, bad := optionsFrom(r.URL.Query())
+		v, _, found := reports.get(cacheKey(d, opt))
+		if !ok || bad != "" || !found {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(map[string]string{"error": "No recent result for this domain and options. Run the check first; results are kept for 5 minutes."})
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.cyclonedx+json")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+d+`.cbom.json"`)
+		w.Header().Set("Cache-Control", "no-store")
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		enc.Encode(BuildCBOM(v.(*Report)))
 	})
 
 	// GET /badge/example.com.svg — a small badge with the last default check

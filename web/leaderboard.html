@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How post-quantum ready is the web? · PQ Ready leaderboard</title>
+<meta name="description" content="A weekly post-quantum readiness scan of the most popular sites on the web.">
+<meta property="og:title" content="How post-quantum ready is the web?">
+<meta property="og:description" content="A weekly post-quantum readiness scan of the most popular sites.">
+<meta property="og:image" content="/og/leaderboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232347d6'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:22px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stat b{display:block;font:800 30px var(--sans);letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:14px}
+.dist{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 4px;background:var(--surface2)}
+.dist i{display:block;height:100%}
+.legend2{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
+.legend2 span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 8px}
+.tools input{font:15px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:220px}
+.tools select{font:15px var(--sans);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+table.lb{border-collapse:collapse;width:100%;font-size:14px}
+table.lb th,table.lb td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+table.lb th{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+table.lb td.num{font:600 13px var(--mono);color:var(--muted)}
+table.lb td.sc b{font:800 16px var(--sans)}
+.gr{display:inline-block;min-width:26px;text-align:center;font:700 12px var(--sans);border-radius:6px;padding:2px 6px;background:var(--gb);color:var(--g)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.fix{color:var(--muted);font-size:13px;max-width:44ch}
+.more{margin:14px auto 0;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="PQ Ready home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 17l5 5 9-11" stroke="var(--accent-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      PQ Ready
+    </a>
+    <nav><a href="/">Check a domain</a><a href="/compare.html">Compare</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+  </header>
+
+  <h1 style="margin:18px 0 4px">How post-quantum ready is the web?</h1>
+  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, a few at a time. Names without a website, such as CDN and API hosts, are left out.</p>
+  <div id="body"><p class="status" style="color:var(--muted);margin-top:24px">Loading…</p></div>
+
+  <footer>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pqready">Apache 2.0</a>.</span>
+    <span id="ver" class="ver"></span>
+  </footer>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", na:"No mail", error:"Couldn't check"};
+const gcls = g => "g-" + g.charAt(0).toLowerCase();
+const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
+let data, shown = 100;
+
+function rows(){
+  const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value;
+  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
+  $("#tb").innerHTML = list.slice(0, shown).map((e, i) => `<tr>
+    <td class="num">${i + 1}</td>
+    <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">Popularity #${e.rank}</div></td>
+    <td class="sc ${gcls(e.grade)}"><b>${e.score}</b> <span class="gr">${esc(e.grade)}</span></td>
+    <td class="s-${esc(e.web)}"><span class="dot"></span>${esc(LABEL[e.web] || e.web)}</td>
+    <td>${e.http3 ? (e.http3.startsWith("X25519MLKEM768") ? "Post-quantum" : esc(e.http3)) : "—"}</td>
+    <td class="s-${esc(e.mail)}"><span class="dot"></span>${esc(LABEL[e.mail] || e.mail)}</td>
+    <td class="fix">${esc(e.top_fix || "Nothing to fix")}</td></tr>`).join("");
+  $("#more").hidden = list.length <= shown;
+  $("#cnt").textContent = `${Math.min(shown, list.length)} of ${list.length}`;
+}
+
+fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
+  data = d;
+  const o = d.overall, t = d.tested;
+  const order = [["A+", "var(--ready)"], ["A", "var(--ready)"], ["B", "var(--accent)"], ["C", "var(--partial)"], ["D", "var(--bad)"], ["F", "var(--bad)"]];
+  $("#body").innerHTML = `
+  <div class="stats">
+    <div class="stat"><b>${pct(d.web_pq, t)}</b><span>of ${t} sites protect their website with ML-KEM</span></div>
+    <div class="stat"><b>${pct(o.ready || 0, t)}</b><span>are fully ready: every tested connection post-quantum</span></div>
+    <div class="stat"><b>${pct(d.mail_pq, d.mail_sites)}</b><span>of ${d.mail_sites} sites with email get post-quantum inbound mail</span></div>
+    <div class="stat"><b>${new Date(d.generated).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"})}</b><span>last scan · ${esc(d.source)}</span></div>
+  </div>
+  <div class="card"><h3>Grades</h3>
+    <div class="dist">${order.map(([g, c]) => `<i style="width:${100 * (d.grades[g] || 0) / t}%;background:${c};opacity:${g.length > 1 ? 1 : .75}" title="${g}: ${d.grades[g] || 0}"></i>`).join("")}</div>
+    <div class="legend2">${order.map(([g, c]) => `<span style="--c:${c}">${g} ${d.grades[g] || 0}</span>`).join("")}</div>
+  </div>
+  <div class="tools"><input id="q" placeholder="Find a site" aria-label="Find a site"><select id="flt" aria-label="Filter"><option value="">All sites</option><option value="ready">Fully ready</option><option value="partial">Partly ready</option><option value="not_ready">Not ready</option><option value="A">Grade A or A+</option><option value="F">Grade F</option></select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>Site</th><th>Score</th><th>Website</th><th>HTTP/3</th><th>Email</th><th>Top fix</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <button class="btn more" id="more" type="button">Show more</button>`;
+  $("#q").addEventListener("input", () => { shown = 100; rows(); });
+  $("#flt").addEventListener("change", () => { shown = 100; rows(); });
+  $("#more").addEventListener("click", () => { shown += 200; rows(); });
+  rows();
+}).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(e.message || "Couldn't load the leaderboard.")}</p>`; });
+fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+</script>
+</body>
+</html>
