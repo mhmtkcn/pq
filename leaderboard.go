@@ -38,6 +38,7 @@ type LeaderEntry struct {
 	HTTP3   string `json:"http3,omitempty"`
 	Mail    string `json:"mail"`
 	TopFix  string `json:"top_fix,omitempty"`
+	Sector  string `json:"sector,omitempty"`
 }
 
 // Leaderboard is the file the website reads.
@@ -120,7 +121,7 @@ func readList(path string) ([]string, error) {
 }
 
 func summarize(rank int, r *Report) LeaderEntry {
-	e := LeaderEntry{Rank: rank, Domain: r.Domain, Score: r.Score.Value, Grade: r.Score.Grade, Overall: r.Overall, Web: StNA, Mail: StNA}
+	e := LeaderEntry{Rank: rank, Domain: r.Domain, Score: r.Score.Value, Grade: r.Score.Grade, Overall: r.Overall, Web: StNA, Mail: StNA, Sector: r.Sector}
 	for _, s := range r.Sections {
 		switch s.ID {
 		case "web":

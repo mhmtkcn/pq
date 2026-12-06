@@ -61,13 +61,14 @@ const LABEL = {ready:"Ready", partial:"Partly ready", not_ready:"Not ready", na:
 const gcls = g => "g-" + g.charAt(0).toLowerCase();
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
 let data, shown = 100;
+const SECT = {finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government", education: "Education and research", retail: "Retail and e-commerce", media: "Media and publishing", technology: "Technology and software", telecom: "Telecom and internet", travel: "Travel and hospitality", other: "Other"};
 
 function rows(){
-  const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value;
-  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
+  const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value, sct = $("#sct").value;
+  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (e.sector || "other") === sct) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
   $("#tb").innerHTML = list.slice(0, shown).map((e, i) => `<tr>
     <td class="num">${i + 1}</td>
-    <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">Popularity #${e.rank}</div></td>
+    <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">Popularity #${e.rank}${e.sector && SECT[e.sector] ? " · " + esc(SECT[e.sector]) : ""}</div></td>
     <td class="sc ${gcls(e.grade)}"><b>${e.score}</b> <span class="gr">${esc(e.grade)}</span></td>
     <td class="s-${esc(e.web)}"><span class="dot"></span>${esc(LABEL[e.web] || e.web)}</td>
     <td>${e.http3 ? (e.http3.startsWith("X25519MLKEM768") ? "Post-quantum" : esc(e.http3)) : "—"}</td>
@@ -76,6 +77,18 @@ function rows(){
   $("#more").hidden = list.length <= shown;
   $("#cnt").textContent = `${Math.min(shown, list.length)} of ${list.length}`;
 }
+
+function sectorTable(d){
+  const by = {};
+  for (const e of d.entries) { const k = e.sector || "other"; (by[k] = by[k] || []).push(e); }
+  const rows = Object.entries(by).filter(([k, es]) => k !== "other" && es.length >= 8).map(([k, es]) => {
+    const sc = es.map(e => e.score).sort((a, b) => a - b);
+    return {k, n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)};
+  }).sort((a, b) => b.med - a.med);
+  if (!rows.length) return "";
+  return `<div class="card"><h3>By industry</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>Sector</th><th>Sites</th><th>Typical score</th><th>Website post-quantum</th><th>Fully ready</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
 
 fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
   data = d;
@@ -92,11 +105,13 @@ fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise
     <div class="dist">${order.map(([g, c]) => `<i style="width:${100 * (d.grades[g] || 0) / t}%;background:${c};opacity:${g.length > 1 ? 1 : .75}" title="${g}: ${d.grades[g] || 0}"></i>`).join("")}</div>
     <div class="legend2">${order.map(([g, c]) => `<span style="--c:${c}">${g} ${d.grades[g] || 0}</span>`).join("")}</div>
   </div>
-  <div class="tools"><input id="q" placeholder="Find a site" aria-label="Find a site"><select id="flt" aria-label="Filter"><option value="">All sites</option><option value="ready">Fully ready</option><option value="partial">Partly ready</option><option value="not_ready">Not ready</option><option value="A">Grade A or A+</option><option value="F">Grade F</option></select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  ${sectorTable(d)}
+  <div class="tools"><input id="q" placeholder="Find a site" aria-label="Find a site"><select id="flt" aria-label="Filter"><option value="">All sites</option><option value="ready">Fully ready</option><option value="partial">Partly ready</option><option value="not_ready">Not ready</option><option value="A">Grade A or A+</option><option value="F">Grade F</option></select><select id="sct" aria-label="Sector"><option value="">All sectors</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
   <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>Site</th><th>Score</th><th>Website</th><th>HTTP/3</th><th>Email</th><th>Top fix</th></tr></thead><tbody id="tb"></tbody></table></div>
   <button class="btn more" id="more" type="button">Show more</button>`;
   $("#q").addEventListener("input", () => { shown = 100; rows(); });
   $("#flt").addEventListener("change", () => { shown = 100; rows(); });
+  $("#sct").addEventListener("change", () => { shown = 100; rows(); });
   $("#more").addEventListener("click", () => { shown += 200; rows(); });
   rows();
 }).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(e.message || "Couldn't load the leaderboard.")}</p>`; });

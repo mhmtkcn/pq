@@ -362,26 +362,71 @@ func (s *watchStore) run(check func(ctx context.Context, d string) *Report) {
 	}
 }
 
-// Benchmark places a score among the sites on the leaderboard.
-type Benchmark struct {
-	Score      int    `json:"score"`
-	Percentile int    `json:"percentile"` // share of sites this score beats
-	Median     int    `json:"median"`
-	TopQuarter int    `json:"top_quarter"` // score needed for the top 25%
-	Sites      int    `json:"sites"`
-	Source     string `json:"source"`
-	Generated  string `json:"generated"`
+// SectorStat summarizes one sector of the leaderboard.
+type SectorStat struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Sites  int    `json:"sites"`
+	Median int    `json:"median"`
+	WebPQ  int    `json:"web_pq"` // percent of sites whose website uses ML-KEM
 }
 
-func benchmark(lb *Leaderboard, score int) Benchmark {
-	b := Benchmark{Score: score, Sites: len(lb.Entries), Source: lb.Source, Generated: lb.Generated.Format("2006-01-02")}
+// Benchmark places a score among the sites on the leaderboard, overall or
+// within one sector.
+type Benchmark struct {
+	Score      int          `json:"score"`
+	Percentile int          `json:"percentile"` // share of sites this score beats
+	Median     int          `json:"median"`
+	TopQuarter int          `json:"top_quarter"` // score needed for the top 25%
+	Sites      int          `json:"sites"`
+	Sector     string       `json:"sector,omitempty"` // empty when compared with all sites
+	SectorName string       `json:"sector_name,omitempty"`
+	WebPQ      int          `json:"web_pq"`
+	Sectors    []SectorStat `json:"sectors"`
+	Source     string       `json:"source"`
+	Generated  string       `json:"generated"`
+}
+
+const sectorMinSites = 8 // fewer than this and the comparison means little
+
+func benchmark(lb *Leaderboard, score int, sector string) Benchmark {
+	b := Benchmark{Score: score, Source: lb.Source, Generated: lb.Generated.Format("2006-01-02")}
+	by := map[string][]LeaderEntry{}
+	for _, e := range lb.Entries {
+		s := e.Sector
+		if s == "" {
+			s = "other"
+		}
+		by[s] = append(by[s], e)
+	}
+	stat := func(es []LeaderEntry) (median, top, webpq int) {
+		scores := make([]int, 0, len(es))
+		pq := 0
+		for _, e := range es {
+			scores = append(scores, e.Score)
+			if e.Web == StReady {
+				pq++
+			}
+		}
+		sort.Ints(scores)
+		return scores[len(scores)/2], scores[len(scores)*3/4], pq * 100 / len(es)
+	}
+	for _, sn := range sectorNames {
+		if es := by[sn.ID]; len(es) >= sectorMinSites && sn.ID != "other" {
+			m, _, w := stat(es)
+			b.Sectors = append(b.Sectors, SectorStat{sn.ID, sn.Name, len(es), m, w})
+		}
+	}
+	pool := lb.Entries
+	if es := by[sector]; sector != "" && sector != "other" && len(es) >= sectorMinSites {
+		pool, b.Sector, b.SectorName = es, sector, sectorName(sector)
+	}
+	b.Sites = len(pool)
 	if b.Sites == 0 {
 		return b
 	}
 	below, equal := 0, 0
-	scores := make([]int, 0, b.Sites)
-	for _, e := range lb.Entries {
-		scores = append(scores, e.Score)
+	for _, e := range pool {
 		if e.Score < score {
 			below++
 		} else if e.Score == score {
@@ -390,8 +435,6 @@ func benchmark(lb *Leaderboard, score int) Benchmark {
 	}
 	// midrank: ties count as half
 	b.Percentile = int((float64(below) + float64(equal)/2) / float64(b.Sites) * 100)
-	sort.Ints(scores)
-	b.Median = scores[len(scores)/2]
-	b.TopQuarter = scores[len(scores)*3/4]
+	b.Median, b.TopQuarter, b.WebPQ = stat(pool)
 	return b
 }

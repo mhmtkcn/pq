@@ -73,6 +73,7 @@ type Report struct {
 	// The business view: risk in plain language, who you depend on, and
 	// how findings relate to common rules.
 	Summary    ExecSummary      `json:"summary"`
+	Sector     string           `json:"sector,omitempty"` // best guess; see sector.go
 	Suppliers  []Supplier       `json:"suppliers,omitempty"`
 	Compliance []ComplianceItem `json:"compliance,omitempty"`
 	Options    Options          `json:"options"`
@@ -135,6 +136,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	run := func(f func()) { wg.Add(1); go func() { defer wg.Done(); f() }() }
 	run(func() { web = c.checkWeb(ctx, domain) })
 	run(func() { agil = c.checkAgility(ctx, domain) })
+	run(func() { rep.Sector = c.sectorOf(ctx, domain) })
 	if opt.Subdomains {
 		run(func() { subs = c.checkSubdomains(ctx, domain) })
 	}

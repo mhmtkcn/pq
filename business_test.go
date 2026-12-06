@@ -14,11 +14,11 @@ func TestBenchmark(t *testing.T) {
 	for _, s := range []int{10, 20, 30, 40, 50, 60, 70, 80, 90, 100} {
 		lb.Entries = append(lb.Entries, LeaderEntry{Score: s})
 	}
-	b := benchmark(lb, 75)
+	b := benchmark(lb, 75, "")
 	if b.Percentile != 70 || b.Median != 60 || b.TopQuarter != 80 || b.Sites != 10 {
 		t.Fatalf("got %+v", b)
 	}
-	if b := benchmark(lb, 50); b.Percentile != 45 { // ties count half
+	if b := benchmark(lb, 50, ""); b.Percentile != 45 { // ties count half
 		t.Fatalf("tie: got %d", b.Percentile)
 	}
 }
@@ -100,5 +100,43 @@ func TestMailerHeaderInjection(t *testing.T) {
 	}
 	if mimeWord("Größe") == "Größe" || mimeWord("plain") != "plain" {
 		t.Fatal("mimeWord")
+	}
+}
+
+func TestClassifySector(t *testing.T) {
+	cases := []struct{ d, title, desc, want string }{
+		{"irs.gov", "", "", "government"},
+		{"mit.edu", "", "", "education"},
+		{"paypal.com", "", "", "finance"},
+		{"acmebank.example", "Acme Bank | Personal banking, credit cards and mortgages", "", "finance"},
+		{"shoes.example", "Running shoes – free shipping", "Shop the latest deals in our store", "retail"},
+		{"dailynews.example", "Daily News: breaking news and video", "", "media"},
+		{"cityhospital.example", "City Hospital", "Patient care, clinics and medical records", "healthcare"},
+		{"devtool.example", "Devtool — the API platform for developers", "", "technology"},
+		{"nothing.example", "Welcome", "", "other"},
+	}
+	for _, c := range cases {
+		if got := classifySector(c.d, c.title, c.desc); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.d, got, c.want)
+		}
+	}
+	ti, de := homepageText(`<html><head><title> Acme &amp; Co </title><meta content="Banking for you" name="description"></head>`)
+	if ti != "Acme & Co" || de != "Banking for you" {
+		t.Fatalf("%q %q", ti, de)
+	}
+}
+
+func TestSectorBenchmark(t *testing.T) {
+	lb := &Leaderboard{}
+	for i := 0; i < 10; i++ {
+		lb.Entries = append(lb.Entries, LeaderEntry{Score: 50 + i, Sector: "finance", Web: StReady})
+		lb.Entries = append(lb.Entries, LeaderEntry{Score: 90 + i%5, Sector: "media"})
+	}
+	b := benchmark(lb, 60, "finance")
+	if b.Sector != "finance" || b.Sites != 10 || b.Percentile != 100 || b.WebPQ != 100 || len(b.Sectors) != 2 {
+		t.Fatalf("%+v", b)
+	}
+	if b := benchmark(lb, 60, "insurance"); b.Sector != "" || b.Sites != 20 {
+		t.Fatalf("fallback: %+v", b)
 	}
 }

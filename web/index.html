@@ -279,6 +279,7 @@ function render(rep){
       return `<div class="dl s-${cls}"><div class="dh"><span class="pill">${ic} ${word}</span><b>${esc(d.title)}</b>${left}</div><p>${esc(d.finding)}</p><div class="ms">${d.milestones.map(m => `<span title="${esc(m.source)}"><b>${esc(m.date)}</b> ${esc(m.what)} <i>${esc(m.source)}</i></span>`).join("")}</div></div>`;
     }).join("") + `</div></div>`;
   }
+  h += `<div class="card" id="benchCard" hidden></div>`;
   h += complianceHTML(rep) + suppliersHTML(rep) + moscaHTML(rep);
   if ((rep.notes || []).length) h += `<div class="card x-tech"><h3>Worth knowing</h3><ul class="notes">${rep.notes.map(n => `<li>${code(n)}</li>`).join("")}</ul></div>`;
 
@@ -343,6 +344,29 @@ function render(rep){
   }));
   r.querySelector("textarea")?.addEventListener("focus", e => e.target.select());
   r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
+}
+
+// ---- industry benchmark ----
+function loadBench(rep, sector){
+  fetch(`/api/benchmark?score=${rep.score.value}&sector=${encodeURIComponent(sector)}`).then(x => x.ok ? x.json() : null).then(b => {
+    if (!b || !b.sites) return;
+    const top = Math.max(1, 100 - b.percentile), peers = b.sector_name ? b.sector_name.toLowerCase() + " sites" : "popular sites";
+    const k = $("#bench");
+    k.innerHTML = `<b>Top ${top}%</b><span>of ${b.sites.toLocaleString()} ${esc(peers)}</span>`;
+    k.hidden = false;
+    const webOK = (rep.sections.find(s => s.id === "web") || {}).status === "ready";
+    const W = 100, bars = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
+    const card = $("#benchCard");
+    card.innerHTML = `<h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">Industry benchmark
+      <select id="benchSel" aria-label="Compare with" class="bsel"><option value="">All popular sites</option>${bars.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></h3>
+      <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${rep.sector && rep.sector !== "other" ? `We think ${esc(rep.domain)} is in <b>${esc((bars.find(x => x.id === rep.sector) || {}).name || rep.sector)}</b>; pick another sector above if not. ` : ""}Compared with the most popular sites on the web, scanned every week.</p>
+      <div class="kpis"><div class="kpi"><b>Top ${top}%</b><span>you score higher than ${b.percentile}% of ${b.sites.toLocaleString()} ${esc(peers)}</span></div>
+      <div class="kpi"><b>${b.median}/100</b><span>typical (median) score${b.sector_name ? " in this sector" : ""}; top quarter starts at ${b.top_quarter}</span></div>
+      <div class="kpi"><b>${b.web_pq}%</b><span>of them protect their website with post-quantum encryption${webOK ? ". Yours does too." : ". Yours doesn't yet."}</span></div></div>
+      ${bars.length ? `<div class="sbars" aria-label="Typical score by sector">${bars.map(x => `<div class="sb${x.id === b.sector ? " on" : ""}"><span>${esc(x.name)}</span><i><u style="width:${x.median}%"></u><em style="left:${rep.score.value}%" title="Your score: ${rep.score.value}"></em></i><b>${x.median}</b></div>`).join("")}</div><p class="small">Bars show each sector's typical score; the line marks yours (${rep.score.value}). Sectors are a best guess from each site's homepage; ${esc(b.source)}, ${esc(b.generated)}.</p>` : ""}`;
+    card.hidden = false;
+    $("#benchSel").onchange = e => loadBench(rep, e.target.value);
+  }).catch(() => {});
 }
 
 // ---- business view ----
@@ -427,14 +451,11 @@ function wireBusiness(rep){
     ["#m-x", "#m-y", "#m-z"].forEach(id => $(id).addEventListener("input", moscaUpdate));
     moscaUpdate();
   }
-  // benchmark against the weekly leaderboard
-  fetch(`/api/benchmark?score=${rep.score.value}`).then(x => x.ok ? x.json() : null).then(b => {
-    if (!b || !b.sites) return;
-    const el = $("#bench");
-    el.innerHTML = `<b>Top ${Math.max(1, 100 - b.percentile)}%</b><span>vs. ${b.sites.toLocaleString()} popular sites (median ${b.median}, top quarter ${b.top_quarter}+)</span>`;
-    el.title = `Scores higher than ${b.percentile}% of the sites in the weekly leaderboard (${b.source}, ${b.generated}).`;
-    el.hidden = false;
-  }).catch(() => {});
+  // industry benchmark against the weekly leaderboard
+  loadBench(rep, rep.sector || "");
+  // start the calculator from the likely industry
+  const ind = {finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government and defense", retail: "Retail and e-commerce"}[rep.sector];
+  if (ind && $("#m-ind")) { const o = [...$("#m-ind").options].find(o => o.text === ind); if (o) { $("#m-ind").value = o.value; $("#m-x").value = o.value; moscaUpdate(); } }
   // weekly monitoring, when the server can send email
   fetch("/api/watch").then(x => x.json()).then(w => {
     if (!w.enabled) return;
