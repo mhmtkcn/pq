@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /watch.html
+Disallow: /report.html
+
+Sitemap: https://pq.akcin.net/sitemap.xml
