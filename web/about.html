@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology and FAQ · PQ Ready</title>
+<meta name="description" content="How PQ Ready tests post-quantum readiness, how the score works, what the terms mean, and what we do with your data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="PQ Ready home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
+      <span>PQ Ready<small>Post-quantum readiness</small></span>
+    </a>
+    <nav><a href="/">Check a domain</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+  </header>
+
+  <article class="prose">
+    <h1 style="margin:18px 0 8px;max-width:none;font-size:clamp(30px,4.6vw,44px)">Methodology and FAQ</h1>
+    <p>PQ Ready tells you how much of a domain's encrypted traffic is protected against quantum computers, in language you can take to a board meeting and with fixes your engineers can apply the same day.</p>
+
+    <h2>The risk in one paragraph</h2>
+    <p>Encrypted traffic can be recorded today and stored. Once a large enough quantum computer exists, the classical key exchange that protected it (X25519, ECDHE, RSA) can be broken and the recording read. This is called <b>harvest now, decrypt later</b>. The defence is post-quantum key exchange, <b>ML-KEM</b>, standardised by NIST in August 2024 as FIPS 203. All major browsers already use it in a hybrid with X25519. What matters is whether <i>your</i> servers do.</p>
+
+    <h2>What we test</h2>
+    <p>Every test is an ordinary connection or DNS lookup, the same as a browser or mail server makes. We never log in, send email, or try anything a normal visitor wouldn't.</p>
+    <ul>
+      <li><b>Website:</b> a TLS 1.3 handshake offering hybrid X25519MLKEM768 the way Chrome does, then a second one offering only ML-KEM, to tell "supported" from "preferred". Each IPv4 and IPv6 address is tested separately.</li>
+      <li><b>HTTP/3:</b> a real QUIC handshake, since CDNs often run a different TLS stack for it.</li>
+      <li><b>Subdomains</b> from public Certificate Transparency logs, with login, API and VPN names first. Names that no longer resolve are skipped, not counted against you.</li>
+      <li><b>Email:</b> STARTTLS on each MX server, plus MTA-STS, DANE and TLS-RPT.</li>
+      <li><b>Third parties</b> the homepage loads (scripts, fonts, analytics), because they run in your visitors' browsers.</li>
+      <li><b>TLS floor:</b> TLS 1.0/1.1, RSA key exchange, HSTS, ML-KEM-1024 for CNSA 2.0.</li>
+      <li><b>Certificates and DNS:</b> chain algorithms, lifetimes, CAA, HTTPS records, ECH and DNSSEC.</li>
+      <li><b>Optional:</b> SSH, mail-client ports, LDAPS, RDP, SIP, XMPP, MQTT, DNS over TLS, NTS time servers and DNS resolvers.</li>
+    </ul>
+
+    <h2>How the score works</h2>
+    <p>The score is out of 100. Key exchange carries most of the weight, because recorded traffic is the risk today:</p>
+    <table class="grid"><thead><tr><th>Part</th><th>Weight</th></tr></thead><tbody>
+      <tr><td>Website key exchange</td><td>35</td></tr><tr><td>Subdomains</td><td>15</td></tr><tr><td>Email key exchange</td><td>15</td></tr><tr><td>TLS configuration</td><td>15</td></tr>
+      <tr><td>Email downgrade protection (MTA-STS / DANE)</td><td>5</td></tr><tr><td>DNSSEC</td><td>5</td></tr><tr><td>Third parties</td><td>5</td></tr><tr><td>Crypto agility (CAA, HTTPS record, ECH)</td><td>5</td></tr><tr><td>Each optional probe</td><td>5</td></tr>
+    </tbody></table>
+    <p>Parts that don't apply (a domain with no email, say) are left out and the rest is scaled to 100. Grades: A+ 95 and up, A 85, B 70, C 50, D 30, F below. The <b>verdict</b> ("Ready", "Partly ready", "Not ready") is stricter than the grade: it looks only at key exchange on your own servers, so one unprotected server shows up even when the score is high.</p>
+    <p>Each fix shows how many points it is worth. We compute that by applying the fix to a copy of your result and scoring it again, so the numbers add up to the projected score.</p>
+
+    <h2>The business view</h2>
+    <h3>Risk level</h3>
+    <p><b>Critical</b>: the main website uses classical key exchange and the score is under 50. <b>High</b>: the website or inbound email isn't post-quantum, or the score is under 70. <b>Moderate</b>: the main services are protected but subdomains or other services aren't, or the score is under 85. <b>Low</b>: everything tested is protected.</p>
+    <h3>Owners and effort</h3>
+    <p>Each fix names who usually does it (web team, email administrator, DNS administrator, or a supplier) and a typical effort. These are typical figures; your change process may add time.</p>
+    <h3>Data-lifetime calculator</h3>
+    <p>Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. We default to 2035, the year NIST IR 8547 disallows classical key exchange, and let you pick earlier or later.</p>
+    <h3>Benchmark</h3>
+    <p>Each week we check the most popular sites on the <a href="https://tranco-list.eu">Tranco</a> research list (see the <a href="/leaderboard.html">leaderboard</a>). Your score is placed among them.</p>
+    <h3>Regulations and frameworks</h3>
+    <p>We relate findings to NIST IR 8547, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.</p>
+
+    <h2>Glossary</h2>
+    <dl class="gl">
+      <dt>ML-KEM</dt><dd>Module-Lattice Key Encapsulation Mechanism, NIST FIPS 203. The post-quantum standard for agreeing on an encryption key.</dd>
+      <dt>Hybrid</dt><dd>Classical and post-quantum key exchange used together (X25519MLKEM768). Safe if either one holds.</dd>
+      <dt>ML-DSA</dt><dd>The post-quantum signature standard (FIPS 204). Public certificate authorities can't issue it yet.</dd>
+      <dt>Harvest now, decrypt later</dt><dd>Recording encrypted traffic today to decrypt it once quantum computers are strong enough.</dd>
+      <dt>Forward secrecy</dt><dd>Each session uses a fresh key, so a stolen server key doesn't unlock old recordings. RSA key exchange doesn't have it.</dd>
+      <dt>CNSA 2.0</dt><dd>NSA's algorithm suite for US national security systems, which requires ML-KEM-1024 on a fixed timeline.</dd>
+      <dt>MTA-STS</dt><dd>A policy that makes other mail servers use verified TLS when delivering to you.</dd>
+      <dt>DANE</dt><dd>TLSA records, protected by DNSSEC, that pin your mail server's certificate.</dd>
+      <dt>TLS-RPT</dt><dd>Daily reports from other mail servers about TLS failures delivering to you.</dd>
+      <dt>ECH</dt><dd>Encrypted Client Hello. Hides which site a visitor connects to.</dd>
+      <dt>CAA</dt><dd>A DNS record naming which certificate authorities may issue for your domain.</dd>
+      <dt>HSTS</dt><dd>Tells browsers to always use HTTPS for your site.</dd>
+      <dt>DNSSEC</dt><dd>Signatures on DNS answers. No post-quantum DNSSEC algorithm exists yet.</dd>
+      <dt>QUIC / HTTP/3</dt><dd>The newest web transport, with its own TLS handshake.</dd>
+      <dt>CBOM</dt><dd>Cryptography Bill of Materials (CycloneDX 1.6): a machine-readable inventory of the cryptography in use.</dd>
+    </dl>
+
+    <h2>FAQ</h2>
+    <details><summary>Is the check safe to run against production?</summary><p>Yes. It makes a few dozen ordinary handshakes, spread over the servers behind the name, with a per-server rate cap. Results are shared for five minutes, and each domain can be checked only a few times an hour from all visitors together.</p></details>
+    <details><summary>Do you store my results?</summary><p>Only the score history for each domain (score, grade and date), used for the trend line and the badge. No visitor data, no cookies for tracking, no analytics. The count of checks is a single number.</p></details>
+    <details><summary>Why is my grade A but the verdict "Partly ready"?</summary><p>The grade is a weighted score; the verdict flags any of your own servers still on classical key exchange. One old subdomain can keep the verdict at "Partly ready" while the score stays high.</p></details>
+    <details><summary>Why don't certificates or DNSSEC count toward the verdict?</summary><p>Because you can't fix them yet: public certificate authorities don't issue ML-DSA certificates, and there is no post-quantum DNSSEC algorithm. They're shown so you can track them. Key exchange is what protects recorded traffic, and you can fix that today.</p></details>
+    <details><summary>Our CDN or email provider handles TLS. What can we do?</summary><p>The supplier table names them. Most large CDNs and Google Workspace already use ML-KEM; for the rest, ask for a date in writing. The "Copy as ticket" button gives you the request text.</p></details>
+    <details><summary>Can we run it ourselves, or in CI?</summary><p>Yes. The checker is open source (Apache 2.0). Run <code>pqready check yourdomain.com</code>, export JSON, CSV, Markdown or a CycloneDX CBOM, and fail a pipeline when the score drops. See <a href="https://github.com/mhmtkcn/pqready">GitHub</a>.</p></details>
+    <details><summary>How do I monitor a domain?</summary><p>Under any result, "Watch this domain" emails you when the weekly score changes (when monitoring is switched on for this site). You confirm by email first and can stop with one click.</p></details>
+  </article>
+
+  <footer>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pqready">Apache 2.0</a>.</span>
+    <span id="ver" class="ver"></span>
+  </footer>
+</div>
+<script>
+fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `Version <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ import (
 // version is the release number. Release builds can set it with
 // -ldflags "-X main.version=1.2.3"; the commit and build time come from the
 // version-control stamp Go adds when building inside the git checkout.
-var version = "1.4.0"
+var version = "1.5.0"
 
 // BuildInfo says exactly which code produced a result.
 type BuildInfo struct {

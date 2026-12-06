@@ -23,6 +23,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -163,6 +164,9 @@ func main() {
 	httpRedirect := flag.String("http-redirect", "", "also listen on this address (e.g. :80) and redirect to HTTPS")
 	publicURL := flag.String("public-url", "", "address the site is shared from, e.g. https://pq.example.com (default: from the request)")
 	dataDir := flag.String("data", "", "directory for score history and the leaderboard (off when empty)")
+	smtpHost := flag.String("smtp-host", "", "outgoing mail server as host:port, for weekly monitoring emails (off when empty); the password comes from PQ_SMTP_PASSWORD")
+	smtpUser := flag.String("smtp-user", "", "SMTP user name")
+	smtpFrom := flag.String("smtp-from", "", "sender, e.g. \"PQ Ready <alerts@example.com>\"")
 	corsOrigin := flag.String("cors-origin", "", "let a page on this origin (e.g. https://mehmet.akcin.net) call the API")
 	flag.Parse()
 
@@ -284,6 +288,132 @@ func main() {
 	// GET / and /?d=example.com: the page, with share tags for the result,
 	// since link previews (LinkedIn, X, Slack) don't run JavaScript.
 	indexHTML, _ := fs.ReadFile(webFS, "web/index.html")
+	// GET /api/benchmark?score=N: where a score sits among the leaderboard sites.
+	var lbMu sync.Mutex
+	var lbCache *Leaderboard
+	var lbMod time.Time
+	mux.HandleFunc("GET /api/benchmark", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		cors(w)
+		score, err := strconv.Atoi(r.URL.Query().Get("score"))
+		if err != nil || score < 0 || score > 100 || *dataDir == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Pass a score from 0 to 100."})
+			return
+		}
+		path := filepath.Join(*dataDir, "leaderboard.json")
+		lbMu.Lock()
+		if st, err := os.Stat(path); err == nil && !st.ModTime().Equal(lbMod) {
+			if b, err := os.ReadFile(path); err == nil {
+				var lb Leaderboard
+				if json.Unmarshal(b, &lb) == nil {
+					lbCache, lbMod = &lb, st.ModTime()
+				}
+			}
+		}
+		lb := lbCache
+		lbMu.Unlock()
+		if lb == nil || len(lb.Entries) == 0 {
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(map[string]string{"error": "No benchmark yet."})
+			return
+		}
+		w.Header().Set("Cache-Control", "max-age=600")
+		json.NewEncoder(w).Encode(benchmark(lb, score))
+	})
+
+	// Weekly monitoring by email (double opt-in), on only with -smtp-host.
+	watches := openWatches(*dataDir, &Mailer{Host: *smtpHost, User: *smtpUser, Pass: os.Getenv("PQ_SMTP_PASSWORD"), From: *smtpFrom}, *publicURL)
+	limWatch := newWindowLimiter(5, time.Hour)
+	go watches.run(func(ctx context.Context, d string) *Report {
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+			return &Report{Domain: d, Overall: StError}
+		}
+		rep := checker.Check(ctx, d, Options{Subdomains: true})
+		cch.put(d, rep, 24*time.Hour)
+		if rep.Overall != StError {
+			hist.add(d, rep)
+		}
+		return rep
+	})
+	mux.HandleFunc("GET /api/watch", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		cors(w)
+		json.NewEncoder(w).Encode(map[string]bool{"enabled": watches.enabled()})
+	})
+	watchReply := func(w http.ResponseWriter, code int, out map[string]any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(code)
+		json.NewEncoder(w).Encode(out)
+	}
+	// POST /api/watch {email, domain, challenge, nonce}
+	mux.HandleFunc("POST /api/watch", func(w http.ResponseWriter, r *http.Request) {
+		if !watches.enabled() {
+			watchReply(w, http.StatusNotFound, map[string]any{"error": "Monitoring isn't switched on for this site."})
+			return
+		}
+		var in struct{ Email, Domain, Challenge, Nonce string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+			watchReply(w, http.StatusBadRequest, map[string]any{"error": "Bad request."})
+			return
+		}
+		if pow != nil {
+			if err := pow.verify(in.Challenge, in.Nonce); err != nil {
+				watchReply(w, http.StatusPreconditionRequired, map[string]any{"error": "Needs a proof of work first.", "challenge": pow.issue(), "bits": pow.bits})
+				return
+			}
+		}
+		if !limWatch.allow(clientIP(r, *trustProxy)) {
+			watchReply(w, http.StatusTooManyRequests, map[string]any{"error": "Too many requests from your address. Try again in an hour."})
+			return
+		}
+		d, ok := normalizeDomain(in.Domain)
+		if !ok {
+			watchReply(w, http.StatusBadRequest, map[string]any{"error": "That doesn't look like a domain name."})
+			return
+		}
+		if err := watches.request(in.Email, d); err != nil {
+			watchReply(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		watchReply(w, http.StatusOK, map[string]any{"ok": true})
+	})
+	// POST /api/watch/confirm and /api/watch/stop {token}: buttons on
+	// watch.html, so a mail scanner opening the link changes nothing.
+	mux.HandleFunc("POST /api/watch/{action}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Token string }
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in)
+		switch r.PathValue("action") {
+		case "confirm":
+			watches.mu.Lock()
+			wt := watches.find(in.Token)
+			watches.mu.Unlock()
+			var base *Report
+			if wt != nil {
+				base = lastReport(wt.Domain)
+			}
+			wt2, err := watches.confirm(in.Token, base)
+			if err != nil {
+				watchReply(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+				return
+			}
+			watchReply(w, http.StatusOK, map[string]any{"domain": wt2.Domain})
+		case "stop":
+			d, err := watches.stop(in.Token)
+			if err != nil {
+				watchReply(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+				return
+			}
+			watchReply(w, http.StatusOK, map[string]any{"domain": d})
+		default:
+			http.NotFound(w, r)
+		}
+	})
+
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		page := string(indexHTML)
 		b := base(r)

@@ -70,8 +70,13 @@ type Report struct {
 	// Deadlines line findings up against published transition dates.
 	Deadlines []Deadline `json:"deadlines,omitempty"`
 	Checker   BuildInfo  `json:"checker"`
-	Options   Options    `json:"options"`
-	Sections  []Section  `json:"sections"`
+	// The business view: risk in plain language, who you depend on, and
+	// how findings relate to common rules.
+	Summary    ExecSummary      `json:"summary"`
+	Suppliers  []Supplier       `json:"suppliers,omitempty"`
+	Compliance []ComplianceItem `json:"compliance,omitempty"`
+	Options    Options          `json:"options"`
+	Sections   []Section        `json:"sections"`
 }
 
 type Checker struct {
@@ -200,6 +205,9 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	planActions(rep)
 	rep.Deadlines = buildDeadlines(rep, time.Now())
 	rep.Checker = buildInfo()
+	rep.Summary = execSummary(rep)
+	rep.Suppliers = suppliers(rep)
+	rep.Compliance = compliance(rep)
 	return rep
 }
 

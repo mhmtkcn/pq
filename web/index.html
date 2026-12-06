@@ -13,17 +13,17 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232347d6'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="PQ Ready home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 17l5 5 9-11" stroke="var(--accent-ink)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      PQ Ready
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
+      <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
-    <nav><a href="#how">How it works</a><a href="#what">What we check</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+    <nav><a href="#how">How it works</a><a href="#what">What we check</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
   </header>
 
   <section class="hero">
@@ -39,6 +39,7 @@
     <div class="try" id="try">Try one:
       <button type="button">microsoft.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
     </div>
+    <div class="trust"><span>Built on NIST FIPS 203 (ML-KEM)</span><span>Mapped to NIST IR 8547, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2</span><span>No sign-up, no tracking</span><span>Open source</span></div>
     <details class="opts">
       <summary>Options</summary>
       <div class="optbox">
@@ -123,7 +124,32 @@ const ORDER = ["Key exchange","Servers behind this name","TLS version","Cipher",
 const GOOD = /^(Yes|Refused|Accepted: |X25519MLKEM768|Enforce|enforce|Signed|Validated|Published|Advertised|Set$|.*\b(\d+) of \1 accept)/;
 const BAD = /^(No\b|Accepted \(|Accepted$|Not set|Not accepted|Classical only|Not published|Not advertised|Not found|Not signed|Chose |Supports X25519MLKEM768, but)/;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const code = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+// Plain-language explanations for the jargon, shown on hover or focus.
+const GLOSS = {
+  "ML-KEM": "Module-Lattice Key Encapsulation Mechanism (NIST FIPS 203, 2024): the standard post-quantum way for two computers to agree on an encryption key.",
+  "X25519MLKEM768": "Hybrid key exchange: classical X25519 plus ML-KEM-768 together. It stays safe if either one holds. Current Chrome, Edge, Firefox and Safari use it.",
+  "hybrid": "Classical and post-quantum key exchange combined, so a flaw in either one alone doesn't expose the traffic.",
+  "harvest-now, decrypt-later": "Recording encrypted traffic today to decrypt it once a large quantum computer exists. The reason to move key exchange first.",
+  "CNSA 2.0": "NSA's Commercial National Security Algorithm Suite 2.0: post-quantum requirements and dates for US national security systems.",
+  "MTA-STS": "A published policy telling other mail servers to always use verified TLS when delivering email to you, so encryption can't be stripped.",
+  "DANE": "DNS-based Authentication of Named Entities: TLSA records, protected by DNSSEC, that pin which certificate your mail server uses.",
+  "ECH": "Encrypted Client Hello: hides which site a visitor connects to from anyone watching the network.",
+  "CAA": "Certification Authority Authorization: a DNS record naming which certificate authorities may issue certificates for your domain.",
+  "HSTS": "HTTP Strict Transport Security: tells browsers to only ever use HTTPS for your site.",
+  "DNSSEC": "Digital signatures on DNS answers, so they can't be forged in transit.",
+  "QUIC": "The transport under HTTP/3. It has its own TLS handshake, which CDNs often run on different software.",
+  "HTTP/3": "The newest version of HTTP, running over QUIC instead of TCP.",
+  "TLS-RPT": "TLS reporting: other mail servers send you daily reports of TLS failures delivering to you.",
+  "CBOM": "Cryptography Bill of Materials (CycloneDX): a machine-readable inventory of the algorithms, protocols and certificates in use.",
+  "ML-DSA": "Module-Lattice Digital Signature Algorithm (NIST FIPS 204): the post-quantum signature standard for future certificates.",
+  "forward secrecy": "Each session uses a fresh key, so stealing the server's long-term key later doesn't open old recordings.",
+  "STARTTLS": "How email servers upgrade a plain connection to an encrypted one.",
+};
+const GLOSS_RE = new RegExp("(^|[^\\w-])(" + Object.keys(GLOSS).map(k => k.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&")).sort((a, b) => b.length - a.length).join("|") + ")(?![\\w-])", "g");
+const gloss = h => h.replace(GLOSS_RE, (m, pre, t) => `${pre}<abbr class="g" tabindex="0" data-tip="${esc(GLOSS[t])}">${t}</abbr>`);
+const code = s => String(s ?? "").split("`").map((p, i) => i % 2 ? `<code>${esc(p)}</code>` : gloss(esc(p))).join("");
+const view = () => localStorage.getItem("pqview") || "exec";
+document.body.classList.toggle("v-exec", view() === "exec");
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-");
 let timer = null;
 
@@ -169,13 +195,15 @@ function render(rep){
   const gcls = "g-" + sc.grade.charAt(0).toLowerCase();
   const pct = sc.value / 100;
   const C = 2 * Math.PI * 62;
-  let h = `<div class="verdict s-${esc(rep.overall)} ${gcls}">
+  const vq = apiQuery(rep);
+  let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">Executive summary</button><button type="button" data-v="tech">Engineering detail</button></div><a class="btn noprint" href="/report.html?${esc(vq)}" target="_blank" rel="noopener">One-page report (PDF)</a></div>`;
+  h += `<div class="verdict s-${esc(rep.overall)} ${gcls}">
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
       <div class="mid"><b id="scoreNum">0</b><span>out of 100</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
       <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.</p>` : ""}
       <div class="meta">${c.r} of ${c.total} connections use post-quantum key exchange${c.p ? ` · ${c.p} support it but don't use it by default` : ""} · Checked ${esc(new Date(rep.checked_at).toLocaleString())}${rep.cached ? ` · saved result, ${ago(rep.age_seconds)}` : ""}</div>
-      <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn" href="/api/check?${esc(apiQuery(rep))}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(apiQuery(rep))}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
+      <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
     </div></div>`;
 
   // overview tiles
@@ -199,10 +227,12 @@ function render(rep){
     return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}</span>${items.length || bars ? `<span class="meter">${bars}</span>` : ""}${fl}${s.counted ? "" : `<span class="n sc">${scope(s)}</span>`}</a>`;
   }).join("") + `</div>`;
 
+  h += businessHTML(rep, c);
+
   // score breakdown
   if ((sc.breakdown || []).length) {
     const bands = [["F", 0], ["D", 30], ["C", 50], ["B", 70], ["A", 85], ["A+", 95]];
-    h += `<div class="card ${gcls}"><h3>Readiness score: ${sc.value}/100</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Key exchange carries the most weight, because recorded traffic is the risk today. Parts that don't apply to this domain are left out and the score is scaled to 100. The <b>verdict</b> above looks only at key exchange on your own servers; parts marked "Counts toward score, not verdict" add points but can't change it.</p><div class="bd">` +
+    h += `<div class="card x-tech ${gcls}"><h3>Readiness score: ${sc.value}/100</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Key exchange carries the most weight, because recorded traffic is the risk today. Parts that don't apply to this domain are left out and the score is scaled to 100. The <b>verdict</b> above looks only at key exchange on your own servers; parts marked "Counts toward score, not verdict" add points but can't change it.</p><div class="bd">` +
       sc.breakdown.map(p => { const f = p.max ? p.points / p.max : 0; const col = f >= .85 ? "var(--ready)" : f >= .5 ? "var(--partial)" : "var(--bad)"; return `<div class="row"><span class="nm">${esc(p.name)}</span><span class="track"><i data-w="${(f * 100).toFixed(1)}" style="background:${col}"></i></span><span class="pts">${+p.points.toFixed(1)} / ${p.max}</span><span class="nt">${esc(p.note)}</span></div>`; }).join("") +
       `</div><div class="scale">${bands.map(([g, min], i) => `<span class="${sc.grade === g ? "on" : ""}">${g} ${min}${i < bands.length - 1 ? "–" + (bands[i + 1][1] - 1) : "+"}</span>`).join("")}</div></div>`;
   }
@@ -212,13 +242,13 @@ function render(rep){
   if (acts.length) {
     const scored = acts.filter(a => a.points > 0);
     const pj = rep.projected;
-    h += `<div class="card"><h3>What to fix first</h3>`;
+    h += `<div class="card x-tech"><h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">What to fix first <button type="button" class="tkt" id="allTickets">Copy all as tickets</button></h3>`;
     if (pj && pj.value > sc.value) h += `<p class="proj">Fix ${scored.length === 1 ? "this one" : `these ${scored.length}`} → <b>${pj.value}/100 (${esc(pj.grade)})</b></p>`;
-    h += `<ol class="fixes">${acts.slice(0, 10).map(a => {
+    h += `<ol class="fixes">${acts.slice(0, 10).map((a, ai) => {
       const pts = a.points >= 0.5 ? `+${Math.round(a.points)} point${Math.round(a.points) === 1 ? "" : "s"}` : a.points > 0 ? "+<1 point" : "no score change";
       const where = a.targets.map(t => ({id: `it-${t.section}-${t.index}`, t: t.target}));
       const snip = (a.snippets || []).length ? `<details class="snips"><summary>Config snippets: ${a.snippets.map(x => esc(x.stack)).join(", ")}</summary>${a.snippets.map(x => `<div class="snip"><div class="sh"><b>${esc(x.stack)}</b><button type="button" class="copy">Copy</button></div><pre>${esc(x.code)}</pre></div>`).join("")}</details>` : "";
-      return `<li><div><span class="ptsb${a.points > 0 ? "" : " zero"}">${pts}</span> ${code(a.text)}<div class="where">${where.slice(0, 6).map(w => `<a href="#${w.id}" data-jump="${w.id}">${esc(w.t)}</a>`).join("")}${where.length > 6 ? `<a>+${where.length - 6} more</a>` : ""}</div>${snip}</div></li>`;
+      return `<li><div><span class="ptsb${a.points > 0 ? "" : " zero"}">${pts}</span> ${code(a.text)}${ownerHTML(a, ai)}<div class="where">${where.slice(0, 6).map(w => `<a href="#${w.id}" data-jump="${w.id}">${esc(w.t)}</a>`).join("")}${where.length > 6 ? `<a>+${where.length - 6} more</a>` : ""}</div>${snip}</div></li>`;
     }).join("")}</ol></div>`;
   }
   // deadlines
@@ -230,11 +260,12 @@ function render(rep){
       return `<div class="dl s-${cls}"><div class="dh"><span class="pill">${ic} ${word}</span><b>${esc(d.title)}</b>${left}</div><p>${esc(d.finding)}</p><div class="ms">${d.milestones.map(m => `<span title="${esc(m.source)}"><b>${esc(m.date)}</b> ${esc(m.what)} <i>${esc(m.source)}</i></span>`).join("")}</div></div>`;
     }).join("") + `</div></div>`;
   }
-  if ((rep.notes || []).length) h += `<div class="card"><h3>Worth knowing</h3><ul class="notes">${rep.notes.map(n => `<li>${code(n)}</li>`).join("")}</ul></div>`;
+  h += complianceHTML(rep) + suppliersHTML(rep) + moscaHTML(rep);
+  if ((rep.notes || []).length) h += `<div class="card x-tech"><h3>Worth knowing</h3><ul class="notes">${rep.notes.map(n => `<li>${code(n)}</li>`).join("")}</ul></div>`;
 
   // sections
   for (const s of rep.sections) {
-    h += `<section class="sec" id="sec-${esc(s.id)}"><div class="sec-h s-${esc(s.status)}"><h3>${esc(s.title)}</h3><span class="pill">${ICON[s.status] || ""} ${esc(LABEL[s.status] || s.status)}</span>${s.counted ? "" : `<span class="tag">${scope(s)}</span>`}</div><p class="why">${esc(s.why)}</p>`;
+    h += `<section class="sec x-tech" id="sec-${esc(s.id)}"><div class="sec-h s-${esc(s.status)}"><h3>${esc(s.title)}</h3><span class="pill">${ICON[s.status] || ""} ${esc(LABEL[s.status] || s.status)}</span>${s.counted ? "" : `<span class="tag">${scope(s)}</span>`}</div><p class="why">${esc(s.why)}</p>`;
     s.items.forEach((it, i) => {
       const f = it.facts || {};
       const keys = Object.keys(f).sort((a, b) => { const x = ORDER.indexOf(a), y = ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
@@ -255,7 +286,8 @@ function render(rep){
   // badge
   const badge = `${location.origin}/badge/${encodeURIComponent(rep.domain)}.svg`;
   const snippet = `<a href="${location.origin}/?d=${rep.domain}"><img src="${badge}" alt="post-quantum readiness"></a>`;
-  h += `<div class="card"><h3>Show it off</h3><p class="why" style="margin:4px 0 12px;color:var(--muted)">Put this badge on your site or README. It updates from the latest standard check.</p><div class="badge"><img src="/badge/${encodeURIComponent(rep.domain)}.svg" alt="post-quantum badge" height="20"><textarea readonly aria-label="Badge HTML">${esc(snippet)}</textarea></div></div>`;
+  h += `<div class="card" id="watchCard" hidden><h3>Watch this domain</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">We re-check ${esc(rep.domain)} every week and email you only when its score changes. Confirm by email; one click stops it.</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="you@company.com" required autocomplete="email" aria-label="Email address"><button class="btn primary" type="submit">Watch weekly</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
+  h += `<div class="card x-tech"><h3>Show it off</h3><p class="why" style="margin:4px 0 12px;color:var(--muted)">Put this badge on your site or README. It updates from the latest standard check.</p><div class="badge"><img src="/badge/${encodeURIComponent(rep.domain)}.svg" alt="post-quantum badge" height="20"><textarea readonly aria-label="Badge HTML">${esc(snippet)}</textarea></div></div>`;
 
   const r = $("#report");
   r.innerHTML = h;
@@ -281,6 +313,7 @@ function render(rep){
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Score history"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(p.score).toFixed(1)}" r="2.5" fill="currentColor"><title>${esc(new Date(p.at).toLocaleDateString())}: ${p.score}/100 (${esc(p.grade)})</title></circle>`).join("")}</svg><span class="${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${word} · ${pts.length} checks</span>`;
     $(".verdict .meta")?.after(el);
   }).catch(() => {});
+  wireBusiness(rep);
   $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = "Link copied ✓"; };
   again(rep);
   r.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", ev => {
@@ -291,6 +324,126 @@ function render(rep){
   }));
   r.querySelector("textarea")?.addEventListener("focus", e => e.target.select());
   r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
+}
+
+// ---- business view ----
+const RISKWORD = {low: "Low", moderate: "Moderate", high: "High", critical: "Critical"};
+const firstSentence = t => String(t).split(/(?<=\.)\s/)[0];
+function ownerHTML(a, i){
+  if (!a.owner && !a.effort) return "";
+  return `<div class="owner">${a.owner ? `<span>Owner: <b>${esc(a.owner)}</b></span>` : ""}${a.effort ? `<span>Effort: <b>${esc(a.effort)}</b></span>` : ""}<button type="button" class="tkt" data-ticket="${i}">Copy as ticket</button></div>`;
+}
+function businessHTML(rep, c){
+  const s = rep.summary || {}, sc = rep.score || {value: 0, grade: "F"}, pj = rep.projected;
+  const acts = (rep.actions || []).filter(a => a.points > 0).slice(0, 3);
+  let h = `<div class="card"><h3>Executive summary</h3><div class="risk r-${esc(s.risk)}" style="margin-top:12px"><div class="lvl"><small>Quantum risk</small><b>${esc(RISKWORD[s.risk] || "—")}</b></div><div><h4>${esc(s.headline)}</h4>`;
+  if ((s.impact || []).length) h += `<ul>${s.impact.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
+  if ((s.good || []).length) h += `<ul class="good" style="margin-top:6px">${s.good.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
+  h += `</div></div><div class="kpis"><div class="kpi"><b>${sc.value}/100 · ${esc(sc.grade)}</b><span>Readiness score</span></div><div class="kpi"><b>${c.r} of ${c.total}</b><span>connections already post-quantum</span></div>`;
+  if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>after the ${acts.length === 1 ? "fix" : "fixes"} below</span></div>`;
+  h += `<div class="kpi" id="bench" hidden></div></div>`;
+  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:15px">Top ${acts.length === 1 ? "action" : acts.length + " actions"}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">+${Math.max(1, Math.round(a.points))} pts</span> ${code(firstSentence(a.text))}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.</p></div>`;
+  return h + `</div>`;
+}
+function complianceHTML(rep){
+  const cs = rep.compliance || [];
+  if (!cs.length) return "";
+  const W = {ok: "✓ In line", attention: "! Needs attention", info: "i For context"};
+  return `<div class="card"><h3>Regulations and frameworks</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">How these findings relate to rules your auditors and customers may ask about.</p><div class="tablewrap2"><table class="grid"><thead><tr><th>Framework</th><th>Status</th><th>What it asks · what we found</th></tr></thead><tbody>${cs.map(x => `<tr><td><b>${esc(x.framework)}</b></td><td class="st"><span class="chip c-${esc(x.status)}">${esc(W[x.status] || x.status)}</span></td><td>${code(x.requirement)}<div class="small" style="margin-top:4px">${code(x.note)}</div></td></tr>`).join("")}</tbody></table></div><p class="small">Guidance only, based on public, external checks. Not legal advice or a compliance certification.</p></div>`;
+}
+function suppliersHTML(rep){
+  const ss = rep.suppliers || [];
+  if (!ss.length) return "";
+  const W = {ready: ["c-ok", "✓ Post-quantum"], partial: ["c-attention", "~ Partly"], not_ready: ["c-attention", "✕ Classical only"], unknown: ["c-unknown", "… No PQ standard yet"]};
+  return `<div class="card"><h3>Your suppliers</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Companies that run encryption on your behalf. Their readiness is your readiness; ask the ones that aren't ready for a date.</p><div class="tablewrap2"><table class="grid"><thead><tr><th>Supplier</th><th>Role</th><th>Status</th></tr></thead><tbody>${ss.map(x => { const [cl, w] = W[x.status] || W.unknown; return `<tr><td><b>${esc(x.name)}</b>${(x.hosts || []).length ? `<div class="small" style="margin:2px 0 0">${x.hosts.slice(0, 3).map(esc).join(", ")}${x.hosts.length > 3 ? ` +${x.hosts.length - 3}` : ""}</div>` : ""}</td><td>${esc(x.role)}</td><td class="st"><span class="chip ${cl}">${w}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
+const INDUSTRY = [["General business", 5], ["Retail and e-commerce", 3], ["Finance and banking", 10], ["Insurance", 15], ["Legal", 15], ["Healthcare", 25], ["Government and defense", 30], ["R&D and trade secrets", 20]];
+function moscaHTML(rep){
+  const y0 = {low: 1, moderate: 2, high: 3, critical: 4}[rep.summary?.risk] ?? 3;
+  return `<div class="card" id="mosca"><h3>How long does your data need to stay secret?</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">Mosca's rule of thumb: if the years your data must stay confidential plus the years you need to migrate add up to more than the years until a quantum computer can break today's encryption, data you send now is already at risk.</p>
+  <div class="mosca"><label>Industry<select id="m-ind">${INDUSTRY.map(([n, v]) => `<option value="${v}">${esc(n)}</option>`).join("")}</select></label>
+  <label><span>Data must stay secret <b id="m-xv"></b></span><input type="range" id="m-x" min="0" max="40" value="5"></label>
+  <label><span>Time to finish migrating <b id="m-yv"></b></span><input type="range" id="m-y" min="0" max="10" step="0.5" value="${y0}"></label>
+  <label>Quantum computer could break it by<select id="m-z"><option value="2030">2030 (early estimate)</option><option value="2033">2033</option><option value="2035" selected>2035 (NIST's planning date)</option><option value="2040">2040 (late estimate)</option></select></label></div>
+  <div class="mbar" id="m-bar"></div><div class="mverdict" id="m-out"></div>
+  <p class="small">A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.</p></div>`;
+}
+function moscaUpdate(){
+  const now = new Date().getFullYear();
+  const x = +$("#m-x").value, y = +$("#m-y").value, z = +$("#m-z").value - now;
+  $("#m-xv").textContent = x + (x === 1 ? " year" : " years");
+  $("#m-yv").textContent = y + (y === 1 ? " year" : " years");
+  const span = Math.max(x + y, z) + 2, pc = v => (100 * v / span).toFixed(2) + "%";
+  $("#m-bar").innerHTML = `<i class="y" style="left:0;width:${pc(y)}" title="Migration">${y >= 1.5 ? "Migrating" : ""}</i><i class="x" style="left:${pc(y)};width:${pc(x)}" title="Data stays sensitive">${x >= 3 ? "Data stays sensitive" : ""}</i><i class="z" style="left:${pc(z)}" title="Quantum computer"></i>`;
+  const end = now + Math.ceil(x + y), gap = Math.ceil(x + y - z), out = $("#m-out");
+  if (x + y > z) { out.style.setProperty("--cb", "var(--bad-bg)"); out.innerHTML = `<b>At risk.</b> Data sent before your migration finishes must stay secret until about ${end}, roughly ${gap} year${gap === 1 ? "" : "s"} past ${now + z}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.`; }
+  else { out.style.setProperty("--cb", "var(--ready-bg)"); out.innerHTML = `<b>On track by this estimate</b>, with about ${Math.floor(z - x - y)} year${Math.floor(z - x - y) === 1 ? "" : "s"} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.`; }
+}
+function ticketText(rep, a){
+  const url = `${location.origin}/?d=${encodeURIComponent(rep.domain)}`;
+  let t = `## [Post-quantum] ${firstSentence(a.text).replace(/`/g, "")}\n\n`;
+  t += `**Domain:** ${rep.domain}  \n`;
+  if (a.owner) t += `**Owner:** ${a.owner}  \n`;
+  if (a.effort) t += `**Effort:** ${a.effort}  \n`;
+  if (a.points > 0) t += `**Score impact:** +${Math.max(1, Math.round(a.points))} points (now ${rep.score.value}/100)  \n`;
+  t += `\n### What to do\n${a.text}\n`;
+  const tg = [...new Set(a.targets.map(x => x.target))];
+  if (tg.length) t += `\n### Affected\n${tg.map(x => `- ${x}`).join("\n")}\n`;
+  for (const sn of a.snippets || []) t += `\n### ${sn.stack}\n\`\`\`\n${sn.code}\n\`\`\`\n`;
+  t += `\n### Done when\nA new check at ${url} no longer lists this fix.\n`;
+  return t;
+}
+function wireBusiness(rep){
+  const r = $("#report");
+  r.querySelectorAll("[data-v]").forEach(b => {
+    if (b.tagName === "BUTTON") b.setAttribute("aria-pressed", String(b.dataset.v === view()));
+    b.addEventListener("click", e => {
+      e.preventDefault();
+      localStorage.setItem("pqview", b.dataset.v);
+      document.body.classList.toggle("v-exec", b.dataset.v === "exec");
+      r.querySelectorAll(".seg [data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === b.dataset.v)));
+      if (b.tagName === "A") r.scrollIntoView({behavior: "smooth"});
+    });
+  });
+  r.querySelectorAll(".ov").forEach(a => a.addEventListener("click", () => { if (view() === "exec") r.querySelector('.seg [data-v="tech"]').click(); }));
+  r.querySelectorAll("[data-ticket]").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(ticketText(rep, rep.actions[+b.dataset.ticket])); b.textContent = "Copied ✓"; }));
+  const all = $("#allTickets");
+  if (all) all.onclick = () => { navigator.clipboard.writeText(rep.actions.filter(a => a.points > 0 || a.kind !== "note").map(a => ticketText(rep, a)).join("\n---\n\n")); all.textContent = "Copied ✓"; };
+  // Mosca calculator
+  if ($("#mosca")) {
+    $("#m-ind").onchange = () => { $("#m-x").value = $("#m-ind").value; moscaUpdate(); };
+    ["#m-x", "#m-y", "#m-z"].forEach(id => $(id).addEventListener("input", moscaUpdate));
+    moscaUpdate();
+  }
+  // benchmark against the weekly leaderboard
+  fetch(`/api/benchmark?score=${rep.score.value}`).then(x => x.ok ? x.json() : null).then(b => {
+    if (!b || !b.sites) return;
+    const el = $("#bench");
+    el.innerHTML = `<b>Top ${Math.max(1, 100 - b.percentile)}%</b><span>vs. ${b.sites.toLocaleString()} popular sites (median ${b.median}, top quarter ${b.top_quarter}+)</span>`;
+    el.title = `Scores higher than ${b.percentile}% of the sites in the weekly leaderboard (${b.source}, ${b.generated}).`;
+    el.hidden = false;
+  }).catch(() => {});
+  // weekly monitoring, when the server can send email
+  fetch("/api/watch").then(x => x.json()).then(w => {
+    if (!w.enabled) return;
+    $("#watchCard").hidden = false;
+    $("#watchForm").onsubmit = async e => {
+      e.preventDefault();
+      const btn = e.target.querySelector("button"), msg = $("#watchMsg");
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const ch = await (await fetch("/api/challenge")).json();
+        const body = {email: $("#watchEmail").value, domain: rep.domain};
+        if (ch.challenge) { body.challenge = ch.challenge; body.nonce = await solvePow(ch.challenge, ch.bits); }
+        const res = await fetch("/api/watch", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error);
+        msg.style.color = ""; msg.textContent = "Check your inbox and click the link to confirm.";
+        e.target.hidden = true;
+      } catch (err) { msg.style.color = "var(--bad)"; msg.textContent = err.message || "Couldn't send. Try again later."; }
+      msg.hidden = false; btn.disabled = false; btn.textContent = "Watch weekly";
+    };
+  }).catch(() => {});
 }
 
 // running count of checks people have run

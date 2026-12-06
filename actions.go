@@ -30,6 +30,8 @@ type Action struct {
 	Points   float64        `json:"points"`
 	Targets  []ActionTarget `json:"targets"`
 	Snippets []Snippet      `json:"snippets,omitempty"`
+	Owner    string         `json:"owner,omitempty"`
+	Effort   string         `json:"effort,omitempty"`
 }
 
 // Projection is the score after every action is done.
@@ -169,6 +171,7 @@ func planActions(r *Report) {
 		}
 		a.Points = math.Max(0, round1(ComputeScore(trial).raw-base))
 		a.Snippets = snippetsFor(a.Kind, r)
+		a.Owner, a.Effort = ownerEffort(*a, r)
 		r.Actions = append(r.Actions, *a)
 	}
 	rank := map[string]int{"kexweb": 0, "kexmail": 1, "quic": 2, "mtasts": 3, "kexother": 4, "rsakex": 5, "oldtls": 6, "hsts": 7, "dnssec": 8, "caa": 9, "httpsrr": 10, "ech": 11, "dnssecfix": 12, "kexthird": 13, "certchain": 14, "certlife": 15}
