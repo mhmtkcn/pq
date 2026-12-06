@@ -24,7 +24,8 @@
 .legend2 span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 8px}
 .tools input{font:15px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:220px}
-.tools select{font:15px var(--sans);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.tools select{font:15px var(--sans);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);max-width:100%;text-overflow:ellipsis}
+@media (max-width:560px){.tools input,.tools select{width:100%;min-width:0}}
 .tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px}
 table.lb{border-collapse:collapse;width:100%;font-size:14px}
 table.lb th,table.lb td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
