@@ -9,8 +9,10 @@ package main
 // Visitors can always pick a different sector on the results page.
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
+	_ "embed"
 	"html"
 	"io"
 	"net/http"
@@ -43,6 +45,24 @@ func sectorName(id string) string {
 	return ""
 }
 
+//go:embed sectors.txt
+var sectorSeed string
+
+// industrySites lists the organisations in sectors.txt, in file order.
+var industrySites []string
+
+func init() {
+	sc := bufio.NewScanner(strings.NewReader(sectorSeed))
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) != 2 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		knownSectors[f[1]] = f[0]
+		industrySites = append(industrySites, f[1])
+	}
+}
+
 // knownSectors covers popular sites whose homepage text doesn't say much.
 var knownSectors = map[string]string{
 	"paypal.com": "finance", "bankofamerica.com": "finance", "chase.com": "finance", "wellsfargo.com": "finance", "binance.com": "finance",
@@ -67,7 +87,9 @@ var knownSectors = map[string]string{
 	"gov.uk": "government", "service.gov.uk": "government", "bund.de": "government", "ca.gov": "government", "nasa.gov": "government", "nist.gov": "government", "loc.gov": "government",
 	"harvard.edu": "education", "berkeley.edu": "education", "arxiv.org": "education", "researchgate.net": "education", "academia.edu": "education",
 	"mdpi.com": "education", "wiley.com": "education", "tandfonline.com": "education", "sagepub.com": "education", "doi.org": "education",
-	"instructure.com": "education", "clever.com": "education", "classlink.com": "education", "ted.com": "education",
+	"instructure.com": "education", "openai.com": "technology", "anthropic.com": "technology", "meta.com": "technology", "dropbox.com": "technology",
+	"cnbc.com": "media", "jotform.com": "technology", "zillow.com": "other", "scorecardresearch.com": "technology", "weebly.com": "technology",
+	"statista.com": "media", "wordpress.com": "technology", "unpkg.com": "technology", "expireddomains.com": "other", "afternic.com": "other", "clever.com": "education", "classlink.com": "education", "ted.com": "education",
 	"geico.com": "insurance", "progressive.com": "insurance", "statefarm.com": "insurance", "allstate.com": "insurance", "allianz.com": "insurance", "axa.com": "insurance",
 }
 
@@ -79,10 +101,10 @@ type kw struct {
 // Keywords in a homepage title or description, roughly most specific first.
 var sectorKeywords = []kw{
 	{"insurance", []string{"insurance", "insurer", "underwriting", "policyholder", "car insurance", "life insurance"}},
-	{"finance", []string{"bank", "banking", "credit card", "mortgage", "loan", "invest", "brokerage", "trading", "crypto", "bitcoin", "payments", "wealth", "savings account", "financial"}},
+	{"finance", []string{"bank", "banking", "credit card", "mortgage", "loan", "brokerage", "trading", "crypto", "bitcoin", "payments", "wealth", "savings account", "financial"}},
 	{"healthcare", []string{"health", "hospital", "clinic", "medical", "patient", "pharmacy", "doctor", "medicine", "care provider"}},
 	{"government", []string{"government", "official website of", "ministry", "federal", "city of", "county of", "department of", "agency"}},
-	{"education", []string{"university", "college", "school", "academy", "research", "journal", "learning", "students", "courses"}},
+	{"education", []string{"university", "college", "school", "academy", "journal", "learning", "students", "courses"}},
 	{"travel", []string{"hotel", "flights", "travel", "vacation", "airline", "booking", "resort", "rides", "car rental"}},
 	{"retail", []string{"shop", "store", "buy", "deals", "shopping", "free shipping", "marketplace", "fashion", "clothing", "furniture", "groceries"}},
 	{"media", []string{"news", "breaking", "magazine", "newspaper", "stories", "video", "music", "podcast", "streaming", "watch", "tv", "weather", "entertainment"}},

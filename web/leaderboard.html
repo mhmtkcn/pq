@@ -68,7 +68,7 @@ function rows(){
   const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (e.sector || "other") === sct) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
   $("#tb").innerHTML = list.slice(0, shown).map((e, i) => `<tr>
     <td class="num">${i + 1}</td>
-    <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">Popularity #${e.rank}${e.sector && SECT[e.sector] ? " · " + esc(SECT[e.sector]) : ""}</div></td>
+    <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">${e.rank ? "Popularity #" + e.rank : "Industry sample"}${e.sector && SECT[e.sector] ? " · " + esc(SECT[e.sector]) : ""}</div></td>
     <td class="sc ${gcls(e.grade)}"><b>${e.score}</b> <span class="gr">${esc(e.grade)}</span></td>
     <td class="s-${esc(e.web)}"><span class="dot"></span>${esc(LABEL[e.web] || e.web)}</td>
     <td>${e.http3 ? (e.http3.startsWith("X25519MLKEM768") ? "Post-quantum" : esc(e.http3)) : "—"}</td>

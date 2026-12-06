@@ -148,6 +148,7 @@ func runLeaderboard(args []string) int {
 	list := fs.String("list", "", "read domains from this file instead (one per line, or rank,domain CSV)")
 	out := fs.String("out", "leaderboard.json", "where to write the result")
 	conc := fs.Int("concurrency", 3, "sites checked at the same time")
+	industry := fs.Bool("industry", true, "also check the well-known banks, insurers and healthcare organisations in sectors.txt, so those sectors have peers")
 	perSite := fs.Duration("timeout", 40*time.Second, "time limit per site")
 	fs.Parse(args)
 
@@ -164,6 +165,21 @@ func runLeaderboard(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "leaderboard:", err)
 		return 2
+	}
+	popular := len(domains) // entries after this are industry sites, ranked 0
+	if *industry {
+		seen := map[string]bool{}
+		for _, d := range domains {
+			seen[strings.ToLower(d)] = true
+		}
+		n := 0
+		for _, d := range industrySites {
+			if !seen[d] {
+				domains = append(domains, d)
+				n++
+			}
+		}
+		source += fmt.Sprintf(" + %d industry sites", n)
 	}
 	checker := NewChecker(true)
 	checker.LimitTargets(20) // gentle: big sites share CDNs
@@ -188,7 +204,7 @@ func runLeaderboard(args []string) int {
 			cancel()
 			mu.Lock()
 			defer mu.Unlock()
-			if rank%50 == 0 {
+			if rank > 0 && rank%50 == 0 {
 				fmt.Fprintf(os.Stderr, "%d/%d checked (%s)\n", rank, len(domains), time.Since(start).Round(time.Second))
 			}
 			// Infrastructure names (CDN and API hosts) have no website: leave them out.
@@ -208,7 +224,7 @@ func runLeaderboard(args []string) int {
 					lb.MailPQ++
 				}
 			}
-		}(i+1, d)
+		}(map[bool]int{true: i + 1, false: 0}[i < popular], d)
 	}
 	wg.Wait()
 	sort.Slice(lb.Entries, func(i, j int) bool {
