@@ -69,14 +69,14 @@ let CN = {};
 const cname = c => t(CN[c] || c);
 const inRegion = (e, r) => !r || e.region === r || e.country === r;
 
-// The table opens on the organisations most people came to see: the 100
-// most visited sites, whatever their score, and every bank, crypto service
+// The table opens on the organisations most people came to see: the 30
+// most visited sites and apps, whatever their score, and every bank, crypto service
 // and government.
 const KEY = new Set(["finance", "crypto", "government"]);
 
 function rows(){
   const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value, sct = $("#sct").value, reg = $("#reg").value;
-  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (sct === "key" ? KEY.has(e.sector) || (e.rank > 0 && e.rank <= 100) : (e.sector || "other") === sct)) && inRegion(e, reg) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
+  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (sct === "key" ? KEY.has(e.sector) || e.top : (e.sector || "other") === sct)) && inRegion(e, reg) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
   $("#tb").innerHTML = list.slice(0, shown).map((e, i) => `<tr>
     <td class="num">${i + 1}</td>
     <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">${e.rank ? esc(t("Popularity #{r}", {r: e.rank})) : t("Industry sample")}${e.sector && SECT[e.sector] ? " · " + esc(SECT[e.sector]) : ""}${e.country ? " · " + esc(cname(e.country)) : ""}</div></td>
@@ -135,7 +135,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   </div>
   ${sectorTable(d)}
   ${regionTable(d)}
-  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="key" selected>${t("Top 100 sites, banks, crypto and government")}</option><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="key" selected>${t("Top 30 sites, banks, crypto and government")}</option><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
   <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>${t("Site")}</th><th>${t("Score")}</th><th>${t("Website")}</th><th>HTTP/3</th><th>${t("Email")}</th><th>${t("Top fix")}</th></tr></thead><tbody id="tb"></tbody></table></div>
   <button class="btn more" id="more" type="button">${t("Show more")}</button>`;
   $("#q").addEventListener("input", () => { shown = 100; rows(); });

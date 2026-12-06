@@ -10,6 +10,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -66,7 +67,12 @@ func (f *leaderboardFile) loadLocked() (*Leaderboard, time.Time) {
 			picked = append(picked, e.Domain)
 		}
 	}
-	if dup := oneBusiness(popular, picked); len(dup) > 0 {
+	dup := oneBusiness(popular, picked)
+	top := map[string]bool{} // a top site may be listed under another of its domains
+	for _, d := range topSites {
+		top[cmp.Or(dup[d], d)] = true
+	}
+	if len(dup) > 0 {
 		lb.Entries = slices.DeleteFunc(lb.Entries, func(e LeaderEntry) bool { return dup[e.Domain] != "" })
 		lb.Tested, lb.WebPQ, lb.MailPQ, lb.MailSites, lb.Overall, lb.Grades = len(lb.Entries), 0, 0, 0, map[string]int{}, map[string]int{}
 		for _, e := range lb.Entries {
@@ -75,6 +81,7 @@ func (f *leaderboardFile) loadLocked() (*Leaderboard, time.Time) {
 	}
 	seen := map[string]bool{}
 	for i, e := range lb.Entries {
+		lb.Entries[i].Top = top[e.Domain]
 		if e.Country == "" { // scans made before a country was known
 			e.Country = countryOf(e.Domain)
 			lb.Entries[i].Country = e.Country
@@ -124,6 +131,13 @@ type Place struct {
 	Name   string `json:"name"`
 	Region string `json:"region,omitempty"`
 }
+
+// topSites are the world's most visited sites and apps, picked by hand: the
+// leaderboard always shows them, whatever they score.
+var topSites = []string{"google.com", "youtube.com", "facebook.com", "instagram.com", "whatsapp.com", "x.com", "chatgpt.com", "wikipedia.org",
+	"reddit.com", "yahoo.com", "amazon.com", "tiktok.com", "baidu.com", "linkedin.com", "netflix.com", "bing.com", "microsoft.com", "apple.com",
+	"yandex.ru", "pinterest.com", "telegram.org", "discord.com", "twitch.tv", "spotify.com", "zoom.us", "snapchat.com", "github.com",
+	"duckduckgo.com", "temu.com", "ebay.com"}
 
 // sharedNames are second-level names many unrelated organisations sit
 // under (irs.gov and cdc.gov, ecb.europa.eu and ec.europa.eu), or use in
@@ -209,7 +223,9 @@ type LeaderEntry struct {
 	TopFix  string `json:"top_fix,omitempty"`
 	Sector  string `json:"sector,omitempty"`
 	Country string `json:"country,omitempty"`
-	Region  string `json:"region,omitempty"` // filled in when the website loads the scan
+	// Filled in when the website loads the scan.
+	Region string `json:"region,omitempty"`
+	Top    bool   `json:"top,omitempty"` // one of topSites
 }
 
 // Leaderboard is the file the website reads.
@@ -365,7 +381,7 @@ func runLeaderboard(args []string) int {
 			seen[strings.ToLower(d)] = true
 		}
 		n := 0
-		for _, d := range slices.Concat(industrySites, countrySites) {
+		for _, d := range slices.Concat(topSites, industrySites, countrySites) {
 			if !seen[d] {
 				domains = append(domains, d)
 				seen[d] = true
