@@ -106,7 +106,8 @@ func (m *memo) do(key string, ttl, staleFor time.Duration, f func() (any, bool))
 const (
 	endpointTTL = 5 * time.Minute // one server's TLS probes and web facts
 	ctTTL       = 6 * time.Hour   // subdomain names from certificate logs
-	ctStale     = 24 * time.Hour  // ...reused when the logs rate-limit us
+	ctStale     = 72 * time.Hour  // ...reused when the logs are slow or rate-limit us
+	ctHedge     = 2 * time.Second // head start crt.sh gets over Cert Spotter
 )
 
 // transient reports network failures worth one retry: timeouts and resets,

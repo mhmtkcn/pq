@@ -27,6 +27,32 @@ import (
 	"time"
 )
 
+// leaderboardFile keeps the weekly scan in memory for the website and reads
+// it again when the file changes.
+type leaderboardFile struct {
+	path string
+	mu   sync.Mutex
+	mod  time.Time
+	raw  []byte
+	lb   *Leaderboard
+}
+
+// load returns the file as written, parsed, and when it was written; nil
+// when there is no usable scan yet.
+func (f *leaderboardFile) load() ([]byte, *Leaderboard, time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if st, err := os.Stat(f.path); err == nil && !st.ModTime().Equal(f.mod) {
+		if b, err := os.ReadFile(f.path); err == nil {
+			var lb Leaderboard
+			if json.Unmarshal(b, &lb) == nil {
+				f.raw, f.lb, f.mod = b, &lb, st.ModTime()
+			}
+		}
+	}
+	return f.raw, f.lb, f.mod
+}
+
 // LeaderEntry is one site on the leaderboard.
 type LeaderEntry struct {
 	Rank    int    `json:"rank"`

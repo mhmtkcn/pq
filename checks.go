@@ -87,12 +87,16 @@ type Checker struct {
 	resolver *net.Resolver
 	cache    *memo // endpoint results and CT name lists, shared by all checks
 	dest     *destLimiter
+	// CTWait is how long a check waits for the certificate logs before
+	// going on without subdomains (the lookup still finishes in the
+	// background). The website keeps it short; the CLI waits them out.
+	CTWait time.Duration
 }
 
 var errBlocked = errors.New("address is private or reserved; not tested")
 
 func NewChecker(blockPrivate bool) *Checker {
-	c := &Checker{resolver: net.DefaultResolver, cache: newMemo()}
+	c := &Checker{resolver: net.DefaultResolver, cache: newMemo(), CTWait: ctClient.Timeout}
 	// Every outbound connection passes through here: a domain that points at
 	// internal addresses can't be used to probe our own network, and no
 	// destination gets more than its share of connections (see LimitTargets).

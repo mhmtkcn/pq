@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -38,16 +40,8 @@ var domainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]
 // normalizeDomain turns "https://www.Example.com/path" into "example.com"-style input.
 // It keeps subdomains other than a leading "www." so people can test a specific zone.
 func normalizeDomain(in string) (string, bool) {
-	d := strings.TrimSpace(strings.ToLower(in))
-	for _, p := range []string{"https://", "http://"} {
-		d = strings.TrimPrefix(d, p)
-	}
-	if i := strings.IndexAny(d, "/?#:@"); i >= 0 {
-		d = d[:i]
-	}
-	d = strings.TrimSuffix(d, ".")
-	d = strings.TrimPrefix(d, "www.")
-	if len(d) > 253 || !domainRe.MatchString(d) {
+	d, ok := normalizeHost(in)
+	if d = strings.TrimPrefix(d, "www."); !ok || !domainRe.MatchString(d) {
 		return "", false
 	}
 	return d, true
@@ -67,6 +61,13 @@ func normalizeHost(in string) (string, bool) {
 		return "", false
 	}
 	return d, true
+}
+
+// writeJSON sends v as the JSON reply with the given status.
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
 }
 
 // optionsFrom reads the check options from a request's query string.
@@ -171,6 +172,7 @@ func main() {
 	flag.Parse()
 
 	checker := NewChecker(!*allowPrivate)
+	checker.CTWait = 6 * time.Second // visitors are waiting; see Checker.CTWait
 	mux := http.NewServeMux()
 	checker.LimitTargets(*targetRate)
 	limMin := newWindowLimiter(*perMin, time.Minute)
@@ -190,22 +192,20 @@ func main() {
 
 	// GET /api/version: which code is running, for the page footer.
 	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "max-age=300")
 		cors(w)
-		json.NewEncoder(w).Encode(buildInfo())
+		writeJSON(w, http.StatusOK, buildInfo())
 	})
 
 	// GET /api/challenge: what the browser must solve before a new check.
 	mux.HandleFunc("GET /api/challenge", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		cors(w)
 		out := map[string]any{}
 		if pow != nil {
 			out["challenge"], out["bits"] = pow.issue(), pow.bits
 		}
-		json.NewEncoder(w).Encode(out)
+		writeJSON(w, http.StatusOK, out)
 	})
 	cch := &cache{m: map[string]cacheEntry{}}
 	var hist *history
@@ -218,22 +218,17 @@ func main() {
 	}
 	// GET /api/leaderboard: the latest weekly scan, written by
 	// `pq leaderboard -out <data>/leaderboard.json`.
+	board := &leaderboardFile{path: filepath.Join(*dataDir, "leaderboard.json")}
 	mux.HandleFunc("GET /api/leaderboard", func(w http.ResponseWriter, r *http.Request) {
 		cors(w)
-		if *dataDir == "" {
-			http.NotFound(w, r)
-			return
-		}
-		b, err := os.ReadFile(filepath.Join(*dataDir, "leaderboard.json"))
-		if err != nil {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			json.NewEncoder(w).Encode(map[string]string{"error": "The first weekly scan hasn't finished yet."})
+		raw, _, mod := board.load()
+		if *dataDir == "" || raw == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "The first weekly scan hasn't finished yet."})
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "max-age=600")
-		w.Write(b)
+		http.ServeContent(w, r, "", mod, bytes.NewReader(raw)) // answers "not modified" to repeat visits
 	})
 	counter := openCounter(*dataDir)
 	go func() { // keep the count across restarts
@@ -245,23 +240,22 @@ func main() {
 	}()
 	// GET /api/stats: how many checks people have run.
 	mux.HandleFunc("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "max-age=30")
 		cors(w)
-		json.NewEncoder(w).Encode(counter.numbers())
+		writeJSON(w, http.StatusOK, counter.numbers())
 	})
 	// GET /api/history?domain=…: past scores from standard checks.
 	mux.HandleFunc("GET /api/history", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		cors(w)
 		d, _ := normalizeDomain(r.URL.Query().Get("domain"))
-		json.NewEncoder(w).Encode(map[string]any{"domain": d, "points": hist.get(d)})
+		writeJSON(w, http.StatusOK, map[string]any{"domain": d, "points": hist.get(d)})
 	})
 	reports := newMemo()
 
 	static, _ := fs.Sub(webFS, "web")
-	mux.Handle("GET /", http.FileServer(http.FS(static)))
+	pages := loadSite(static)
+	mux.Handle("GET /", pages)
 
 	// The address pages are shared from, for absolute Open Graph links.
 	base := func(r *http.Request) string {
@@ -285,41 +279,22 @@ func main() {
 		return nil
 	}
 
-	// GET / and /?d=example.com: the page, with share tags for the result,
-	// since link previews (LinkedIn, X, Slack) don't run JavaScript.
-	indexHTML, _ := fs.ReadFile(webFS, "web/index.html")
 	// GET /api/benchmark?score=N: where a score sits among the leaderboard sites.
-	var lbMu sync.Mutex
-	var lbCache *Leaderboard
-	var lbMod time.Time
 	mux.HandleFunc("GET /api/benchmark", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		cors(w)
-		score, err := strconv.Atoi(r.URL.Query().Get("score"))
+		q := r.URL.Query()
+		score, err := strconv.Atoi(q.Get("score"))
 		if err != nil || score < 0 || score > 100 || *dataDir == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]string{"error": "Pass a score from 0 to 100."})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pass a score from 0 to 100."})
 			return
 		}
-		path := filepath.Join(*dataDir, "leaderboard.json")
-		lbMu.Lock()
-		if st, err := os.Stat(path); err == nil && !st.ModTime().Equal(lbMod) {
-			if b, err := os.ReadFile(path); err == nil {
-				var lb Leaderboard
-				if json.Unmarshal(b, &lb) == nil {
-					lbCache, lbMod = &lb, st.ModTime()
-				}
-			}
-		}
-		lb := lbCache
-		lbMu.Unlock()
+		_, lb, _ := board.load()
 		if lb == nil || len(lb.Entries) == 0 {
-			w.WriteHeader(http.StatusNotFound)
-			json.NewEncoder(w).Encode(map[string]string{"error": "No benchmark yet."})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "No benchmark yet."})
 			return
 		}
 		w.Header().Set("Cache-Control", "max-age=600")
-		json.NewEncoder(w).Encode(benchmark(lb, score, r.URL.Query().Get("sector"), r.URL.Query().Get("region")))
+		writeJSON(w, http.StatusOK, benchmark(lb, score, q.Get("sector"), q.Get("region")))
 	})
 
 	// Weekly monitoring by email (double opt-in), on only with -smtp-host.
@@ -340,9 +315,8 @@ func main() {
 		return rep
 	})
 	mux.HandleFunc("GET /api/watch", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		cors(w)
-		json.NewEncoder(w).Encode(map[string]bool{"enabled": watches.enabled()})
+		writeJSON(w, http.StatusOK, map[string]bool{"enabled": watches.enabled()})
 	})
 	watchReply := func(w http.ResponseWriter, code int, out map[string]any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -414,8 +388,10 @@ func main() {
 		}
 	})
 
+	// GET / and /?d=example.com: the page, with share tags for the result,
+	// since link previews (LinkedIn, X, Slack) don't run JavaScript.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		page := string(indexHTML)
+		page := string(pages.files["/index.html"])
 		b := base(r)
 		img, title, desc, u := b+"/og/site.png", "PQ Ready", "", b+"/"
 		if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
@@ -438,8 +414,6 @@ func main() {
 		io.WriteString(w, page)
 	})
 
-	// GET /og/example.com.png: the share card for a domain's latest
-	// standard result (or the generic card). Never starts a check.
 	favicon := icoFile(map[int][]byte{16: iconPNG(16, false), 32: iconPNG(32, false), 48: iconPNG(48, false)}, 16, 32, 48)
 	touchIcon := iconPNG(180, true)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -454,6 +428,8 @@ func main() {
 			w.Write(touchIcon)
 		})
 	}
+	// GET /og/example.com.png: the share card for a domain's latest
+	// standard result (or the generic card). Never starts a check.
 	mux.HandleFunc("GET /og/{file}", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimSuffix(r.PathValue("file"), ".png")
 		host := strings.TrimPrefix(strings.TrimPrefix(base(r), "https://"), "http://")
@@ -472,14 +448,12 @@ func main() {
 		cors(w)
 		d, ok := normalizeDomain(r.URL.Query().Get("domain"))
 		if !ok {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]string{"error": "That doesn't look like a domain name. Try something like example.com."})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "That doesn't look like a domain name. Try something like example.com."})
 			return
 		}
 		opt, bad := optionsFrom(r.URL.Query())
 		if bad != "" {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]string{"error": bad})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": bad})
 			return
 		}
 		// Every visitor shares one result per domain and options for
@@ -492,12 +466,9 @@ func main() {
 			return
 		}
 		fail := func(code int, msg string, extra map[string]any) {
-			w.WriteHeader(code)
 			out := map[string]any{"error": msg}
-			for k, v := range extra {
-				out[k] = v
-			}
-			json.NewEncoder(w).Encode(out)
+			maps.Copy(out, extra)
+			writeJSON(w, code, out)
 		}
 		ip := clientIP(r, *trustProxy)
 		// 1. A person, not a script: proof of work.
@@ -560,9 +531,7 @@ func main() {
 		opt, bad := optionsFrom(r.URL.Query())
 		v, _, found := reports.get(cacheKey(d, opt))
 		if !ok || bad != "" || !found {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			json.NewEncoder(w).Encode(map[string]string{"error": "No recent result for this domain and options. Run the check first; results are kept for 5 minutes."})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "No recent result for this domain and options. Run the check first; results are kept for 5 minutes."})
 			return
 		}
 		w.Header().Set("Content-Type", "application/vnd.cyclonedx+json")

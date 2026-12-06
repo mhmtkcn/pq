@@ -241,51 +241,59 @@ func rankSubdomain(name, domain string) int {
 	return len(sensitiveLabels) + strings.Count(name, ".")
 }
 
-var ctClient = &http.Client{Timeout: 15 * time.Second}
+var ctClient = &http.Client{Timeout: 40 * time.Second}
 
-// ctNames returns names under domain from public CT logs (crt.sh, then
-// SSLMate's Cert Spotter as a fallback).
 type ctResult struct {
 	names []string
 	src   string
 }
 
 // ctNamesCached keeps certificate-log results for hours: they change slowly,
-// and crt.sh and Cert Spotter rate-limit repeated queries. When both fail,
-// the last good list (up to a day old) is used instead of an error.
+// and crt.sh and Cert Spotter are slow or rate-limited much of the time. A
+// check waits only CTWait for them; the lookup carries on in the background
+// so the next check of the domain has the list. When there is no fresh
+// answer in time, the last good list (up to three days old) is used.
 func (c *Checker) ctNamesCached(ctx context.Context, domain string) ([]string, string, error) {
 	key := "ct|" + domain
-	var ferr error
-	v := c.cache.do(key, ctTTL, ctStale, func() (any, bool) {
-		names, src, err := ctNames(ctx, domain)
-		if err != nil {
-			ferr = err
-			return nil, false
+	done := make(chan any, 1)
+	go func() {
+		done <- c.cache.do(key, ctTTL, ctStale, func() (any, bool) {
+			bg, cancel := context.WithTimeout(context.Background(), ctClient.Timeout)
+			defer cancel()
+			names, src, err := ctNames(bg, domain)
+			if err != nil {
+				return err, false
+			}
+			return ctResult{names, src}, true
+		})
+	}()
+	wait := time.NewTimer(c.CTWait)
+	defer wait.Stop()
+	err := errors.New("certificate logs are slow to answer")
+	select {
+	case v := <-done:
+		if r, ok := v.(ctResult); ok {
+			return r.names, r.src, nil
 		}
-		return ctResult{names, src}, true
-	})
-	if r, ok := v.(ctResult); ok {
-		return r.names, r.src, nil
+		if e, ok := v.(error); ok {
+			err = e
+		}
+	case <-wait.C:
+	case <-ctx.Done():
 	}
 	if old, ok := c.cache.stale(key); ok {
 		r := old.(ctResult)
-		return r.names, r.src + " (saved earlier today)", nil
+		return r.names, r.src + " (saved earlier)", nil
 	}
-	if ferr == nil {
-		ferr = errors.New("certificate logs unavailable")
-	}
-	return nil, "", ferr
+	return nil, "", err
 }
 
+// ctNames returns names under domain from public CT logs. crt.sh is asked
+// first; SSLMate's Cert Spotter joins after ctHedge, or at once when crt.sh
+// fails, and the first list to arrive wins.
 func ctNames(ctx context.Context, domain string) ([]string, string, error) {
-	seen := map[string]bool{}
-	add := func(n string) {
-		n = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(n, ".")))
-		if n == "" || strings.HasPrefix(n, "*.") || n == domain || n == "www."+domain || !strings.HasSuffix(n, "."+domain) {
-			return
-		}
-		seen[n] = true
-	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	get := func(u string, v any) error {
 		req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
 		req.Header.Set("User-Agent", "pq (+https://github.com/mhmtkcn/pq)")
@@ -299,30 +307,60 @@ func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 		}
 		return json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(v)
 	}
-	var crt []struct {
-		NameValue string `json:"name_value"`
+	type answer struct {
+		src   string
+		names []string
+		err   error
 	}
-	src := "crt.sh"
-	err := get("https://crt.sh/?q="+url.QueryEscape("%."+domain)+"&output=json&exclude=expired", &crt)
-	if err == nil {
-		for _, e := range crt {
-			for _, n := range strings.Split(e.NameValue, "\n") {
-				add(n)
-			}
+	out := make(chan answer, 2)
+	crtFailed := make(chan struct{})
+	go func() {
+		var rows []struct {
+			NameValue string `json:"name_value"`
 		}
-	} else {
-		var cs []struct {
+		a := answer{src: "crt.sh"}
+		if a.err = get("https://crt.sh/?q="+url.QueryEscape("%."+domain)+"&output=json&exclude=expired", &rows); a.err != nil {
+			close(crtFailed)
+		}
+		for _, e := range rows {
+			a.names = append(a.names, strings.Split(e.NameValue, "\n")...)
+		}
+		out <- a
+	}()
+	go func() {
+		select {
+		case <-time.After(ctHedge):
+		case <-crtFailed:
+		case <-ctx.Done():
+		}
+		var rows []struct {
 			DNSNames []string `json:"dns_names"`
 		}
-		src = "Cert Spotter"
-		if err2 := get("https://api.certspotter.com/v1/issuances?domain="+url.QueryEscape(domain)+"&include_subdomains=true&expand=dns_names", &cs); err2 != nil {
-			return nil, "", fmt.Errorf("crt.sh: %v; Cert Spotter: %v", err, err2)
+		a := answer{src: "Cert Spotter"}
+		a.err = get("https://api.certspotter.com/v1/issuances?domain="+url.QueryEscape(domain)+"&include_subdomains=true&expand=dns_names", &rows)
+		for _, e := range rows {
+			a.names = append(a.names, e.DNSNames...)
 		}
-		for _, e := range cs {
-			for _, n := range e.DNSNames {
-				add(n)
-			}
+		out <- a
+	}()
+	var got answer
+	var errs []string
+	for range 2 {
+		if got = <-out; got.err == nil {
+			break
 		}
+		errs = append(errs, got.src+": "+got.err.Error())
+	}
+	if got.err != nil {
+		return nil, "", errors.New(strings.Join(errs, "; "))
+	}
+	seen := map[string]bool{}
+	for _, n := range got.names {
+		n = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(n, ".")))
+		if n == "" || strings.HasPrefix(n, "*.") || n == domain || n == "www."+domain || !strings.HasSuffix(n, "."+domain) {
+			continue
+		}
+		seen[n] = true
 	}
 	names := make([]string, 0, len(seen))
 	for n := range seen {
@@ -335,7 +373,7 @@ func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 		}
 		return names[i] < names[j]
 	})
-	return names, src, nil
+	return names, got.src, nil
 }
 
 const maxSubdomains = 10
