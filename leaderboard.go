@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,24 +34,79 @@ type leaderboardFile struct {
 	path string
 	mu   sync.Mutex
 	mod  time.Time
-	raw  []byte
 	lb   *Leaderboard
+	json map[string][]byte // what /api/leaderboard sends, by language
 }
 
-// load returns the file as written, parsed, and when it was written; nil
-// when there is no usable scan yet.
-func (f *leaderboardFile) load() ([]byte, *Leaderboard, time.Time) {
+// load returns the scan and when it was written; nil when there is no
+// usable scan yet. Each entry gets its region, and the scan the regions and
+// countries it covers, so pages need no geography of their own.
+func (f *leaderboardFile) load() (*Leaderboard, time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if st, err := os.Stat(f.path); err == nil && !st.ModTime().Equal(f.mod) {
-		if b, err := os.ReadFile(f.path); err == nil {
-			var lb Leaderboard
-			if json.Unmarshal(b, &lb) == nil {
-				f.raw, f.lb, f.mod = b, &lb, st.ModTime()
-			}
+	return f.loadLocked()
+}
+
+func (f *leaderboardFile) loadLocked() (*Leaderboard, time.Time) {
+	st, err := os.Stat(f.path)
+	if err != nil || st.ModTime().Equal(f.mod) {
+		return f.lb, f.mod
+	}
+	b, err := os.ReadFile(f.path)
+	var lb Leaderboard
+	if err != nil || json.Unmarshal(b, &lb) != nil {
+		return f.lb, f.mod
+	}
+	seen := map[string]bool{}
+	for i, e := range lb.Entries {
+		if e.Country == "" { // scans made before a country was known
+			e.Country = countryOf(e.Domain)
+			lb.Entries[i].Country = e.Country
+		}
+		c, ok := countries[e.Country]
+		if !ok {
+			continue
+		}
+		lb.Entries[i].Region = c.Region
+		if !seen[e.Country] {
+			seen[e.Country] = true
+			lb.Countries = append(lb.Countries, Place{e.Country, c.Name, c.Region})
 		}
 	}
-	return f.raw, f.lb, f.mod
+	for _, r := range regionNames {
+		lb.Regions = append(lb.Regions, Place{ID: r.ID, Name: r.Name})
+	}
+	f.lb, f.mod, f.json = &lb, st.ModTime(), map[string][]byte{}
+	return f.lb, f.mod
+}
+
+// render returns the scan as JSON with each site's top fix in lang.
+func (f *leaderboardFile) render(lang string) ([]byte, time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	lb, mod := f.loadLocked()
+	if lb == nil {
+		return nil, mod
+	}
+	if !slices.Contains(languages, lang) {
+		lang = "en"
+	}
+	if f.json[lang] == nil {
+		out := *lb
+		out.Entries = slices.Clone(lb.Entries)
+		for i := range out.Entries {
+			out.Entries[i].TopFix = T(lang, out.Entries[i].TopFix)
+		}
+		f.json[lang], _ = json.Marshal(out)
+	}
+	return f.json[lang], mod
+}
+
+// Place is a region or country the scan covers.
+type Place struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Region string `json:"region,omitempty"`
 }
 
 // LeaderEntry is one site on the leaderboard.
@@ -66,6 +122,7 @@ type LeaderEntry struct {
 	TopFix  string `json:"top_fix,omitempty"`
 	Sector  string `json:"sector,omitempty"`
 	Country string `json:"country,omitempty"`
+	Region  string `json:"region,omitempty"` // filled in when the website loads the scan
 }
 
 // Leaderboard is the file the website reads.
@@ -80,6 +137,9 @@ type Leaderboard struct {
 	MailPQ    int            `json:"mail_pq"` // of sites with mail, how many use ML-KEM
 	MailSites int            `json:"mail_sites"`
 	Entries   []LeaderEntry  `json:"entries"`
+	// Filled in when the website loads the scan.
+	Regions   []Place `json:"regions,omitempty"`
+	Countries []Place `json:"countries,omitempty"`
 }
 
 // trancoTop downloads the top n domains of the latest Tranco list
@@ -163,7 +223,10 @@ func summarize(rank int, r *Report) LeaderEntry {
 		}
 	}
 	if len(r.Actions) > 0 {
-		e.TopFix = strings.SplitN(r.Actions[0].Text, ". ", 2)[0]
+		// the short business title, which the website can translate
+		if e.TopFix = r.Actions[0].Title; e.TopFix == "" {
+			e.TopFix = strings.SplitN(r.Actions[0].Text, ". ", 2)[0]
+		}
 	}
 	return e
 }
@@ -175,7 +238,7 @@ func runLeaderboard(args []string) int {
 	list := fs.String("list", "", "read domains from this file instead (one per line, or rank,domain CSV)")
 	out := fs.String("out", "leaderboard.json", "where to write the result")
 	conc := fs.Int("concurrency", 3, "sites checked at the same time")
-	industry := fs.Bool("industry", true, "also check the banks, insurers and healthcare organisations in sectors.txt and the Latin American organisations in countries.txt, so those sectors and countries have peers")
+	industry := fs.Bool("industry", true, "also check the banks, insurers and healthcare organisations in sectors.txt and the organisations per country in countries.txt, so those sectors and countries have peers")
 	perSite := fs.Duration("timeout", 40*time.Second, "time limit per site")
 	fs.Parse(args)
 
@@ -215,7 +278,7 @@ func runLeaderboard(args []string) int {
 				m++
 			}
 		}
-		source += fmt.Sprintf(" + %d industry sites + %d Latin American sites", n, m)
+		source += fmt.Sprintf(" + %d industry sites + %d sites by country", n, m)
 	}
 	checker := NewChecker(true)
 	checker.LimitTargets(20) // gentle: big sites share CDNs

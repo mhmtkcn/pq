@@ -217,15 +217,17 @@ function render(rep){
   const gcls = "g-" + sc.grade.charAt(0).toLowerCase();
   const pct = sc.value / 100;
   const C = 2 * Math.PI * 62;
-  const vq = apiQuery(rep);
-  let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">${t("Executive summary")}</button><button type="button" data-v="tech">${t("Engineering detail")}</button></div><a class="btn noprint" href="/report.html?${esc(vq)}" target="_blank" rel="noopener">${t("One-page report (PDF)")}</a></div>`;
+  const vq = apiQuery(rep), snap = rep.snapshot; // snap: this is a saved result under a permanent link
+  let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">${t("Executive summary")}</button><button type="button" data-v="tech">${t("Engineering detail")}</button></div><a class="btn noprint" href="/report.html?${esc(snap ? "r=" + snap : vq)}" target="_blank" rel="noopener">${t("One-page report (PDF)")}</a></div>`;
+  if (snap) h += `<p class="snapnote">${esc(t("This is a saved result from {when}. Things may have changed since: run a new check to see today's result.", {when: new Date(rep.checked_at).toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"})}))}</p>`;
   h += `<div class="verdict s-${esc(rep.overall)} ${gcls}">
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
       <div class="mid"><b id="scoreNum">0</b><span>${t("out of 100")}</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
       <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">${t("The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.")}</p>` : ""}
       <div class="meta">${t("{r} of {total} connections use post-quantum key exchange", c)}${c.p ? " · " + t("{p} support it but don't use it by default", c) : ""} · ${esc(t("Checked {when}", {when: new Date(rep.checked_at).toLocaleString(LOCALE)}))}${rep.cached ? " · " + t("saved result, {ago}", {ago: ago(rep.age_seconds)}) : ""}</div>
-      <div class="actions"><button class="btn primary" id="share" type="button">${t("Share this assessment")}</button><button class="btn" id="again" type="button">${t("Re-assess")}</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
+      <div class="actions"><button class="btn primary" id="share" type="button">${t("Share this assessment")}</button><button class="btn" id="again" type="button">${t("Re-assess")}</button><a class="btn x-tech" href="${snap ? "/api/snapshot/" + esc(snap) : "/api/check?" + esc(vq)}" target="_blank" rel="noopener">JSON</a>${snap ? "" : `<a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a>`}</div>
+      <div class="sharelink" id="shareLink" hidden><input id="shareUrl" readonly aria-label="${esc(t("Share this assessment"))}"><span>${esc(t("This link always shows this result, as checked on {when}.", {when: new Date(rep.checked_at).toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"})}))}</span></div>
     </div></div>`;
 
   // overview tiles
@@ -309,7 +311,7 @@ function render(rep){
   // badge
   const site = `${location.origin}/?d=${rep.domain}`, badge = `${location.origin}/badge/${rep.domain}.svg`;
   const snippet = `<a href="${site}" target="_blank" rel="noopener"><img src="${badge}" alt="PQ Ready: post-quantum readiness of ${rep.domain}" height="28"></a>`;
-  h += `<div class="card" id="watchCard" hidden><h3>Monitor this business weekly</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">We re-check ${esc(rep.domain)} every week and email you only when its score changes. Confirm by email; one click stops it.</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="you@company.com" required autocomplete="email" aria-label="Email address"><button class="btn primary" type="submit">Watch weekly</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
+  h += `<div class="card" id="watchCard" hidden><h3>${t("Monitor this business weekly")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${t("We re-check {domain} every week and email you only when its score changes. Confirm by email; one click stops it.", {domain: esc(rep.domain)})}</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="${esc(t("you@company.com"))}" required autocomplete="email" aria-label="${esc(t("Email address"))}"><button class="btn primary" type="submit">${t("Watch weekly")}</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
   h += `<div class="card noprint"><h3>${t("Show your result on your website")}</h3><p style="margin:2px 0 12px;color:var(--muted);font-size:14.5px">${t("Paste this code into your website. It shows your score, with a green check mark once you are post-quantum ready, and links to this result. We check again every week, so it stays up to date.")}</p><div class="badge"><img src="/badge/${esc(rep.domain)}.svg" alt="" height="28"><div class="snip"><div class="sh"><b>${t("Code for your website")}</b><button type="button" class="copy">${t("Copy code")}</button></div><pre>${esc(snippet)}</pre></div></div></div>`;
 
   const r = $("#report");
@@ -338,7 +340,21 @@ function render(rep){
   }).catch(() => {});
   translateTree(r);
   wireBusiness(rep);
-  $("#share").onclick = e => { navigator.clipboard.writeText(location.href); e.target.textContent = t("Link copied ✓"); };
+  // Sharing keeps this result under a permanent link, so the person who
+  // opens it sees what you saw rather than a new check.
+  $("#share").onclick = async e => {
+    const b = e.currentTarget;
+    let url = location.href, kept = !!snap;
+    if (!snap) try {
+      const res = await fetch("/api/snapshot?" + vq, {method: "POST"}), j = await res.json();
+      if (res.ok) { url = j.url; kept = true; }
+    } catch {}
+    $("#shareUrl").value = url;
+    $("#shareLink").hidden = false;
+    $("#shareLink span").hidden = !kept;
+    $("#shareUrl").select();
+    try { await navigator.clipboard.writeText(url); b.textContent = t("Link copied ✓"); } catch {}
+  };
   again(rep);
   r.querySelectorAll("[data-jump]").forEach(a => a.addEventListener("click", ev => {
     const t = document.getElementById(a.dataset.jump);
@@ -351,16 +367,15 @@ function render(rep){
 }
 
 // ---- benchmark: by industry and by region ----
-// A Latin American domain starts compared with its own country (or the
-// region when the country has too few sites); everyone else worldwide.
+// A domain whose country we know starts compared with that country; the
+// server widens that to the region, then to everyone, when there are too
+// few sites.
 let benchRegion = null;
 function loadBench(rep, sector, region){
-  if (region === undefined) region = benchRegion ?? (LATAM.has(rep.country) ? rep.country : "");
+  if (region === undefined) region = benchRegion ?? (rep.country || "");
   benchRegion = region;
   fetch(`/api/benchmark?score=${rep.score.value}&sector=${encodeURIComponent(sector)}&region=${encodeURIComponent(region)}`).then(x => x.ok ? x.json() : null).then(b => {
     if (!b || !b.sites) return;
-    // the server drops a country with too few sites; fall back to the region
-    if (region && region !== "LATAM" && b.region !== region && LATAM.has(region)) return loadBench(rep, sector, "LATAM");
     const top = Math.max(1, 100 - b.percentile);
     const scope = [b.sector_name && t(b.sector_name), b.region_name && t(b.region_name)].filter(Boolean).join(" · ");
     const peers = scope ? t("sites ({scope})", {scope}) : t("popular sites");
@@ -369,26 +384,28 @@ function loadBench(rep, sector, region){
     k.hidden = false;
     const webOK = (rep.sections.find(s => s.id === "web") || {}).status === "ready";
     const secs = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
-    const regs = (b.regions || []).slice().sort((a, c) => (a.id === "LATAM" ? -1 : c.id === "LATAM" ? 1 : c.median - a.median));
+    const regs = (b.regions || []).slice().sort((a, c) => c.median - a.median);
+    const allC = b.countries || [], inReg = (allC.find(x => x.id === b.region) || {}).region || b.region;
+    const ctys = allC.filter(x => x.region === inReg).sort((a, c) => c.median - a.median); // the countries of the region in view
     const card = $("#benchCard");
     const bar = (x, on) => `<div class="sb${on ? " on" : ""}"><span>${esc(t(x.name))}</span><i><u style="width:${x.median}%"></u><em style="left:${rep.score.value}%" title="${esc(t("Your score: {s}", {s: rep.score.value}))}"></em></i><b>${x.median}</b></div>`;
     const known = secs.find(x => x.id === rep.sector);
     card.innerHTML = `<h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">${t("Benchmark")}
       <span style="display:flex;gap:8px;flex-wrap:wrap"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
-      <select id="benchReg" aria-label="${esc(t("Country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}</select></span></h3>
-      <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus Latin American organisations, scanned every week.")}</p>
+      <select id="benchReg" aria-label="${esc(t("Region or country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}<optgroup label="${esc(t("Country"))}">${allC.map(x => [x, t(x.name)]).sort((a, c) => a[1].localeCompare(c[1], LOCALE)).map(([x, n]) => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(n)} (${x.sites})</option>`).join("")}</optgroup></select></span></h3>
+      <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus well-known organisations from many countries, scanned every week.")}</p>
       <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(LOCALE), peers}))}</span></div>
       <div class="kpi"><b>${b.median}/100</b><span>${esc(t("typical (median) score; top quarter starts at {q}", {q: b.top_quarter}))}</span></div>
       <div class="kpi"><b>${b.web_pq}%</b><span>${esc(t(webOK ? "of them protect their website with post-quantum encryption. Yours does too." : "of them protect their website with post-quantum encryption. Yours doesn't yet."))}</span></div></div>
       ${secs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By industry")}</h4><div class="sbars">${secs.map(x => bar(x, x.id === b.sector)).join("")}</div>` : ""}
-      ${regs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By country")}</h4><div class="sbars">${regs.map(x => bar(x, x.id === b.region)).join("")}</div>` : ""}
-      <p class="small">${esc(t("Bars show the typical score; the line marks yours ({s}). Sectors are a best guess from each site's homepage, countries come from the domain or our list of Latin American organisations; {source}, {generated}.", {s: rep.score.value, source: b.source, generated: b.generated}))}</p>`;
+      ${regs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By region")}</h4><div class="sbars">${regs.map(x => bar(x, x.id === b.region)).join("")}</div>` : ""}
+      ${ctys.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By country")}</h4><div class="sbars">${ctys.map(x => bar(x, x.id === b.region)).join("")}</div>` : ""}
+      <p class="small">${esc(t("Bars show the typical score; the line marks yours ({s}). Sectors are a best guess from each site's homepage, countries come from the domain or our list of organisations per country; {source}, {generated}.", {s: rep.score.value, source: b.source, generated: b.generated}))}</p>`;
     card.hidden = false;
     $("#benchSel").onchange = e => loadBench(rep, e.target.value, $("#benchReg").value);
     $("#benchReg").onchange = e => loadBench(rep, $("#benchSel").value, e.target.value);
   }).catch(() => {});
 }
-const LATAM = new Set(["BR", "MX", "AR", "CL", "CO", "PE", "UY", "EC", "BO", "PY", "VE", "CR", "PA", "GT", "DO", "SV", "HN", "NI", "CU", "PR"]);
 
 // ---- business view ----
 const RISKWORD = {low: "Low", moderate: "Moderate", high: "High", critical: "Critical"};
@@ -488,18 +505,18 @@ function wireBusiness(rep){
     $("#watchForm").onsubmit = async e => {
       e.preventDefault();
       const btn = e.target.querySelector("button"), msg = $("#watchMsg");
-      btn.disabled = true; btn.textContent = "Sending…";
+      btn.disabled = true; btn.textContent = t("Sending…");
       try {
         const ch = await (await fetch("/api/challenge")).json();
-        const body = {email: $("#watchEmail").value, domain: rep.domain};
+        const body = {email: $("#watchEmail").value, domain: rep.domain, lang: LANG};
         if (ch.challenge) { body.challenge = ch.challenge; body.nonce = await solvePow(ch.challenge, ch.bits); }
         const res = await fetch("/api/watch", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
         const j = await res.json();
-        if (!res.ok) throw new Error(j.error);
-        msg.style.color = ""; msg.textContent = "Check your inbox and click the link to confirm.";
+        if (!res.ok) throw new Error(t(j.error));
+        msg.style.color = ""; msg.textContent = t("Check your inbox and click the link to confirm.");
         e.target.hidden = true;
-      } catch (err) { msg.style.color = "var(--bad)"; msg.textContent = err.message || "Couldn't send. Try again later."; }
-      msg.hidden = false; btn.disabled = false; btn.textContent = "Watch weekly";
+      } catch (err) { msg.style.color = "var(--bad)"; msg.textContent = err.message || t("Couldn't send. Try again later."); }
+      msg.hidden = false; btn.disabled = false; btn.textContent = t("Watch weekly");
     };
   }).catch(() => {});
 }
@@ -590,7 +607,7 @@ async function run(domain){
       res = await fetch("/api/check?" + q);
       j = await res.json();
     }
-    if (!res.ok) throw new Error(j.error || t("Something went wrong."));
+    if (!res.ok) throw new Error(t(j.error || "Something went wrong."));
     if (j.cached) { clearInterval(timer); $("#board").hidden = true; } else await finishBoard(j);
     render(j);
     const u = new URL(location.href); u.search = ""; u.searchParams.set("d", j.domain);
@@ -609,8 +626,22 @@ async function run(domain){
 
 $("#f").addEventListener("submit", e => { e.preventDefault(); run($("#d").value); });
 $("#try").addEventListener("click", e => { if (e.target.tagName === "BUTTON") run(e.target.textContent); });
-const start = new URLSearchParams(location.search).get("d");
-if (start) run(start); else $("#d").focus();
+// ?r=<id> opens a saved result as it was; ?d=<domain> runs (or reuses) a check.
+async function openSaved(id){
+  $("#landing").hidden = true;
+  try {
+    const res = await fetch(`/api/snapshot/${encodeURIComponent(id)}${LANG === "en" ? "" : "?lang=" + LANG}`), j = await res.json();
+    if (!res.ok) throw new Error(t(j.error || "Something went wrong."));
+    $("#d").value = j.domain;
+    render(j);
+    document.title = `${j.domain}: ${j.score.value}/100 · PQ Ready`;
+  } catch (e) {
+    $("#landing").hidden = false;
+    const er = $("#err"); er.textContent = e.message; er.hidden = false;
+  }
+}
+const params = new URLSearchParams(location.search);
+if (params.get("r")) openSaved(params.get("r")); else if (params.get("d")) run(params.get("d")); else $("#d").focus();
 </script>
 </body>
 </html>

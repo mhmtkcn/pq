@@ -97,6 +97,10 @@ details.opts[open] summary{margin-bottom:10px}
 .verdict .head{color:var(--muted);margin:0;font-size:16.5px;max-width:56ch}
 .verdict .meta{margin-top:12px;font-size:13px;color:var(--faint)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.sharelink{margin-top:10px;display:flex;flex-direction:column;gap:4px}
+.sharelink input{width:100%;max-width:460px;font:13px var(--mono);border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:7px 10px}
+.sharelink span{font-size:12.5px;color:var(--faint)}
+.snapnote{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--partial);border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink)}
 .btn{font:600 13.5px var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{border-color:var(--faint)}
 .btn:disabled{opacity:.6;cursor:default;font-variant-numeric:tabular-nums}

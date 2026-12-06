@@ -58,30 +58,45 @@ var (
 	knownCountry = map[string]string{}
 )
 
-// Countries the website can compare within, by ISO code.
-var countryNames = map[string]string{
-	"BR": "Brazil", "MX": "Mexico", "AR": "Argentina", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "UY": "Uruguay",
-	"EC": "Ecuador", "BO": "Bolivia", "PY": "Paraguay", "VE": "Venezuela", "CR": "Costa Rica", "PA": "Panama", "GT": "Guatemala",
-	"DO": "Dominican Republic", "SV": "El Salvador", "HN": "Honduras", "NI": "Nicaragua", "CU": "Cuba", "PR": "Puerto Rico",
-	"PT": "Portugal", "ES": "Spain",
+// regionNames are the parts of the world a result can be compared within.
+var regionNames = []struct{ ID, Name string }{
+	{"NA", "North America"}, {"LATAM", "Latin America"}, {"EU", "Europe"}, {"APAC", "Asia-Pacific"}, {"MEA", "Middle East and Africa"},
 }
 
-// latam lists the countries in the Latin America and Caribbean region.
-var latam = map[string]bool{"BR": true, "MX": true, "AR": true, "CL": true, "CO": true, "PE": true, "UY": true, "EC": true, "BO": true,
-	"PY": true, "VE": true, "CR": true, "PA": true, "GT": true, "DO": true, "SV": true, "HN": true, "NI": true, "CU": true, "PR": true}
+func regionName(id string) string {
+	for _, r := range regionNames {
+		if r.ID == id {
+			return r.Name
+		}
+	}
+	return ""
+}
 
-// countryOf guesses a domain's country from the seed list or its country-code TLD.
+// countries the website can compare within, by ISO code, with their region.
+var countries = map[string]struct{ Name, Region string }{
+	"US": {"United States", "NA"}, "CA": {"Canada", "NA"},
+	"BR": {"Brazil", "LATAM"}, "MX": {"Mexico", "LATAM"}, "AR": {"Argentina", "LATAM"}, "CL": {"Chile", "LATAM"}, "CO": {"Colombia", "LATAM"}, "PE": {"Peru", "LATAM"}, "UY": {"Uruguay", "LATAM"}, "EC": {"Ecuador", "LATAM"}, "BO": {"Bolivia", "LATAM"}, "PY": {"Paraguay", "LATAM"}, "VE": {"Venezuela", "LATAM"}, "CR": {"Costa Rica", "LATAM"}, "PA": {"Panama", "LATAM"}, "GT": {"Guatemala", "LATAM"}, "DO": {"Dominican Republic", "LATAM"}, "SV": {"El Salvador", "LATAM"}, "HN": {"Honduras", "LATAM"}, "NI": {"Nicaragua", "LATAM"}, "CU": {"Cuba", "LATAM"}, "PR": {"Puerto Rico", "LATAM"},
+	"GB": {"United Kingdom", "EU"}, "DE": {"Germany", "EU"}, "FR": {"France", "EU"}, "IT": {"Italy", "EU"}, "ES": {"Spain", "EU"}, "PT": {"Portugal", "EU"}, "NL": {"Netherlands", "EU"}, "BE": {"Belgium", "EU"}, "SE": {"Sweden", "EU"}, "NO": {"Norway", "EU"}, "DK": {"Denmark", "EU"}, "FI": {"Finland", "EU"}, "CH": {"Switzerland", "EU"}, "AT": {"Austria", "EU"}, "IE": {"Ireland", "EU"}, "PL": {"Poland", "EU"}, "CZ": {"Czechia", "EU"}, "GR": {"Greece", "EU"}, "RO": {"Romania", "EU"}, "HU": {"Hungary", "EU"}, "UA": {"Ukraine", "EU"}, "RU": {"Russia", "EU"}, "TR": {"Türkiye", "EU"},
+	"IN": {"India", "APAC"}, "JP": {"Japan", "APAC"}, "KR": {"South Korea", "APAC"}, "CN": {"China", "APAC"}, "TW": {"Taiwan", "APAC"}, "HK": {"Hong Kong", "APAC"}, "SG": {"Singapore", "APAC"}, "ID": {"Indonesia", "APAC"}, "MY": {"Malaysia", "APAC"}, "TH": {"Thailand", "APAC"}, "VN": {"Vietnam", "APAC"}, "PH": {"Philippines", "APAC"}, "AU": {"Australia", "APAC"}, "NZ": {"New Zealand", "APAC"}, "PK": {"Pakistan", "APAC"}, "BD": {"Bangladesh", "APAC"},
+	"AE": {"United Arab Emirates", "MEA"}, "SA": {"Saudi Arabia", "MEA"}, "IL": {"Israel", "MEA"}, "EG": {"Egypt", "MEA"}, "ZA": {"South Africa", "MEA"}, "NG": {"Nigeria", "MEA"}, "KE": {"Kenya", "MEA"}, "MA": {"Morocco", "MEA"}, "QA": {"Qatar", "MEA"},
+}
+
+// countryOf guesses a domain's country from the seed list or its top-level
+// domain: a country code (.de, .co.uk, .com.br) or .gov, .edu and .mil,
+// which belong to the United States.
 func countryOf(domain string) string {
 	d := strings.ToLower(domain)
 	if c, ok := knownCountry[d]; ok {
 		return c
 	}
-	i := strings.LastIndex(d, ".")
-	if i < 0 {
-		return ""
+	cc := strings.ToUpper(d[strings.LastIndex(d, ".")+1:])
+	switch cc {
+	case "UK":
+		cc = "GB"
+	case "GOV", "EDU", "MIL":
+		cc = "US"
 	}
-	cc := strings.ToUpper(d[i+1:])
-	if _, ok := countryNames[cc]; ok && len(cc) == 2 {
+	if _, ok := countries[cc]; ok {
 		return cc
 	}
 	return ""

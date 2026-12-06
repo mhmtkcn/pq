@@ -221,7 +221,7 @@ func main() {
 	board := &leaderboardFile{path: filepath.Join(*dataDir, "leaderboard.json")}
 	mux.HandleFunc("GET /api/leaderboard", func(w http.ResponseWriter, r *http.Request) {
 		cors(w)
-		raw, _, mod := board.load()
+		raw, mod := board.render(r.URL.Query().Get("lang"))
 		if *dataDir == "" || raw == nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "The first weekly scan hasn't finished yet."})
 			return
@@ -252,6 +252,7 @@ func main() {
 		writeJSON(w, http.StatusOK, map[string]any{"domain": d, "points": hist.get(d)})
 	})
 	reports := newMemo()
+	snaps := openSnapshots(*dataDir) // results kept under permanent links
 
 	static, _ := fs.Sub(webFS, "web")
 	pages := loadSite(static)
@@ -288,7 +289,7 @@ func main() {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pass a score from 0 to 100."})
 			return
 		}
-		_, lb, _ := board.load()
+		lb, _ := board.load()
 		if lb == nil || len(lb.Entries) == 0 {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "No benchmark yet."})
 			return
@@ -333,7 +334,7 @@ func main() {
 			watchReply(w, http.StatusNotFound, map[string]any{"error": "Monitoring isn't switched on for this site."})
 			return
 		}
-		var in struct{ Email, Domain, Challenge, Nonce string }
+		var in struct{ Email, Domain, Challenge, Nonce, Lang string }
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
 			watchReply(w, http.StatusBadRequest, map[string]any{"error": "Bad request."})
 			return
@@ -353,7 +354,7 @@ func main() {
 			watchReply(w, http.StatusBadRequest, map[string]any{"error": "That doesn't look like a domain name."})
 			return
 		}
-		if err := watches.request(in.Email, d); err != nil {
+		if err := watches.request(in.Email, d, in.Lang); err != nil {
 			watchReply(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
 		}
@@ -397,7 +398,11 @@ func main() {
 		page := string(pages.files["/index.html"])
 		b := base(r)
 		img, title, desc, u := b+"/og/site.png", "PQ Ready", "", b+"/"
-		if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
+		if rep := snaps.load(r.URL.Query().Get("r")); rep != nil {
+			img, u = b+"/og/"+rep.Domain+".png", b+"/?r="+r.URL.Query().Get("r")
+			title = fmt.Sprintf("%s: %d/100 (%s) on %s · PQ Ready", rep.Domain, rep.Score.Value, rep.Score.Grade, rep.CheckedAt.Format("2 Jan 2006"))
+			desc = rep.Headline
+		} else if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
 			img, u = b+"/og/"+d+".png", b+"/?d="+d
 			title = d + " · PQ Ready"
 			if rep := lastReport(d); rep != nil {
@@ -543,6 +548,44 @@ func main() {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		enc.Encode(BuildCBOM(v.(*Report)))
+	})
+
+	// POST /api/snapshot?domain=…: keep the current result under a permanent
+	// link. Like the CBOM it never starts a check. GET /api/snapshot/{id}
+	// returns that result as it was.
+	limSnap := newWindowLimiter(30, time.Hour)
+	mux.HandleFunc("POST /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		cors(w)
+		d, ok := normalizeDomain(r.URL.Query().Get("domain"))
+		opt, bad := optionsFrom(r.URL.Query())
+		v, _, found := reports.get(cacheKey(d, opt))
+		if !ok || bad != "" || !found {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "This result is no longer saved. Run the check again, then share it."})
+			return
+		}
+		if !limSnap.allow(clientIP(r, *trustProxy)) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many permanent links from your address. Try again in an hour."})
+			return
+		}
+		id, err := snaps.save(cacheKey(d, opt), v.(*Report))
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"id": id, "url": base(r) + "/?r=" + id})
+	})
+	mux.HandleFunc("GET /api/snapshot/{id}", func(w http.ResponseWriter, r *http.Request) {
+		cors(w)
+		rep := snaps.load(r.PathValue("id"))
+		if rep == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "There is no saved result under this link."})
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		writeJSON(w, http.StatusOK, struct {
+			*Report
+			Snapshot string `json:"snapshot"`
+		}{localize(rep, r.URL.Query().Get("lang")), r.PathValue("id")})
 	})
 
 	// GET /badge/example.com.svg: the badge site owners embed, drawn from

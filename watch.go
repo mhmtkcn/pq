@@ -15,11 +15,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/mail"
 	"net/smtp"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -44,6 +46,75 @@ type Watch struct {
 	LastCheck time.Time `json:"last_check,omitempty"`
 	LastScore int       `json:"last_score"`
 	LastGrade string    `json:"last_grade,omitempty"`
+	Lang      string    `json:"lang,omitempty"` // language of the emails; English when empty
+}
+
+// mailText is the wording of the emails in one language. The formats take
+// their values by position so each language can order them naturally.
+type mailText struct {
+	confirmSubject string // domain
+	confirmBody    string // domain, confirm link, site address
+	rose, dropped  string // domain, old score, new score
+	up, down       string // domain, score, grade, old score, old grade, date
+	fixFirst       string
+	footer         string // report link, stop link
+}
+
+var mailTexts = map[string]mailText{
+	"en": {
+		"Confirm: watch %s for post-quantum changes",
+		"Someone (hopefully you) asked PQ Ready to watch %[1]s and email this address when its post-quantum readiness score changes.\n\nConfirm here:\n%[2]s\n\nWe check once a week and only write when something changes. If you didn't ask for this, ignore this email and nothing will happen; the request expires in two days.\n\nPQ Ready, %[3]s\n",
+		"%s: post-quantum score rose from %d to %d", "%s: post-quantum score dropped from %d to %d",
+		"%[1]s scored %[2]d/100 (%[3]s) in this week's check, up from %[4]d/100 (%[5]s) on %[6]s.",
+		"%[1]s scored %[2]d/100 (%[3]s) in this week's check, down from %[4]d/100 (%[5]s) on %[6]s.",
+		"What to fix first:",
+		"Full report: %[1]s\n\nStop these emails: %[2]s\n",
+	},
+	"pt": {
+		"Confirme: acompanhar %s na preparação pós-quântica",
+		"Alguém (esperamos que você) pediu ao PQ Ready para acompanhar %[1]s e avisar este endereço quando a pontuação de prontidão pós-quântica mudar.\n\nConfirme aqui:\n%[2]s\n\nVerificamos uma vez por semana e só escrevemos quando algo muda. Se não foi você, ignore este e-mail e nada acontecerá; o pedido expira em dois dias.\n\nPQ Ready, %[3]s\n",
+		"%s: a pontuação pós-quântica subiu de %d para %d", "%s: a pontuação pós-quântica caiu de %d para %d",
+		"%[1]s teve %[2]d/100 (%[3]s) na verificação desta semana; em %[6]s eram %[4]d/100 (%[5]s), ou seja, subiu.",
+		"%[1]s teve %[2]d/100 (%[3]s) na verificação desta semana; em %[6]s eram %[4]d/100 (%[5]s), ou seja, caiu.",
+		"O que corrigir primeiro:",
+		"Relatório completo: %[1]s\n\nParar estes e-mails: %[2]s\n",
+	},
+	"es": {
+		"Confirme: seguir %s en su preparación poscuántica",
+		"Alguien (esperamos que usted) pidió a PQ Ready que siga %[1]s y avise a esta dirección cuando cambie su puntuación de preparación poscuántica.\n\nConfirme aquí:\n%[2]s\n\nVerificamos una vez por semana y solo escribimos cuando algo cambia. Si no fue usted, ignore este correo y no pasará nada; la solicitud caduca en dos días.\n\nPQ Ready, %[3]s\n",
+		"%s: la puntuación poscuántica subió de %d a %d", "%s: la puntuación poscuántica bajó de %d a %d",
+		"%[1]s obtuvo %[2]d/100 (%[3]s) en la verificación de esta semana; el %[6]s tenía %[4]d/100 (%[5]s), es decir, subió.",
+		"%[1]s obtuvo %[2]d/100 (%[3]s) en la verificación de esta semana; el %[6]s tenía %[4]d/100 (%[5]s), es decir, bajó.",
+		"Qué corregir primero:",
+		"Informe completo: %[1]s\n\nDejar de recibir estos correos: %[2]s\n",
+	},
+	"tr": {
+		"Onaylayın: %s için kuantum sonrası hazırlık takibi",
+		"Biri (umarız sizsiniz) PQ Ready'den %[1]s alan adını izlemesini ve kuantum sonrası hazırlık puanı değiştiğinde bu adrese haber vermesini istedi.\n\nBuradan onaylayın:\n%[2]s\n\nHaftada bir kontrol ediyor, yalnızca bir şey değiştiğinde yazıyoruz. Bu isteği siz yapmadıysanız bu e-postayı yok sayın; hiçbir şey olmaz ve istek iki gün içinde geçerliliğini yitirir.\n\nPQ Ready, %[3]s\n",
+		"%s: kuantum sonrası puanı yükseldi (%d → %d)", "%s: kuantum sonrası puanı düştü (%d → %d)",
+		"%[1]s bu haftaki kontrolde %[2]d/100 (%[3]s) aldı; %[6]s tarihinde %[4]d/100 (%[5]s) idi, yani yükseldi.",
+		"%[1]s bu haftaki kontrolde %[2]d/100 (%[3]s) aldı; %[6]s tarihinde %[4]d/100 (%[5]s) idi, yani düştü.",
+		"Önce bunları düzeltin:",
+		"Raporun tamamı: %[1]s\n\nBu e-postaları durdurun: %[2]s\n",
+	},
+	"fr": {
+		"Confirmez : suivre la préparation post-quantique de %s",
+		"Quelqu'un (vous, nous l'espérons) a demandé à PQ Ready de suivre %[1]s et de prévenir cette adresse quand son score de préparation post-quantique change.\n\nConfirmez ici :\n%[2]s\n\nNous vérifions une fois par semaine et n'écrivons que lorsque quelque chose change. Si la demande ne vient pas de vous, ignorez cet e-mail : rien ne se passera et la demande expire dans deux jours.\n\nPQ Ready, %[3]s\n",
+		"%s : le score post-quantique est passé de %d à %d, en hausse", "%s : le score post-quantique est passé de %d à %d, en baisse",
+		"%[1]s a obtenu %[2]d/100 (%[3]s) lors de la vérification de cette semaine, contre %[4]d/100 (%[5]s) le %[6]s : le score monte.",
+		"%[1]s a obtenu %[2]d/100 (%[3]s) lors de la vérification de cette semaine, contre %[4]d/100 (%[5]s) le %[6]s : le score baisse.",
+		"À corriger en priorité :",
+		"Rapport complet : %[1]s\n\nNe plus recevoir ces e-mails : %[2]s\n",
+	},
+}
+
+// mailIn returns the email wording and the query suffix that opens our pages
+// in the same language.
+func mailIn(lang string) (mailText, string) {
+	if t, ok := mailTexts[lang]; ok && lang != "en" {
+		return t, "&lang=" + lang
+	}
+	return mailTexts["en"], ""
 }
 
 // Mailer sends plain-text email through an SMTP server.
@@ -177,7 +248,7 @@ func newToken() string {
 // request records an unconfirmed watch and emails the confirmation link.
 // The answer is the same whether or not the address is already watching,
 // so the form can't be used to find out who watches what.
-func (s *watchStore) request(email, domain string) error {
+func (s *watchStore) request(email, domain, lang string) error {
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Name != "" || strings.ContainsAny(addr.Address, "\r\n<>") || len(addr.Address) > 254 {
 		return errors.New("That doesn't look like an email address.")
@@ -215,24 +286,16 @@ func (s *watchStore) request(email, domain string) error {
 		s.mu.Unlock()
 		return errors.New("Monitoring is full right now. Please try again later.")
 	}
-	w := &Watch{Email: email, Domain: domain, Token: newToken(), Created: now.UTC()}
+	w := &Watch{Email: email, Domain: domain, Token: newToken(), Created: now.UTC(), Lang: lang}
 	s.List = append(s.List, w)
 	err = s.saveLocked()
 	s.mu.Unlock()
 	if err != nil {
 		return errors.New("Couldn't save the request.")
 	}
-	link := s.public + "/watch.html?confirm=" + w.Token
-	body := fmt.Sprintf(`Someone (hopefully you) asked PQ Ready to watch %s and email this address when its post-quantum readiness score changes.
-
-Confirm here:
-%s
-
-We check once a week and only write when something changes. If you didn't ask for this, ignore this email and nothing will happen; the request expires in two days.
-
-PQ Ready, %s
-`, domain, link, s.public)
-	if err := s.mailer.send(email, "Confirm: watch "+domain+" for post-quantum changes", body, ""); err != nil {
+	txt, q := mailIn(lang)
+	link := s.public + "/watch.html?confirm=" + w.Token + q
+	if err := s.mailer.send(email, fmt.Sprintf(txt.confirmSubject, domain), fmt.Sprintf(txt.confirmBody, domain, link, s.public), ""); err != nil {
 		return errors.New("Couldn't send the confirmation email. Please try again later.")
 	}
 	return nil
@@ -305,30 +368,35 @@ func changeMail(w *Watch, r *Report, public string) (subject, body string) {
 	if r.Score.Grade == w.LastGrade && d < watchMinChange && -d < watchMinChange {
 		return "", ""
 	}
-	dir := "rose"
+	txt, q := mailIn(w.Lang)
+	r = localize(r, w.Lang)
+	subjectFmt, lineFmt, date := txt.rose, txt.up, w.LastCheck.Format("2006-01-02")
 	if d < 0 {
-		dir = "dropped"
+		subjectFmt, lineFmt = txt.dropped, txt.down
 	}
-	subject = fmt.Sprintf("%s: post-quantum score %s from %d to %d", w.Domain, dir, w.LastScore, r.Score.Value)
+	if w.Lang == "" || w.Lang == "en" {
+		date = w.LastCheck.Format("2 Jan 2006")
+	}
+	subject = fmt.Sprintf(subjectFmt, w.Domain, w.LastScore, r.Score.Value)
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s scored %d/100 (%s) in this week's check, %s from %d/100 (%s) on %s.\n\n",
-		w.Domain, r.Score.Value, r.Score.Grade, map[bool]string{true: "down", false: "up"}[d < 0], w.LastScore, w.LastGrade, w.LastCheck.Format("2 Jan 2006"))
+	fmt.Fprintf(&b, lineFmt+"\n\n", w.Domain, r.Score.Value, r.Score.Grade, w.LastScore, w.LastGrade, date)
 	b.WriteString(r.Summary.Headline + "\n")
 	if len(r.Actions) > 0 {
-		b.WriteString("\nWhat to fix first:\n")
+		b.WriteString("\n" + txt.fixFirst + "\n")
 		for i, a := range r.Actions {
 			if i == 3 {
 				break
 			}
-			fmt.Fprintf(&b, "- %s\n", strings.SplitN(a.Text, ". ", 2)[0])
+			if a.Title == "" {
+				a.Title = strings.SplitN(a.Text, ". ", 2)[0]
+			}
+			fmt.Fprintf(&b, "- %s\n", a.Title)
 		}
 	}
-	fmt.Fprintf(&b, "\nFull report: %s/?d=%s\n\nStop these emails: %s/watch.html?stop=%s\n", public, w.Domain, public, w.Token)
+	b.WriteString("\n" + fmt.Sprintf(txt.footer, public+"/?d="+w.Domain+q, public+"/watch.html?stop="+w.Token+q))
 	return subject, b.String()
 }
 
-// run re-checks watched domains, one at a time, and writes when a score
-// changes. It wakes every hour; each domain is checked at most weekly.
 func (s *watchStore) run(check func(ctx context.Context, d string) *Report) {
 	if !s.enabled() {
 		return
@@ -368,7 +436,8 @@ type SectorStat struct {
 	Name   string `json:"name"`
 	Sites  int    `json:"sites"`
 	Median int    `json:"median"`
-	WebPQ  int    `json:"web_pq"` // percent of sites whose website uses ML-KEM
+	WebPQ  int    `json:"web_pq"`           // percent of sites whose website uses ML-KEM
+	Region string `json:"region,omitempty"` // for a country: the region it is in
 }
 
 // Benchmark places a score among the sites on the leaderboard, overall or
@@ -383,9 +452,10 @@ type Benchmark struct {
 	SectorName string       `json:"sector_name,omitempty"`
 	WebPQ      int          `json:"web_pq"`
 	Sectors    []SectorStat `json:"sectors"`
-	Region     string       `json:"region,omitempty"` // LATAM or a country code; empty for the whole list
+	Region     string       `json:"region,omitempty"` // a region or country code; empty for the whole list
 	RegionName string       `json:"region_name,omitempty"`
-	Regions    []SectorStat `json:"regions"`
+	Regions    []SectorStat `json:"regions"`   // parts of the world with enough sites
+	Countries  []SectorStat `json:"countries"` // countries with enough sites
 	Source     string       `json:"source"`
 	Generated  string       `json:"generated"`
 }
@@ -393,8 +463,9 @@ type Benchmark struct {
 const sectorMinSites = 8 // fewer than this and the comparison means little
 
 // benchmark places score among the leaderboard sites: optionally only
-// those in a region (LATAM or a country code), and within that a sector.
-// A filter with fewer than sectorMinSites sites is dropped.
+// those in a region or country (by code), and within that a sector. A
+// country with fewer than sectorMinSites sites falls back to its region, and
+// any other filter that small is dropped.
 func benchmark(lb *Leaderboard, score int, sector, region string) Benchmark {
 	b := Benchmark{Score: score, Source: lb.Source, Generated: lb.Generated.Format("2006-01-02")}
 	stat := func(es []LeaderEntry) (median, top, webpq int) {
@@ -409,38 +480,34 @@ func benchmark(lb *Leaderboard, score int, sector, region string) Benchmark {
 		sort.Ints(scores)
 		return scores[len(scores)/2], scores[len(scores)*3/4], pq * 100 / len(es)
 	}
-	// regions: Latin America as a whole, then each country with enough sites
-	byCountry := map[string][]LeaderEntry{}
-	var la []LeaderEntry
+	byCountry, byRegion := map[string][]LeaderEntry{}, map[string][]LeaderEntry{}
 	for _, e := range lb.Entries {
-		if e.Country != "" {
+		if c, ok := countries[e.Country]; ok {
 			byCountry[e.Country] = append(byCountry[e.Country], e)
-			if latam[e.Country] {
-				la = append(la, e)
-			}
+			byRegion[c.Region] = append(byRegion[c.Region], e)
 		}
 	}
-	if len(la) >= sectorMinSites {
-		m, _, w := stat(la)
-		b.Regions = append(b.Regions, SectorStat{"LATAM", "Latin America", len(la), m, w})
+	for _, r := range regionNames {
+		if es := byRegion[r.ID]; len(es) >= sectorMinSites {
+			m, _, w := stat(es)
+			b.Regions = append(b.Regions, SectorStat{r.ID, r.Name, len(es), m, w, ""})
+		}
 	}
-	var codes []string
-	for c := range byCountry {
-		codes = append(codes, c)
-	}
-	sort.Strings(codes)
-	for _, c := range codes {
+	for _, c := range slices.Sorted(maps.Keys(byCountry)) {
 		if es := byCountry[c]; len(es) >= sectorMinSites {
 			m, _, w := stat(es)
-			b.Regions = append(b.Regions, SectorStat{c, countryNames[c], len(es), m, w})
+			b.Countries = append(b.Countries, SectorStat{c, countries[c].Name, len(es), m, w, countries[c].Region})
 		}
 	}
 	pool := lb.Entries
 	region = strings.ToUpper(region)
-	if region == "LATAM" && len(la) >= sectorMinSites {
-		pool, b.Region, b.RegionName = la, "LATAM", "Latin America"
-	} else if es := byCountry[region]; region != "" && len(es) >= sectorMinSites {
-		pool, b.Region, b.RegionName = es, region, countryNames[region]
+	if c, ok := countries[region]; ok && len(byCountry[region]) < sectorMinSites {
+		region = c.Region
+	}
+	if es := byCountry[region]; len(es) >= sectorMinSites {
+		pool, b.Region, b.RegionName = es, region, countries[region].Name
+	} else if es := byRegion[region]; len(es) >= sectorMinSites {
+		pool, b.Region, b.RegionName = es, region, regionName(region)
 	}
 	by := map[string][]LeaderEntry{}
 	for _, e := range pool {
@@ -453,7 +520,7 @@ func benchmark(lb *Leaderboard, score int, sector, region string) Benchmark {
 	for _, sn := range sectorNames {
 		if es := by[sn.ID]; len(es) >= sectorMinSites && sn.ID != "other" {
 			m, _, w := stat(es)
-			b.Sectors = append(b.Sectors, SectorStat{sn.ID, sn.Name, len(es), m, w})
+			b.Sectors = append(b.Sectors, SectorStat{sn.ID, sn.Name, len(es), m, w, ""})
 		}
 	}
 	if es := by[sector]; sector != "" && sector != "other" && len(es) >= sectorMinSites {

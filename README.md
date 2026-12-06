@@ -103,7 +103,7 @@ Every report also carries a plain-language layer, shown on the website as **Exec
 - **Owner and effort** on every fix (web team, email or DNS administrator, or the named supplier), and **Copy as ticket** for Jira or GitHub markdown.
 - **Suppliers**: the CDN, email provider, DNS host and third parties the domain depends on, with their readiness.
 - **Regulations and frameworks**: findings related to NIST IR 8547, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
-- **Benchmark** against the weekly leaderboard by industry and by region: `GET /api/benchmark?score=N&sector=finance&region=BR` (`region` is `LATAM` or a country code; a filter with fewer than 8 sites is dropped). The leaderboard adds a sample of banks, insurers, hospitals and Latin American organisations (seed lists in `sectors.txt` and `countries.txt`), and each entry carries a best-guess `sector` and `country`.
+- **Benchmark** against the weekly leaderboard by industry, region and country: `GET /api/benchmark?score=N&sector=finance&region=BR`. `region` is a region (`NA`, `LATAM`, `EU`, `APAC`, `MEA`) or a country code; a country with fewer than 8 sites falls back to its region, and any other filter that small is dropped. Countries come from the domain (`.de`, `.co.uk`, `.gov`…) or from `countries.txt`, a list of well-known organisations per country that the weekly scan adds to the popular sites. The leaderboard page has the same breakdown by region and country.
 - **Data-lifetime calculator** (Mosca's rule) and a printable **one-page report** at `/report.html?domain=…`.
 - `/about.html` explains the method, score and terms; jargon on the results page has hover definitions.
 
@@ -111,7 +111,11 @@ In JSON these are `summary`, `suppliers`, `compliance`, and `title`/`owner`/`eff
 
 ### Languages
 
-The site is in English, Portuguese (Brazil), Spanish, Turkish and French. English is the default; the language menu in the header (or `?lang=pt|es|tr|fr`) switches, and the choice is remembered. Each language is one file in `web/lang/`, loaded only when chosen (`web/i18n.js`). Translations are written to read naturally, not word for word. `GET /api/check?…&lang=pt` returns the business layer translated: headline, summary, risk, action titles, owners and effort, deadlines, regulations, supplier roles and section titles (`i18n.go`). Findings and config fixes in the engineering detail stay in English.
+The site is in English, Portuguese (Brazil), Spanish, Turkish and French. English is the default; the language menu in the header (or `?lang=pt|es|tr|fr`) switches, and the choice is remembered. Each language is one file in `web/lang/`, loaded only when chosen (`web/i18n.js`). Translations are written to read naturally, not word for word. `GET /api/check?…&lang=pt` returns the business layer translated: headline, summary, risk, action titles, owners and effort, deadlines, regulations, supplier roles and section titles (`i18n.go`). Findings and config fixes in the engineering detail stay in English. The weekly monitoring emails are sent in the language the visitor was using, and `GET /api/leaderboard?lang=tr` translates each site's top fix.
+
+### Permanent links
+
+"Share this assessment" keeps the result under a permanent link (`/?r=<id>`), so whoever opens it sees that result with its date instead of a new check. `POST /api/snapshot?domain=…` saves the current result (it never starts a check) and `GET /api/snapshot/<id>` returns it; the one-page report takes `?r=<id>` too. Snapshots are gzipped JSON files in `<data>/snapshots/`.
 
 ### Weekly email monitoring
 

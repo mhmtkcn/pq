@@ -48,7 +48,7 @@ table.lb td.sc b{font:800 16px var(--sans)}
   </header>
 
   <h1 style="margin:18px 0 4px">How post-quantum ready is the web?</h1>
-  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus a sample of banks, insurers, hospitals and Latin American organisations, a few at a time. Names without a website, such as CDN and API hosts, are left out.</p>
+  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus a sample of banks, insurers, hospitals and well-known organisations from many countries, a few at a time. Names without a website, such as CDN and API hosts, are left out.</p>
   <div id="body"><p class="status" style="color:var(--muted);margin-top:24px">Loading…</p></div>
 
   <footer>
@@ -64,10 +64,10 @@ const gcls = g => "g-" + g.charAt(0).toLowerCase();
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
 let data, shown = 100;
 const SECT = Object.fromEntries(Object.entries({finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government", education: "Education and research", retail: "Retail and e-commerce", media: "Media and publishing", technology: "Technology and software", telecom: "Telecom and internet", travel: "Travel and hospitality", other: "Other"}).map(([k, v]) => [k, t(v)]));
-const LATAM = new Set(["BR", "MX", "AR", "CL", "CO", "PE", "UY", "EC", "BO", "PY", "VE", "CR", "PA", "GT", "DO", "SV", "HN", "NI", "CU", "PR"]);
-const CNAME = {BR: "Brazil", MX: "Mexico", AR: "Argentina", CL: "Chile", CO: "Colombia", PE: "Peru", UY: "Uruguay", EC: "Ecuador", BO: "Bolivia", PY: "Paraguay", VE: "Venezuela", CR: "Costa Rica", PA: "Panama", GT: "Guatemala", DO: "Dominican Republic", SV: "El Salvador", HN: "Honduras", NI: "Nicaragua", CU: "Cuba", PR: "Puerto Rico", PT: "Portugal", ES: "Spain"};
-const cname = c => t(CNAME[c] || c);
-const inRegion = (e, r) => !r || (r === "LATAM" ? LATAM.has(e.country) : e.country === r);
+// Regions and country names come with the scan (see /api/leaderboard).
+let CN = {};
+const cname = c => t(CN[c] || c);
+const inRegion = (e, r) => !r || e.region === r || e.country === r;
 
 function rows(){
   const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value, sct = $("#sct").value, reg = $("#reg").value;
@@ -95,20 +95,26 @@ function sectorTable(d){
   return `<div class="card"><h3>${t("By industry")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Sector")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 const stat = es => { const sc = es.map(e => e.score).sort((a, b) => a - b); return {n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)}; };
-function countryTable(d){
-  const la = d.entries.filter(e => LATAM.has(e.country));
-  if (la.length < 8) return "";
-  const by = {};
-  for (const e of la) (by[e.country] = by[e.country] || []).push(e);
-  const rows = Object.entries(by).filter(([, es]) => es.length >= 8).map(([k, es]) => ({k, name: cname(k), ...stat(es)})).sort((a, b) => b.med - a.med);
-  rows.unshift({k: "LATAM", name: t("Latin America (all)"), ...stat(la)});
-  return `<div class="card"><h3>${t("Latin America by country")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.br, .mx…) or our list of Latin American organisations. Only countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-reg="${r.k}">${r.k === "LATAM" ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+// Each part of the world with enough sites, followed by its countries.
+function regionTable(d){
+  const rows = [];
+  for (const r of d.regions || []) {
+    const es = d.entries.filter(e => e.region === r.id);
+    if (es.length < 8) continue;
+    rows.push({k: r.id, name: t(r.name), top: true, ...stat(es)});
+    const by = {};
+    for (const e of es) (by[e.country] = by[e.country] || []).push(e);
+    rows.push(...Object.entries(by).filter(([, ces]) => ces.length >= 8).map(([k, ces]) => ({k, name: cname(k), ...stat(ces)})).sort((a, b) => b.med - a.med));
+  }
+  if (!rows.length) return "";
+  return `<div class="card"><h3>${t("By region and country")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
 
-fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
+fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
   data = d;
+  CN = Object.fromEntries((d.countries || []).map(c => [c.id, c.name]));
   const o = d.overall, n = d.tested;
   const order = [["A+", "var(--ready)"], ["A", "var(--ready)"], ["B", "var(--accent)"], ["C", "var(--partial)"], ["D", "var(--bad)"], ["F", "var(--bad)"]];
   $("#body").innerHTML = `
@@ -123,8 +129,8 @@ fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise
     <div class="legend2">${order.map(([g, c]) => `<span style="--c:${c}">${g} ${d.grades[g] || 0}</span>`).join("")}</div>
   </div>
   ${sectorTable(d)}
-  ${countryTable(d)}
-  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Country")}"><option value="">${t("All regions")}</option>${d.entries.some(e => LATAM.has(e.country)) ? `<option value="LATAM">${t("Latin America")}</option>` : ""}${[...new Set(d.entries.map(e => e.country).filter(Boolean))].sort((a, b) => cname(a).localeCompare(cname(b))).map(c => `<option value="${esc(c)}">${esc(cname(c))}</option>`).join("")}</select><select id="sct" aria-label="${t("Sector")}"><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  ${regionTable(d)}
+  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
   <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>${t("Site")}</th><th>${t("Score")}</th><th>${t("Website")}</th><th>HTTP/3</th><th>${t("Email")}</th><th>${t("Top fix")}</th></tr></thead><tbody id="tb"></tbody></table></div>
   <button class="btn more" id="more" type="button">${t("Show more")}</button>`;
   $("#q").addEventListener("input", () => { shown = 100; rows(); });

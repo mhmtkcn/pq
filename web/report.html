@@ -80,14 +80,16 @@ function render(r){
   $("#page").innerHTML = h;
   translateTree($(".rh .brand"));
   document.title = t("{d} · post-quantum readiness report", {d: r.domain});
-  $("#back").href = `/?d=${encodeURIComponent(r.domain)}`;
+  $("#back").href = r.snapshot ? `/?r=${r.snapshot}` : `/?d=${encodeURIComponent(r.domain)}`;
 }
 
 const q = new URLSearchParams(location.search);
 if (!q.get("domain") && q.get("d")) { q.set("domain", q.get("d")); q.delete("d"); }
 if (LANG !== "en") q.set("lang", LANG);
-if (!q.get("domain")) $("#msg").textContent = t("No domain given. Run a check first, then open the report from the results.");
-else pqCheck(q, m => $("#msg").textContent = t(m)).then(render).catch(e => { $("#msg").textContent = e.message; });
+// ?r=<id> prints a saved result; otherwise the current one for the domain.
+if (q.get("r")) fetch(`/api/snapshot/${encodeURIComponent(q.get("r"))}${LANG === "en" ? "" : "?lang=" + LANG}`).then(async res => { const j = await res.json(); if (!res.ok) throw new Error(t(j.error || "Something went wrong.")); render(j); }).catch(e => { $("#msg").textContent = e.message; });
+else if (!q.get("domain")) $("#msg").textContent = t("No domain given. Run a check first, then open the report from the results.");
+else pqCheck(q, m => $("#msg").textContent = t(m)).then(render).catch(e => { $("#msg").textContent = t(e.message); });
 </script>
 <template id="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg><span>PQ Ready<small>Post-quantum readiness</small></span></template>
 </body>

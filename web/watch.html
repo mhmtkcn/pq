@@ -33,22 +33,23 @@ const q = new URLSearchParams(location.search);
 const action = q.get("confirm") ? "confirm" : q.get("stop") ? "stop" : "";
 const token = q.get(action) || "";
 const go = $("#go");
-if (!action) $("#p").textContent = "This page is opened from the links in our emails.";
+if (!action) $("#p").textContent = t("This page is opened from the links in our emails.");
 else {
-  $("#t").textContent = action === "confirm" ? "Confirm weekly monitoring" : "Stop the emails";
-  $("#p").textContent = action === "confirm" ? "We'll re-check the domain every week and email you only when its post-quantum score changes." : "You'll get no more emails about this domain.";
-  go.textContent = action === "confirm" ? "Yes, watch it" : "Stop the emails";
+  const confirm = action === "confirm";
+  $("#t").textContent = t(confirm ? "Confirm weekly monitoring" : "Stop the emails");
+  $("#p").textContent = t(confirm ? "We'll re-check the domain every week and email you only when its post-quantum score changes." : "You'll get no more emails about this domain.");
+  go.textContent = t(confirm ? "Yes, watch it" : "Stop the emails");
   go.hidden = false;
   go.onclick = async () => {
     go.disabled = true;
     try {
       const res = await fetch("/api/watch/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})});
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error);
-      $("#t").textContent = action === "confirm" ? "You're all set" : "Stopped";
-      $("#p").textContent = action === "confirm" ? `We're watching ${j.domain}. The first email comes when its score changes.` : `No more emails about ${j.domain}.`;
+      if (!res.ok) throw new Error(t(j.error));
+      $("#t").textContent = t(confirm ? "You're all set" : "Stopped");
+      $("#p").textContent = t(confirm ? "We're watching {domain}. The first email comes when its score changes." : "No more emails about {domain}.", {domain: j.domain});
       go.hidden = true;
-    } catch (e) { $("#p").textContent = e.message || "Something went wrong."; go.disabled = false; }
+    } catch (e) { $("#p").textContent = e.message || t("Something went wrong."); go.disabled = false; }
   };
 }
 </script>

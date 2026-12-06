@@ -79,3 +79,25 @@ func TestSiteCaching(t *testing.T) {
 		t.Errorf("missing file: got %d", w.Code)
 	}
 }
+
+// A shared result comes back exactly as saved, under a stable id.
+func TestSnapshots(t *testing.T) {
+	s := openSnapshots(t.TempDir())
+	rep := &Report{Domain: "example.com", Headline: "h", Options: Options{Subdomains: true},
+		Sections: []Section{{ID: "web", Items: []Item{{Target: "example.com:443", Facts: map[string]string{"k": "v"}}}}}}
+	rep.Score.Value = 77
+	id, err := s.save("example.com|k", rep)
+	if err != nil || !snapshotID.MatchString(id) {
+		t.Fatal(id, err)
+	}
+	if id2, _ := s.save("example.com|k", rep); id2 != id || s.n != 1 {
+		t.Errorf("saving twice: %s then %s, %d files", id, id2, s.n)
+	}
+	got := s.load(id)
+	if got == nil || got.Domain != "example.com" || got.Score.Value != 77 || !got.Options.Subdomains || got.Sections[0].Items[0].Facts["k"] != "v" {
+		t.Errorf("round trip: %+v", got)
+	}
+	if s.load("../../etc/passwd") != nil || s.load("0000000000000000") != nil {
+		t.Error("unknown ids must load nothing")
+	}
+}

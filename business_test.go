@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -85,6 +86,20 @@ func TestWatchFlow(t *testing.T) {
 	if !strings.Contains(subj, "rose from 80 to 92") || !strings.Contains(body, "watch.html?stop="+w.Token) {
 		t.Fatalf("%q\n%s", subj, body)
 	}
+	w.Lang = "tr"
+	if subj, body := changeMail(w, big, s.public); !strings.Contains(subj, "yükseldi (80 → 92)") || !strings.Contains(body, "&lang=tr") {
+		t.Fatalf("Turkish mail: %q\n%s", subj, body)
+	}
+	// every language fills every value: no leftover or missing format verbs
+	for _, lang := range languages {
+		w.Lang = lang
+		subj, body := changeMail(w, big, s.public)
+		m, _ := mailIn(lang)
+		all := subj + body + fmt.Sprintf(m.confirmSubject, "example.com") + fmt.Sprintf(m.confirmBody, "example.com", "https://x/confirm", "https://x")
+		if strings.Contains(all, "%!") || strings.Count(all, "example.com") < 4 {
+			t.Errorf("%s: %s", lang, all)
+		}
+	}
 	if _, err := s.stop(w.Token); err != nil || len(s.List) != 0 {
 		t.Fatal("stop failed")
 	}
@@ -154,10 +169,16 @@ func TestRegionBenchmark(t *testing.T) {
 	if b := benchmark(lb, 50, "", "LATAM"); b.RegionName != "Latin America" || b.Sites != 10 {
 		t.Fatalf("%+v", b)
 	}
-	if b := benchmark(lb, 50, "", "MX"); b.Region != "" || b.Sites != 20 {
-		t.Fatalf("fallback %+v", b)
+	// a country with too few sites falls back to its region, then to everyone
+	if b := benchmark(lb, 50, "", "MX"); b.Region != "LATAM" || b.Sites != 10 {
+		t.Fatalf("fallback to region %+v", b)
 	}
-	if countryOf("itau.com.br") != "BR" || countryOf("lacnic.net") != "UY" || countryOf("example.com") != "" {
-		t.Fatal("countryOf")
+	if b := benchmark(lb, 50, "", "JP"); b.Region != "" || b.Sites != 20 {
+		t.Fatalf("fallback to all %+v", b)
+	}
+	for d, want := range map[string]string{"itau.com.br": "BR", "lacnic.net": "UY", "bbc.co.uk": "GB", "nasa.gov": "US", "bund.de": "DE", "chase.com": "US", "example.com": ""} {
+		if got := countryOf(d); got != want {
+			t.Errorf("countryOf(%s) = %q, want %q", d, got, want)
+		}
 	}
 }
