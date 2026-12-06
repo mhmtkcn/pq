@@ -345,3 +345,34 @@ form.watch input{flex:1 1 240px;font:15px var(--sans);padding:9px 12px;border:1p
 .more[hidden]{display:none}
 .cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 26px;margin:36px 0 0}
 .cta .btn{background:var(--brand);color:#fff;border-color:var(--brand);font-size:15px;border-radius:12px;padding:12px 22px}
+
+/* every screen size: nothing may run off the side, and anything tappable is finger-sized */
+html{-webkit-text-size-adjust:100%}
+body{overflow-wrap:break-word}
+.top nav{flex-wrap:wrap;row-gap:4px}
+.langfoot{flex-wrap:wrap}
+@media (max-width:980px){
+  .top{flex-direction:column;align-items:flex-start;gap:10px;position:relative}
+  .top nav{justify-content:flex-start;gap:2px 18px;width:100%}
+  .top nav a{padding:7px 0}
+  .top nav .lang{position:absolute;top:20px;right:0;padding-left:0;border-left:0}
+  .lang-menu{right:0;left:auto}
+}
+@media (max-width:560px){
+  .wrap{padding:0 16px}
+  .top nav a[href^="https://github.com"]{display:none} /* still in the footer */
+  .hero{padding-top:22px}
+  form.scan{flex-direction:column;padding:10px}
+  form.scan input{font-size:17px;text-align:center;padding:10px 8px}
+  form.scan button{padding:13px 24px}
+  input,select,textarea{font-size:16px!important} /* smaller text makes iPhones zoom the page */
+  .try button{padding:7px 12px}
+  .more{flex-direction:column;align-items:center;gap:2px;margin-top:28px}
+  .more a{padding:9px 0}
+  .landing{margin-top:40px}
+  .step,.chk{padding:16px}
+  .cta{flex-direction:column}
+  .cta .btn{width:100%;justify-content:center}
+  footer{flex-direction:column;gap:12px;margin-top:48px}
+  .langfoot a,.langfoot b{padding:6px 0}
+}
