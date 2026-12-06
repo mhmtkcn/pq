@@ -12,6 +12,8 @@ func TestTranslate(t *testing.T) {
 	cases := []struct{ lang, in, want string }{
 		{"pt", "IT team", "Equipe de TI"},
 		{"es", "Vendor: Cloudflare", "Proveedor: Cloudflare"},
+		{"tr", "3 of your subdomains (often logins, APIs or portals) still use classical encryption.", "Alt alan adlarınızdan 3 tanesi (çoğunlukla giriş sayfaları, API'ler veya portallar) hâlâ klasik şifreleme kullanıyor."},
+		{"fr", "3 of your subdomains (often logins, APIs or portals) still use classical encryption.", "3 de vos sous-domaines (souvent des pages de connexion, des API ou des portails) utilisent encore un chiffrement classique."},
 		{"pt", "3 of your subdomains (often logins, APIs or portals) still use classical encryption.", "3 dos seus subdomínios (muitas vezes logins, APIs ou portais) ainda usam criptografia clássica."},
 		{"es", "Allowed on a.com, b.com, c.com and 2 more. Breaking the one certificate key later opens every recorded session that used it.",
 			"Permitido en a.com, b.com, c.com y 2 más. Romper esa única clave de certificado en el futuro abre todas las sesiones grabadas que la usaron."},
@@ -31,7 +33,7 @@ func TestTranslate(t *testing.T) {
 func TestCatalogPlaceholders(t *testing.T) {
 	for _, e := range catalog {
 		want := strings.Join(reVerb.FindAllString(e.en, -1), "")
-		for _, x := range []string{e.pt, e.es} {
+		for _, x := range []string{e.pt, e.es, e.tk, e.fr} {
 			if got := strings.Join(reVerb.FindAllString(x, -1), ""); got != want || x == "" {
 				t.Errorf("%q: translation %q has placeholders %q, want %q", e.en, x, got, want)
 			}
