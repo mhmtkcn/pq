@@ -220,7 +220,7 @@ footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font
       <button id="b" type="submit">Check now</button>
     </form>
     <div class="try" id="try">Try one:
-      <button type="button">cloudflare.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
+      <button type="button">microsoft.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
     </div>
     <details class="opts">
       <summary>Options</summary>
@@ -470,17 +470,6 @@ async function solvePow(challenge, bits){
     if (n % 20000 === 0) await new Promise(r => setTimeout(r)); // keep the page responsive
   }
 }
-function turnstileToken(siteKey){
-  return new Promise((resolve, reject) => {
-    boardNote("One quick check that you're human:");
-    const box = document.createElement("div"); box.style.marginTop = "12px";
-    $("#board .board p").after(box);
-    const go = () => window.turnstile.render(box, {sitekey: siteKey, callback: t => { box.remove(); resolve(t); }, "error-callback": () => reject(new Error("The CAPTCHA didn't load. Please try again."))});
-    if (window.turnstile) return go();
-    const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js"; s.onload = go; s.onerror = () => reject(new Error("The CAPTCHA didn't load."));
-    document.head.append(s);
-  });
-}
 
 function ago(s){ return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
 
@@ -542,10 +531,9 @@ async function run(domain){
     let res = await fetch("/api/check?" + q);
     let j = await res.json();
     // New (not saved) checks need proof that a person asked: a small
-    // proof-of-work puzzle the browser solves, or a Turnstile CAPTCHA.
+    // proof-of-work puzzle the browser solves.
     if (res.status === 428) {
-      if (j.turnstile_site_key) q.set("cf_token", await turnstileToken(j.turnstile_site_key));
-      else if (j.challenge) { boardNote("Solving a small puzzle so we know you're not a bot…"); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
+      if (j.challenge) { boardNote("Solving a small puzzle so we know you're not a bot…"); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
       boardNote("All of these run in parallel. Most domains finish in 10 to 30 seconds.");
       res = await fetch("/api/check?" + q);
       j = await res.json();

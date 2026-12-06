@@ -154,8 +154,7 @@ are always free; the limits below apply only to new scans.
 - **CAPTCHA.** New checks need proof that a person asked. By default
   that's a proof-of-work puzzle (`-pow-bits`, default 18): the page solves
   it in well under a second, it needs no third-party service and tracks
-  nobody, and each puzzle works once. To use Cloudflare Turnstile instead,
-  pass `-turnstile-site-key` and `-turnstile-secret` (or `TURNSTILE_SECRET`).
+  nobody, and each puzzle works once.
 - Private and reserved addresses are never contacted, nothing logs in or
   sends mail, and network errors are retried at most once.
 

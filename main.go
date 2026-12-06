@@ -141,8 +141,6 @@ func main() {
 	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to any one server IP")
 	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
 	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
-	tsSite := flag.String("turnstile-site-key", "", "Cloudflare Turnstile site key: use Turnstile as the CAPTCHA instead of proof of work")
-	tsSecret := flag.String("turnstile-secret", os.Getenv("TURNSTILE_SECRET"), "Cloudflare Turnstile secret (or env TURNSTILE_SECRET)")
 	allowPrivate := flag.Bool("allow-private", false, "allow checking private/loopback addresses (testing only)")
 	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
 	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
@@ -161,13 +159,6 @@ func main() {
 	if *powBits > 0 {
 		pow = newPowIssuer(min(*powBits, 24))
 	}
-	var ts *turnstile
-	if *tsSite != "" {
-		if *tsSecret == "" {
-			log.Fatal("-turnstile-site-key needs -turnstile-secret (or TURNSTILE_SECRET)")
-		}
-		ts = &turnstile{siteKey: *tsSite, secret: *tsSecret, client: &http.Client{Timeout: 10 * time.Second}}
-	}
 	cors := func(w http.ResponseWriter) {
 		if *corsOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", *corsOrigin)
@@ -181,10 +172,7 @@ func main() {
 		w.Header().Set("Cache-Control", "no-store")
 		cors(w)
 		out := map[string]any{}
-		switch {
-		case ts != nil:
-			out["turnstile_site_key"] = ts.siteKey
-		case pow != nil:
+		if pow != nil {
 			out["challenge"], out["bits"] = pow.issue(), pow.bits
 		}
 		json.NewEncoder(w).Encode(out)
@@ -229,13 +217,8 @@ func main() {
 			json.NewEncoder(w).Encode(out)
 		}
 		ip := clientIP(r, *trustProxy)
-		// 1. A person, not a script: Turnstile or proof of work.
-		if ts != nil {
-			if err := ts.verify(r.Context(), r.URL.Query().Get("cf_token"), ip); err != nil {
-				fail(http.StatusPreconditionRequired, "Please complete the CAPTCHA, then check again.", map[string]any{"turnstile_site_key": ts.siteKey})
-				return
-			}
-		} else if pow != nil {
+		// 1. A person, not a script: proof of work.
+		if pow != nil {
 			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce")); err != nil {
 				fail(http.StatusPreconditionRequired, "This check needs a quick proof of work first ("+err.Error()+").", map[string]any{"challenge": pow.issue(), "bits": pow.bits})
 				return
@@ -305,7 +288,7 @@ func main() {
 	useTLS := *certFile != ""
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           securityHeaders(mux, useTLS, ts != nil),
+		Handler:           securityHeaders(mux, useTLS),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      70 * time.Second,
 	}
@@ -346,11 +329,8 @@ func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) 
 	}{rep, cached, int(age.Seconds()), int(max(0, (reportTTL - age).Seconds()))})
 }
 
-func securityHeaders(h http.Handler, https, turnstile bool) http.Handler {
-	csp := "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
-	if turnstile {
-		csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'"
-	}
+func securityHeaders(h http.Handler, https bool) http.Handler {
+	const csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if https {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

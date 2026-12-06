@@ -4,17 +4,13 @@
 package main
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"math/bits"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -213,37 +209,6 @@ func (p *powIssuer) verify(challenge, nonce string) error {
 				delete(p.used, k)
 			}
 		}
-	}
-	return nil
-}
-
-// ---------------- optional Cloudflare Turnstile ----------------
-
-type turnstile struct {
-	siteKey, secret string
-	client          *http.Client
-}
-
-func (t *turnstile) verify(ctx context.Context, token, ip string) error {
-	if token == "" {
-		return errors.New("missing CAPTCHA token")
-	}
-	form := url.Values{"secret": {t.secret}, "response": {token}}
-	if ip != "" {
-		form.Set("remoteip", ip)
-	}
-	req, _ := http.NewRequestWithContext(ctx, "POST", "https://challenges.cloudflare.com/turnstile/v0/siteverify", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := t.client.Do(req)
-	if err != nil {
-		return errors.New("couldn't reach the CAPTCHA service")
-	}
-	defer resp.Body.Close()
-	var out struct {
-		Success bool `json:"success"`
-	}
-	if json.NewDecoder(resp.Body).Decode(&out) != nil || !out.Success {
-		return errors.New("CAPTCHA check failed")
 	}
 	return nil
 }
