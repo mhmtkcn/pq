@@ -67,7 +67,7 @@ function render(r){
   for (const x of r.sections) if (x.counted) for (const it of x.items) if (!it.flag && ["ready", "partial", "not_ready"].includes(it.status)) { all++; if (it.status === "ready") pq++; }
   const when = new Date(r.checked_at);
   const acts = (r.actions || []).filter(a => a.points > 0).slice(0, 6);
-  let h = `<div class="rh"><span class="brand">${document.querySelector("#logo").innerHTML}</span><div class="meta">${t("Post-quantum readiness report")}<br>${esc(when.toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"}))}</div></div>
+  let h = `<div class="rh"><span class="brand">${document.querySelector("#logo").innerHTML}</span><div class="meta">${t("Post-quantum readiness report")}<br>${esc(when.toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"}))}</div></div>
   <h1 class="t">${esc(r.domain)}</h1><p class="subt">${esc(LBL[r.overall] || r.overall)} · ${esc(t("{pq} of {all} tested connections use post-quantum key exchange", {pq, all}))}</p>
   <div class="top3"><div class="scorebox ${g}"><b>${sc.value}</b><span>${esc(t("out of 100 · grade {g}", {g: sc.grade}))}</span><span class="chip ${RISK[s.risk]?.[1] || "c-info"}">${esc(t("{risk} risk", {risk: LANG === "en" ? (s.risk_label || RISK[s.risk]?.[0] || "") : String(s.risk_label || "").toLowerCase()}))}</span></div>
   <div><b style="font-size:15px">${esc(s.headline)}</b><ul>${(s.impact || []).map(x => `<li>${txt(x)}</li>`).join("")}${(s.good || []).map(x => `<li style="list-style:none;margin-left:-16px">✓ ${txt(x)}</li>`).join("")}</ul>${r.projected && r.projected.value > sc.value ? `<p style="margin:6px 0 0">${t(acts.length === 1 ? "Fixing the item below raises the score to <b>{v}/100 ({g})</b>." : "Fixing the {n} items below raises the score to <b>{v}/100 ({g})</b>.", {n: acts.length, v: r.projected.value, g: esc(r.projected.grade)})}</p>` : ""}</div></div>`;
@@ -78,6 +78,7 @@ function render(r){
   if ((r.suppliers || []).length) h += `<h2 class="s">${t("Suppliers")}</h2><table class="grid"><tbody>${r.suppliers.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.role)}</td><td class="st"><span class="chip ${SST[x.status]?.[1] || "c-unknown"}">${esc(SST[x.status]?.[0] || x.status)}</span></td></tr>`).join("")}</tbody></table>`;
   h += `<div class="foot"><span>${esc(t("External, non-intrusive checks of public services only (TLS and DNS handshakes). Guidance, not legal advice or certification. Method: {url}", {url: location.origin + "/about.html"}))}</span><span>${esc(location.origin)}/?d=${esc(r.domain)} · v${esc(r.checker?.version || "")}</span></div>`;
   $("#page").innerHTML = h;
+  translateTree($(".rh .brand"));
   document.title = t("{d} · post-quantum readiness report", {d: r.domain});
   $("#back").href = `/?d=${encodeURIComponent(r.domain)}`;
 }

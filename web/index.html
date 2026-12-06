@@ -224,7 +224,7 @@ function render(rep){
       <div class="mid"><b id="scoreNum">0</b><span>${t("out of 100")}</span><span class="grade">${esc(sc.grade)}</span></div></div>
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
       <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">${t("The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.")}</p>` : ""}
-      <div class="meta">${t("{r} of {total} connections use post-quantum key exchange", c)}${c.p ? " · " + t("{p} support it but don't use it by default", c) : ""} · ${esc(t("Checked {when}", {when: new Date(rep.checked_at).toLocaleString()}))}${rep.cached ? " · " + t("saved result, {ago}", {ago: ago(rep.age_seconds)}) : ""}</div>
+      <div class="meta">${t("{r} of {total} connections use post-quantum key exchange", c)}${c.p ? " · " + t("{p} support it but don't use it by default", c) : ""} · ${esc(t("Checked {when}", {when: new Date(rep.checked_at).toLocaleString(LOCALE)}))}${rep.cached ? " · " + t("saved result, {ago}", {ago: ago(rep.age_seconds)}) : ""}</div>
       <div class="actions"><button class="btn primary" id="share" type="button">${t("Share this assessment")}</button><button class="btn" id="again" type="button">${t("Re-assess")}</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
     </div></div>`;
 
@@ -245,7 +245,7 @@ function render(rep){
     else if (s.status === "na") n = esc(s.items[0]?.summary?.split(".")[0] || t("Not present"));
     else n = t("{ok} of {n} ready", {ok, n: items.length});
     if (skipped) n += " · " + t("{n} skipped", {n: skipped});
-    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(f.target)}: ${t(f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off")}</span>`).join("");
+    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(t(f.target))}: ${t(f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off")}</span>`).join("");
     return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}</span>${items.length || bars ? `<span class="meter">${bars}</span>` : ""}${fl}${s.counted ? "" : `<span class="n sc">${scope(s)}</span>`}</a>`;
   }).join("") + `</div>`;
 
@@ -329,11 +329,11 @@ function render(rep){
     const W = 220, H = 44, xs = i => 4 + i * (W - 8) / (pts.length - 1), ys = v => H - 4 - v / 100 * (H - 8);
     const path = pts.map((p, i) => `${i ? "L" : "M"}${xs(i).toFixed(1)},${ys(p.score).toFixed(1)}`).join("");
     const first = pts[0], last = pts[pts.length - 1], dv = last.score - first.score;
-    const since = new Date(first.at).toLocaleDateString(undefined, {day: "numeric", month: "short"});
-    const word = dv > 0 ? `↑ ${dv} since ${since}` : dv < 0 ? `↓ ${-dv} since ${since}` : `No change since ${since}`;
+    const since = new Date(first.at).toLocaleDateString(LOCALE, {day: "numeric", month: "short"});
+    const word = dv > 0 ? t("↑ {n} since {d}", {n: dv, d: since}) : dv < 0 ? t("↓ {n} since {d}", {n: -dv, d: since}) : t("No change since {d}", {d: since});
     const el = document.createElement("div");
     el.className = "trend";
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Score history"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(p.score).toFixed(1)}" r="2.5" fill="currentColor"><title>${esc(new Date(p.at).toLocaleDateString())}: ${p.score}/100 (${esc(p.grade)})</title></circle>`).join("")}</svg><span class="${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${word} · ${pts.length} checks</span>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Score history"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${xs(i).toFixed(1)}" cy="${ys(p.score).toFixed(1)}" r="2.5" fill="currentColor"><title>${esc(new Date(p.at).toLocaleDateString())}: ${p.score}/100 (${esc(p.grade)})</title></circle>`).join("")}</svg><span class="${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${esc(word)} · ${t("{n} checks", {n: pts.length})}</span>`;
     $(".verdict .meta")?.after(el);
   }).catch(() => {});
   translateTree(r);
@@ -365,7 +365,7 @@ function loadBench(rep, sector, region){
     const scope = [b.sector_name && t(b.sector_name), b.region_name && t(b.region_name)].filter(Boolean).join(" · ");
     const peers = scope ? t("sites ({scope})", {scope}) : t("popular sites");
     const k = $("#bench");
-    k.innerHTML = `<b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("of {sites} {peers}", {sites: b.sites.toLocaleString(), peers}))}</span>`;
+    k.innerHTML = `<b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("of {sites} {peers}", {sites: b.sites.toLocaleString(LOCALE), peers}))}</span>`;
     k.hidden = false;
     const webOK = (rep.sections.find(s => s.id === "web") || {}).status === "ready";
     const secs = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
@@ -377,7 +377,7 @@ function loadBench(rep, sector, region){
       <span style="display:flex;gap:8px;flex-wrap:wrap"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
       <select id="benchReg" aria-label="${esc(t("Country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}</select></span></h3>
       <p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus Latin American organisations, scanned every week.")}</p>
-      <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(), peers}))}</span></div>
+      <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(LOCALE), peers}))}</span></div>
       <div class="kpi"><b>${b.median}/100</b><span>${esc(t("typical (median) score; top quarter starts at {q}", {q: b.top_quarter}))}</span></div>
       <div class="kpi"><b>${b.web_pq}%</b><span>${esc(t(webOK ? "of them protect their website with post-quantum encryption. Yours does too." : "of them protect their website with post-quantum encryption. Yours doesn't yet."))}</span></div></div>
       ${secs.length ? `<h4 style="margin:16px 0 0;font-size:14px">${t("By industry")}</h4><div class="sbars">${secs.map(x => bar(x, x.id === b.sector)).join("")}</div>` : ""}
@@ -507,7 +507,7 @@ function wireBusiness(rep){
 // running count of checks people have run
 fetch("/api/stats").then(r => r.json()).then(st => {
   if (!st.checks) return;
-  const n = x => x.toLocaleString();
+  const n = x => x.toLocaleString(LOCALE);
   const c = $("#count");
   c.innerHTML = LANG === "en" ? `<b>${n(st.checks)}</b> assessment${st.checks === 1 ? "" : "s"} run so far, covering <b>${n(st.domains)}</b> organisation${st.domains === 1 ? "" : "s"}` : t("<b>{n}</b> assessments run so far, covering <b>{d}</b> organisations", {n: n(st.checks), d: n(st.domains)});
   c.hidden = false;

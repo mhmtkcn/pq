@@ -116,7 +116,7 @@ fetch("/api/leaderboard").then(r => r.ok ? r.json() : r.json().then(j => Promise
     <div class="stat"><b>${pct(d.web_pq, n)}</b><span>${t("of {t} sites protect their website with ML-KEM", {t: n})}</span></div>
     <div class="stat"><b>${pct(o.ready || 0, n)}</b><span>${t("are fully ready: every tested connection post-quantum")}</span></div>
     <div class="stat"><b>${pct(d.mail_pq, d.mail_sites)}</b><span>${t("of {n} sites with email get post-quantum inbound mail", {n: d.mail_sites})}</span></div>
-    <div class="stat"><b>${new Date(d.generated).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"})}</b><span>${esc(t("last scan · {src}", {src: d.source}))}</span></div>
+    <div class="stat"><b>${new Date(d.generated).toLocaleDateString(LOCALE, {day: "numeric", month: "short", year: "numeric"})}</b><span>${esc(t("last scan · {src}", {src: d.source}))}</span></div>
   </div>
   <div class="card"><h3>${t("Grades")}</h3>
     <div class="dist">${order.map(([g, c]) => `<i style="width:${100 * (d.grades[g] || 0) / n}%;background:${c};opacity:${g.length > 1 ? 1 : .75}" title="${g}: ${d.grades[g] || 0}"></i>`).join("")}</div>

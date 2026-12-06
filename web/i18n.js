@@ -11,6 +11,8 @@ let lang = LANGS.includes(qp) ? qp : localStorage.getItem("pqlang");
 if (LANGS.includes(qp)) localStorage.setItem("pqlang", qp);
 if (!LANGS.includes(lang)) lang = (navigator.languages || [navigator.language]).map(l => String(l).slice(0, 2).toLowerCase()).find(l => LANGS.includes(l)) || "en";
 window.LANG = lang;
+// Dates and numbers follow the page language; English keeps the browser's own format.
+window.LOCALE = {en: undefined, pt: "pt-BR", es: "es"}[lang];
 document.documentElement.lang = {en: "en", pt: "pt-BR", es: "es"}[lang];
 
 // [English, Portuguese, Spanish]
@@ -169,6 +171,11 @@ const T = [
 [`Not signed`, `Não assinado`, `Sin firmar`],
 [`{n} skipped`, `{n} ignorados`, `{n} omitidos`],
 [`on`, `ativado`, `activado`],
+[`Downgrade protection`, `Proteção contra rebaixamento`, `Protección contra degradación`],
+[`↑ {n} since {d}`, `↑ {n} desde {d}`, `↑ {n} desde el {d}`],
+[`↓ {n} since {d}`, `↓ {n} desde {d}`, `↓ {n} desde el {d}`],
+[`No change since {d}`, `Sem mudança desde {d}`, `Sin cambios desde el {d}`],
+[`{n} checks`, `{n} verificações`, `{n} verificaciones`],
 [`testing only`, `só em teste`, `solo en prueba`],
 [`off`, `desativado`, `desactivado`],
 [`What your business uses today, lined up against the published cut-off dates.`, `O que sua empresa usa hoje, comparado com as datas-limite publicadas.`, `Lo que su empresa usa hoy, frente a las fechas límite publicadas.`],
