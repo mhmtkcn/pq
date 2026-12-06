@@ -95,6 +95,31 @@ exchange verdict, such as strippable STARTTLS, are listed as warnings.
 The probes beyond web, email and DNS are opt-in because they touch more
 ports. Nothing logs in or sends mail.
 
+## Business view
+
+Every report also carries a plain-language layer, shown on the website as **Executive summary** (the default) with a switch to **Engineering detail**:
+
+- **Risk level** (low, moderate, high, critical), a one-line headline, and what's exposed in business terms.
+- **Owner and effort** on every fix (web team, email or DNS administrator, or the named supplier), and **Copy as ticket** for Jira or GitHub markdown.
+- **Suppliers**: the CDN, email provider, DNS host and third parties the domain depends on, with their readiness.
+- **Regulations and frameworks**: findings related to NIST IR 8547, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
+- **Benchmark** against the weekly leaderboard (`GET /api/benchmark?score=N`).
+- **Data-lifetime calculator** (Mosca's rule) and a printable **one-page report** at `/report.html?domain=…`.
+- `/about.html` explains the method, score and terms; jargon on the results page has hover definitions.
+
+In JSON these are `summary`, `suppliers`, `compliance`, and `owner`/`effort` on each action.
+
+### Weekly email monitoring
+
+Visitors can ask to be emailed when a domain's score changes. It's off unless the server can send mail:
+
+```
+PQ_SMTP_PASSWORD=… pqready serve -data /var/lib/pqready -public-url https://pq.example.com \
+  -smtp-host smtp.example.com:587 -smtp-user alerts@example.com -smtp-from "PQ Ready <alerts@example.com>"
+```
+
+Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five domains per address, and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
+
 ## Run it as a script
 
 ```sh

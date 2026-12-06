@@ -365,7 +365,7 @@ function moscaHTML(rep){
   <label><span>Data must stay secret <b id="m-xv"></b></span><input type="range" id="m-x" min="0" max="40" value="5"></label>
   <label><span>Time to finish migrating <b id="m-yv"></b></span><input type="range" id="m-y" min="0" max="10" step="0.5" value="${y0}"></label>
   <label>Quantum computer could break it by<select id="m-z"><option value="2030">2030 (early estimate)</option><option value="2033">2033</option><option value="2035" selected>2035 (NIST's planning date)</option><option value="2040">2040 (late estimate)</option></select></label></div>
-  <div class="mbar" id="m-bar"></div><div class="mverdict" id="m-out"></div>
+  <div class="mbar" id="m-bar"></div><div class="mleg"><span style="--c:var(--accent)">Migrating (y)</span><span style="--c:var(--teal)">Data must stay secret (x)</span><span style="--c:var(--bad)" id="m-zl">Quantum estimate (z)</span></div><div class="mverdict" id="m-out"></div>
   <p class="small">A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.</p></div>`;
 }
 function moscaUpdate(){
@@ -375,6 +375,7 @@ function moscaUpdate(){
   $("#m-yv").textContent = y + (y === 1 ? " year" : " years");
   const span = Math.max(x + y, z) + 2, pc = v => (100 * v / span).toFixed(2) + "%";
   $("#m-bar").innerHTML = `<i class="y" style="left:0;width:${pc(y)}" title="Migration">${y >= 1.5 ? "Migrating" : ""}</i><i class="x" style="left:${pc(y)};width:${pc(x)}" title="Data stays sensitive">${x >= 3 ? "Data stays sensitive" : ""}</i><i class="z" style="left:${pc(z)}" title="Quantum computer"></i>`;
+  $("#m-zl").textContent = `Quantum estimate: ${now + z} (z = ${z} years)`;
   const end = now + Math.ceil(x + y), gap = Math.ceil(x + y - z), out = $("#m-out");
   if (x + y > z) { out.style.setProperty("--cb", "var(--bad-bg)"); out.innerHTML = `<b>At risk.</b> Data sent before your migration finishes must stay secret until about ${end}, roughly ${gap} year${gap === 1 ? "" : "s"} past ${now + z}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.`; }
   else { out.style.setProperty("--cb", "var(--ready-bg)"); out.innerHTML = `<b>On track by this estimate</b>, with about ${Math.floor(z - x - y)} year${Math.floor(z - x - y) === 1 ? "" : "s"} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.`; }
