@@ -54,6 +54,14 @@ func loadSite(fsys fs.FS) *site {
 func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, ok := s.files[r.URL.Path]
 	if !ok {
+		// People type and share /leaderboard; send them to the page.
+		if p := strings.TrimSuffix(r.URL.Path, "/") + ".html"; s.files[p] != nil {
+			if r.URL.RawQuery != "" {
+				p += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, p, http.StatusMovedPermanently)
+			return
+		}
 		http.NotFound(w, r)
 		return
 	}
