@@ -635,6 +635,7 @@ async function openSaved(id){
     $("#d").value = j.domain;
     render(j);
     document.title = `${j.domain}: ${j.score.value}/100 · PQ Ready`;
+    $("#report").scrollIntoView({behavior: "smooth", block: "start"});
   } catch (e) {
     $("#landing").hidden = false;
     const er = $("#err"); er.textContent = e.message; er.hidden = false;
