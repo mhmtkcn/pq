@@ -20,10 +20,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -229,6 +231,21 @@ func main() {
 		w.Header().Set("Cache-Control", "max-age=600")
 		w.Write(b)
 	})
+	counter := openCounter(*dataDir)
+	go func() { // keep the count across restarts
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGTERM, os.Interrupt)
+		<-sig
+		counter.save()
+		os.Exit(0)
+	}()
+	// GET /api/stats: how many checks people have run.
+	mux.HandleFunc("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "max-age=30")
+		cors(w)
+		json.NewEncoder(w).Encode(counter.numbers())
+	})
 	// GET /api/history?domain=…: past scores from standard checks.
 	mux.HandleFunc("GET /api/history", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -369,6 +386,7 @@ func main() {
 			ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 			defer cancel()
 			rep := checker.Check(ctx, d, opt)
+			counter.add(d)
 			if opt == (Options{Subdomains: true}) {
 				cch.put(d, rep, 24*time.Hour) // what the badge shows
 				if rep.Overall != StError {

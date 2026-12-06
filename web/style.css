@@ -213,3 +213,5 @@ ul.fix code{background:var(--surface)}
 .ver a{color:inherit} footer{margin:72px 0 40px;padding-top:22px;border-top:1px solid var(--line);font-size:13.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.count{margin:14px auto 0;text-align:center;color:var(--muted);font-size:14px}
+.count b{color:var(--ink);font-variant-numeric:tabular-nums}

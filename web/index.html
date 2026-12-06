@@ -35,6 +35,7 @@
       <input id="d" name="domain" placeholder="yourdomain.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" required>
       <button id="b" type="submit">Check now</button>
     </form>
+    <p class="count" id="count" hidden></p>
     <div class="try" id="try">Try one:
       <button type="button">microsoft.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
     </div>
@@ -291,6 +292,15 @@ function render(rep){
   r.querySelector("textarea")?.addEventListener("focus", e => e.target.select());
   r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
 }
+
+// running count of checks people have run
+fetch("/api/stats").then(r => r.json()).then(st => {
+  if (!st.checks) return;
+  const n = x => x.toLocaleString();
+  const c = $("#count");
+  c.innerHTML = `<b>${n(st.checks)}</b> domain check${st.checks === 1 ? "" : "s"} run so far, across <b>${n(st.domains)}</b> different domain${st.domains === 1 ? "" : "s"}`;
+  c.hidden = false;
+}).catch(() => {});
 
 // version and commit of the running checker, in the footer
 fetch("/api/version").then(r => r.json()).then(v => {
