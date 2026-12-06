@@ -38,9 +38,9 @@ jobs:
           PQ_WEBHOOK: ${{ secrets.PQ_WEBHOOK }}
           DROP: ${{ vars.PQ_ALERT_DROP || '5' }}
         run: |
-          go build -o pqready .
+          go build -o pq .
           set +e
-          ./pqready check -format markdown -state pq-state.json -alert-drop "$DROP" $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
+          ./pq check -format markdown -state pq-state.json -alert-drop "$DROP" $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
           echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@v4
         if: always()

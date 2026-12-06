@@ -25,14 +25,14 @@ jobs:
         env:
           DOMAINS: ${{ inputs.domains }}
         run: |
-          go build -o pqready .
+          go build -o pq .
           set +e
-          ./pqready check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
-          ./pqready check -format json $DOMAINS > report.json
+          ./pq check -format markdown $DOMAINS | tee -a "$GITHUB_STEP_SUMMARY"
+          ./pq check -format json $DOMAINS > report.json
           echo
-          echo "> If email shows \"Couldn't check\", outbound port 25 was blocked on this runner. Run pqready on your own server for that part." >> "$GITHUB_STEP_SUMMARY"
+          echo "> If email shows \"Couldn't check\", outbound port 25 was blocked on this runner. Run pq on your own server for that part." >> "$GITHUB_STEP_SUMMARY"
           exit 0
       - uses: actions/upload-artifact@v4
         with:
-          name: pqready-report
+          name: pq-report
           path: report.json

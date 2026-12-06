@@ -51,7 +51,7 @@ func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
 	}
 	cl := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+host+"/", nil)
-	req.Header.Set("User-Agent", "pqready (+https://github.com/mhmtkcn/pqready)")
+	req.Header.Set("User-Agent", "pq (+https://github.com/mhmtkcn/pq)")
 	resp, err := cl.Do(req)
 	if err != nil {
 		return nil
@@ -288,7 +288,7 @@ func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 	}
 	get := func(u string, v any) error {
 		req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
-		req.Header.Set("User-Agent", "pqready (+https://github.com/mhmtkcn/pqready)")
+		req.Header.Set("User-Agent", "pq (+https://github.com/mhmtkcn/pq)")
 		resp, err := ctClient.Do(req)
 		if err != nil {
 			return err

@@ -3,7 +3,7 @@
 
 package main
 
-// `pqready leaderboard` checks a list of popular sites (by default the top of
+// `pq leaderboard` checks a list of popular sites (by default the top of
 // the Tranco research list) and writes a summary the website shows at
 // /leaderboard.html. It is meant to run weekly, slowly: a few sites at a
 // time, web, mail and DNS only, with the per-server connection cap on.
@@ -60,7 +60,7 @@ func trancoTop(ctx context.Context, n int) ([]string, string, error) {
 	cl := &http.Client{Timeout: 60 * time.Second}
 	get := func(u string) ([]byte, error) {
 		req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
-		req.Header.Set("User-Agent", "pqready-leaderboard (+https://github.com/mhmtkcn/pqready)")
+		req.Header.Set("User-Agent", "pq-leaderboard (+https://github.com/mhmtkcn/pq)")
 		resp, err := cl.Do(req)
 		if err != nil {
 			return nil, err
@@ -140,7 +140,7 @@ func summarize(rank int, r *Report) LeaderEntry {
 	return e
 }
 
-// runLeaderboard implements `pqready leaderboard`.
+// runLeaderboard implements `pq leaderboard`.
 func runLeaderboard(args []string) int {
 	fs := flag.NewFlagSet("leaderboard", flag.ExitOnError)
 	top := fs.Int("top", 1000, "how many sites from the top of the Tranco list")

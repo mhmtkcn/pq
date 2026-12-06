@@ -114,7 +114,7 @@ In JSON these are `summary`, `suppliers`, `compliance`, and `owner`/`effort` on 
 Visitors can ask to be emailed when a domain's score changes. It's off unless the server can send mail:
 
 ```
-PQ_SMTP_PASSWORD=… pqready serve -data /var/lib/pqready -public-url https://pq.example.com \
+PQ_SMTP_PASSWORD=… pq serve -data /var/lib/pq -public-url https://pq.example.com \
   -smtp-host smtp.example.com:587 -smtp-user alerts@example.com -smtp-from "PQ Ready <alerts@example.com>"
 ```
 
@@ -123,15 +123,15 @@ Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the pr
 ## Run it as a script
 
 ```sh
-go build -o pqready .
-./pqready check example.com
-./pqready check -format markdown example.com example.org
-./pqready check -format json example.com > report.json
-./pqready check -format csv -extended example.com example.org > report.csv
-./pqready check -nts time.example.com -resolver dns.example.com example.com
-./pqready check -format cbom example.com > example.cbom.json
-./pqready check -state scores.json -alert-drop 5 -webhook "$SLACK_URL" example.com
-./pqready version
+go build -o pq .
+./pq check example.com
+./pq check -format markdown example.com example.org
+./pq check -format json example.com > report.json
+./pq check -format csv -extended example.com example.org > report.csv
+./pq check -nts time.example.com -resolver dns.example.com example.com
+./pq check -format cbom example.com > example.cbom.json
+./pq check -state scores.json -alert-drop 5 -webhook "$SLACK_URL" example.com
+./pq version
 ```
 
 Flags: `-subdomains=false` skips the certificate logs, `-thirdparty=false` skips the outside hosts the homepage loads, `-extended` adds SSH,
@@ -152,7 +152,7 @@ Go to **Actions → check → Run workflow**, type one or more domains, and the
 results appear on the run's summary page. A `report.json` is attached too.
 
 Email checks need outbound port 25. GitHub's runners allowed it in testing,
-but if a run shows "Couldn't check" for email, run pqready on your own server.
+but if a run shows "Couldn't check" for email, run pq on your own server.
 
 ## Watch your own domains every week
 
@@ -167,7 +167,7 @@ code.
 
 ## Leaderboard
 
-`pqready leaderboard -out data/leaderboard.json` checks the top 1,000 sites of
+`pq leaderboard -out data/leaderboard.json` checks the top 1,000 sites of
 the latest [Tranco](https://tranco-list.eu) research list (or `-list FILE`),
 three at a time, web, mail and DNS only, with the per-server connection cap
 on. `serve -data data` shows the result at `/leaderboard.html`. pq.akcin.net
@@ -177,23 +177,23 @@ runs it weekly from a systemd timer.
 
 ## Run it as a website
 
-For production, let pqready serve HTTPS itself. It prefers the hybrid
+For production, let pq serve HTTPS itself. It prefers the hybrid
 post-quantum group `X25519MLKEM768`, falls back to classical groups for older
 browsers, sends HSTS, and picks up renewed certificates without a restart:
 
 ```sh
-./pqready serve -listen :443 -http-redirect :80 \
+./pq serve -listen :443 -http-redirect :80 \
   -tls-cert /etc/letsencrypt/live/example.com/fullchain.pem \
   -tls-key  /etc/letsencrypt/live/example.com/privkey.pem
 ```
 
 Then check your own deployment with the tool itself:
-`./pqready check example.com`. A tool that grades post-quantum readiness
+`./pq check example.com`. A tool that grades post-quantum readiness
 should pass its own test.
 
-For local testing, plain HTTP is fine: `./pqready serve -listen :8080`.
+For local testing, plain HTTP is fine: `./pq serve -listen :8080`.
 If you put a reverse proxy in front instead, make sure the proxy offers
-`X25519MLKEM768`, and confirm it with `pqready check`. Caddy 2.10 and later
+`X25519MLKEM768`, and confirm it with `pq check`. Caddy 2.10 and later
 does this by default. pq.akcin.net runs this way:
 
 ```
@@ -204,7 +204,7 @@ pq.akcin.net {
 ```
 
 ```sh
-./pqready serve -listen 127.0.0.1:8080 -trust-proxy -cors-origin https://example.com
+./pq serve -listen 127.0.0.1:8080 -trust-proxy -cors-origin https://example.com
 ```
 
 With `-trust-proxy`, the visitor address comes from the last
@@ -271,7 +271,7 @@ Network errors are retried once.
 Badge: `GET /badge/example.com.svg` shows the latest standard check of that
 domain. It never starts a check itself.
 
-Docker: `docker build -t pqready . && docker run -p 8080:8080 pqready`
+Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
 ## Deployment notes
 
@@ -292,7 +292,7 @@ go test ./...
 The tests start local TLS, SMTP and SSH servers with and without ML-KEM
 support, including one that supports it but prefers classical, and check that
 each one is classified correctly. They check the hand-built ClientHello against
-Go's TLS 1.3 server, fuzz the ServerHello parser, and check the fix advice. They also check that pqready's own
+Go's TLS 1.3 server, fuzz the ServerHello parser, and check the fix advice. They also check that the checker's own
 HTTPS server accepts post-quantum key exchange.
 
 ## License
@@ -302,4 +302,4 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 You're free to use, change and redistribute it, commercially too. If you
 redistribute it or build on it, keep the NOTICE file and credit:
 
-> PQ Ready by Mehmet Akcin — https://github.com/mhmtkcn/pqready
+> PQ Ready by Mehmet Akcin — https://github.com/mhmtkcn/pq

@@ -269,7 +269,7 @@ func (c *Checker) fetchHomepage(ctx context.Context, domain string) (string, str
 		return nil
 	}}
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+domain+"/", nil)
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; pqready; +https://github.com/mhmtkcn/pqready)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; pq; +https://github.com/mhmtkcn/pq)")
 	req.Header.Set("Accept", "text/html")
 	resp, err := cl.Do(req)
 	if err != nil {

@@ -1,7 +1,7 @@
 // Copyright 2026 Mehmet Akcin
 // SPDX-License-Identifier: Apache-2.0
 
-// pqready checks whether the public services under a domain
+// pq checks whether the public services under a domain
 // (web, email, DNS) are ready for post-quantum cryptography.
 package main
 
@@ -138,7 +138,7 @@ func clientIP(r *http.Request, trustProxy bool) string {
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "-version") {
 		b := buildInfo()
-		fmt.Printf("pqready %s (commit %.12s, %s, %s)\n", b.Version, b.Commit, b.Time, b.Go)
+		fmt.Printf("pq %s (commit %.12s, %s, %s)\n", b.Version, b.Commit, b.Time, b.Go)
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == "leaderboard" {
@@ -217,7 +217,7 @@ func main() {
 		hist = h
 	}
 	// GET /api/leaderboard: the latest weekly scan, written by
-	// `pqready leaderboard -out <data>/leaderboard.json`.
+	// `pq leaderboard -out <data>/leaderboard.json`.
 	mux.HandleFunc("GET /api/leaderboard", func(w http.ResponseWriter, r *http.Request) {
 		cors(w)
 		if *dataDir == "" {
@@ -587,7 +587,7 @@ func main() {
 		WriteTimeout:      70 * time.Second,
 	}
 	if !useTLS {
-		log.Printf("pqready listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
+		log.Printf("pq listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
 		log.Fatal(srv.ListenAndServe())
 	}
 	certs, err := newCertReloader(*certFile, *keyFile)
@@ -601,7 +601,7 @@ func main() {
 			log.Fatal(r.ListenAndServe())
 		}()
 	}
-	log.Printf("pqready listening on %s (HTTPS, X25519MLKEM768 preferred)", *addr)
+	log.Printf("pq listening on %s (HTTPS, X25519MLKEM768 preferred)", *addr)
 	log.Fatal(srv.ListenAndServeTLS("", ""))
 }
 

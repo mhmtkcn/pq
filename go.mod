@@ -1,3 +1,3 @@
-module github.com/mhmtkcn/pqready
+module github.com/mhmtkcn/pq
 
 go 1.25

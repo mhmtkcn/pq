@@ -221,7 +221,7 @@ func smtpStartTLS(conn net.Conn) (string, error) {
 	if !strings.HasPrefix(banner, "220") {
 		return banner, fmt.Errorf("unexpected greeting: %s", strings.TrimSpace(banner))
 	}
-	fmt.Fprintf(conn, "EHLO pqready.check\r\n")
+	fmt.Fprintf(conn, "EHLO pq.check\r\n")
 	if _, err := readSMTP(br); err != nil {
 		return banner, err
 	}
@@ -262,7 +262,7 @@ func (c *Checker) sshKex(ctx context.Context, host, port string) (*sshInfo, erro
 		conn.SetDeadline(dl)
 	}
 	br := bufio.NewReader(conn)
-	fmt.Fprintf(conn, "SSH-2.0-pqready\r\n")
+	fmt.Fprintf(conn, "SSH-2.0-pq\r\n")
 	var banner string
 	for i := 0; i < 20; i++ { // servers may send other lines first (RFC 4253, 4.2)
 		line, err := br.ReadString('\n')

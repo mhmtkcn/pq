@@ -27,7 +27,7 @@ var words = map[string]string{
 	StWaiting: "Waiting on standards", StNA: "Not present", StError: "Couldn't check", StSkipped: "Not reachable — skipped",
 }
 
-// runCheck implements `pqready check [flags] domain...`.
+// runCheck implements `pq check [flags] domain...`.
 // Exit code: 0 all ready, 1 at least one domain not fully ready, 2 bad input
 // or nothing reachable, 3 a score dropped (with -state and -alert-drop).
 func runCheck(args []string) int {
@@ -43,7 +43,7 @@ func runCheck(args []string) int {
 	alertDrop := fs.Int("alert-drop", 0, "with -state: alert (exit code 3) when a score falls by at least this many points")
 	webhook := fs.String("webhook", os.Getenv("PQ_WEBHOOK"), "with -alert-drop: also post alerts to this Slack/Teams/Chat webhook URL (or env PQ_WEBHOOK)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: pqready check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-thirdparty=false] [-nts host] [-resolver host] domain [domain...]")
+		fmt.Fprintln(os.Stderr, "usage: pq check [-format text|markdown|json|csv] [-extended] [-subdomains=false] [-thirdparty=false] [-nts host] [-resolver host] domain [domain...]")
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)

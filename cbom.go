@@ -135,7 +135,7 @@ func BuildCBOM(r *Report) CBOM {
 		Serial: fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:]),
 		Metadata: map[string]any{
 			"timestamp": r.CheckedAt.Format("2006-01-02T15:04:05Z"),
-			"tools":     map[string]any{"components": []map[string]string{{"type": "application", "name": "pqready", "version": version}}},
+			"tools":     map[string]any{"components": []map[string]string{{"type": "application", "name": "pq", "version": version}}},
 			"component": map[string]string{"type": "application", "bom-ref": "domain:" + r.Domain, "name": r.Domain},
 		},
 		Dependencies: []cdxDependency{},

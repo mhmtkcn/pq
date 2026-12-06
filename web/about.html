@@ -15,7 +15,7 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
       <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
-    <nav><a href="/">Check a domain</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pqready">GitHub</a></nav>
+    <nav><a href="/">Check a domain</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
   </header>
 
   <article class="prose">
@@ -84,12 +84,12 @@
     <details><summary>Why is my grade A but the verdict "Partly ready"?</summary><p>The grade is a weighted score; the verdict flags any of your own servers still on classical key exchange. One old subdomain can keep the verdict at "Partly ready" while the score stays high.</p></details>
     <details><summary>Why don't certificates or DNSSEC count toward the verdict?</summary><p>Because you can't fix them yet: public certificate authorities don't issue ML-DSA certificates, and there is no post-quantum DNSSEC algorithm. They're shown so you can track them. Key exchange is what protects recorded traffic, and you can fix that today.</p></details>
     <details><summary>Our CDN or email provider handles TLS. What can we do?</summary><p>The supplier table names them. Most large CDNs and Google Workspace already use ML-KEM; for the rest, ask for a date in writing. The "Copy as ticket" button gives you the request text.</p></details>
-    <details><summary>Can we run it ourselves, or in CI?</summary><p>Yes. The checker is open source (Apache 2.0). Run <code>pqready check yourdomain.com</code>, export JSON, CSV, Markdown or a CycloneDX CBOM, and fail a pipeline when the score drops. See <a href="https://github.com/mhmtkcn/pqready">GitHub</a>.</p></details>
+    <details><summary>Can we run it ourselves, or in CI?</summary><p>Yes. The checker is open source (Apache 2.0). Run <code>pq check yourdomain.com</code>, export JSON, CSV, Markdown or a CycloneDX CBOM, and fail a pipeline when the score drops. See <a href="https://github.com/mhmtkcn/pq">GitHub</a>.</p></details>
     <details><summary>How do I monitor a domain?</summary><p>Under any result, "Watch this domain" emails you when the weekly score changes (when monitoring is switched on for this site). You confirm by email first and can stop with one click.</p></details>
   </article>
 
   <footer>
-    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pqready">Apache 2.0</a>.</span>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pq">Apache 2.0</a>.</span>
     <span id="ver" class="ver"></span>
   </footer>
 </div>

@@ -25,7 +25,7 @@ type BuildInfo struct {
 }
 
 func buildInfo() BuildInfo {
-	b := BuildInfo{Version: version, Go: runtime.Version(), Source: "https://github.com/mhmtkcn/pqready"}
+	b := BuildInfo{Version: version, Go: runtime.Version(), Source: "https://github.com/mhmtkcn/pq"}
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range bi.Settings {
 			switch s.Key {
