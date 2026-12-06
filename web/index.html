@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PQ Ready · Is your domain ready for quantum computers?</title>
-<meta name="description" content="Check whether a domain's website, email, subdomains and DNS use post-quantum cryptography, and get the fix for each gap.">
+<title>PQ Ready · Is your business ready for the quantum era?</title>
+<meta name="description" content="A free 30-second quantum risk assessment for your business: the encryption protecting your customers, email and suppliers, a board-ready summary and a prioritised action plan.">
 <meta property="og:title" content="PQ Ready">
-<meta property="og:description" content="Is your domain ready for quantum computers? Free post-quantum readiness check.">
+<meta property="og:description" content="Is your business ready for the quantum era? Free 30-second quantum risk assessment.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="/">
 <meta property="og:image" content="/og/site.png">
@@ -23,20 +23,21 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
       <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
-    <nav><a href="#how">How it works</a><a href="#what">What we check</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
+    <nav><div class="seg aud" role="group" aria-label="Who is reading"><button type="button" data-v="exec">For business</button><button type="button" data-v="tech">For engineers</button></div><a href="/compare.html">Benchmark competitors</a><a href="/leaderboard.html">Industry leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
   </header>
 
   <section class="hero">
-    <span class="eyebrow"><i></i>Harvest now, decrypt later is happening today</span>
-    <h1>Is your domain ready for quantum computers?</h1>
-    <p class="lede">Type a domain. In about 20 seconds we test its website, every server behind it, subdomains, email, third-party scripts and DNS, then tell you exactly what to fix.</p>
+    <span class="eyebrow x-exec"><i></i>Free quantum risk assessment · 30 seconds · no sign-up</span><span class="eyebrow x-tech"><i></i>ML-KEM · TLS 1.3 · QUIC · STARTTLS · DNSSEC</span>
+    <h1 class="x-exec">Is your business ready for the quantum era?</h1><h1 class="x-tech">Is your TLS post-quantum yet?</h1>
+    <p class="lede x-tech">Enter a domain. We handshake with every web server behind it (IPv4 and IPv6, TCP and QUIC), subdomains from CT logs, MX hosts over STARTTLS and the third parties the homepage loads, then report the negotiated group, TLS floor, chain, CAA, HTTPS RR, ECH and DNSSEC, with config snippets for each gap.</p>
+    <p class="lede x-exec">Enter your company's website. In about 30 seconds we assess the encryption that protects your customers, your email and your suppliers, then hand you a board-ready summary and a prioritised plan to close the gaps.</p>
     <form class="scan" id="f">
-      <label class="sr" for="d">Domain name</label>
-      <input id="d" name="domain" placeholder="yourdomain.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" required>
-      <button id="b" type="submit">Check now</button>
+      <label class="sr" for="d">Your company's website</label>
+      <input id="d" name="domain" placeholder="yourcompany.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" required>
+      <button id="b" type="submit"></button>
     </form>
     <p class="count" id="count" hidden></p>
-    <div class="try" id="try">Try one:
+    <div class="try" id="try">See an example:
       <button type="button">microsoft.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
     </div>
     <div class="trust"><span>Built on NIST FIPS 203 (ML-KEM)</span><span>Mapped to NIST IR 8547, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2</span><span>No sign-up, no tracking</span><span>Open source</span></div>
@@ -82,9 +83,17 @@
     </div>
 
     <div id="what" style="margin-top:56px">
-      <h2>What we check</h2>
-      <p class="sub">Each test is an ordinary handshake or DNS lookup. We never log in, send mail or store your data.</p>
-      <div class="checks">
+      <h2 class="x-exec">What we assess</h2><h2 class="x-tech">What we check</h2>
+      <p class="sub">Every test is an ordinary connection, the same as a customer's browser makes. Nothing to install, no access needed, and we never log in, send email or store your data.</p>
+      <div class="checks x-exec">
+        <div class="chk"><div class="e">🛒</div><h4>Customer traffic</h4><p>Logins, payments and form data between your customers and your website, on every server behind it.</p></div>
+        <div class="chk"><div class="e">📨</div><h4>Email and invoices</h4><p>Whether email reaching your company (contracts, invoices, password resets) is protected, and whether that protection can be stripped.</p></div>
+        <div class="chk"><div class="e">🔐</div><h4>Logins, portals and APIs</h4><p>The sub-sites where sensitive traffic usually lives: customer portals, staff logins, VPNs and APIs.</p></div>
+        <div class="chk"><div class="e">🤝</div><h4>Suppliers</h4><p>Your CDN, email provider, DNS host and the outside services your homepage loads. Their readiness is your readiness.</p></div>
+        <div class="chk"><div class="e">📅</div><h4>Regulatory deadlines</h4><p>Where you stand against NIST, the EU roadmap, PCI DSS, DORA, NIS2 and CNSA 2.0, and how many years you have left.</p></div>
+        <div class="chk"><div class="e">📄</div><h4>Board-ready report</h4><p>A risk level in plain words, the top actions with owners and effort, a one-page PDF, and a benchmark against popular sites.</p></div>
+      </div>
+      <div class="checks x-tech">
         <div class="chk"><div class="e">🌐</div><h4>Website key exchange</h4><p>We connect like Chrome or Safari and see whether the server picks hybrid X25519 + ML-KEM-768. A second connection offers only ML-KEM, to tell "supported" apart from "preferred".</p></div>
         <div class="chk"><div class="e">🧭</div><h4>Every server, IPv4 and IPv6</h4><p>Load balancers and anycast hide many machines behind one name. We test each address, so one server that was never upgraded can't hide.</p></div>
         <div class="chk"><div class="e">🔑</div><h4>RSA key exchange</h4><p>Old TLS 1.2 suites that encrypt the session to the certificate's RSA key have no forward secrecy. Break that one key and every recorded session opens.</p></div>
@@ -98,7 +107,7 @@
         <div class="chk"><div class="e">📜</div><h4>Certificates and DNSSEC</h4><p>Key types, signatures, expiry and DNSSEC health. Public CAs can't issue post-quantum certificates yet, so these don't affect the verdict.</p></div>
         <div class="chk"><div class="e">⏱️</div><h4>Optional: more ports</h4><p>SSH, mail-client ports, LDAPS, RDP, SIP, XMPP, MQTT and alternate HTTPS ports (only the open ones are tested), DNS over TLS on name servers, and any time server or resolver you name.</p></div>
       </div>
-      <p class="sub" style="margin-top:22px">Every domain gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, crypto agility (CAA, HTTPS record, ECH) 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
+      <p class="sub x-tech" style="margin-top:22px">Every business gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, crypto agility (CAA, HTTPS record, ECH) 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
       <div class="legend">
         <span class="s-ready"><span class="ic">✓</span>Ready: post-quantum key exchange is used</span>
         <span class="s-partial"><span class="ic">~</span>Partly ready: supported, but not always used</span>
@@ -149,7 +158,17 @@ const GLOSS_RE = new RegExp("(^|[^\\w-])(" + Object.keys(GLOSS).map(k => k.repla
 const gloss = h => h.replace(GLOSS_RE, (m, pre, t) => `${pre}<abbr class="g" tabindex="0" data-tip="${esc(GLOSS[t])}">${t}</abbr>`);
 const code = s => String(s ?? "").split("`").map((p, i) => i % 2 ? `<code>${esc(p)}</code>` : gloss(esc(p))).join("");
 const view = () => localStorage.getItem("pqview") || "exec";
-document.body.classList.toggle("v-exec", view() === "exec");
+const ctaLabel = () => view() === "exec" ? "Assess my business" : "Run scan";
+// One switch for the whole page: plain business language or engineering detail.
+function setView(v){
+  localStorage.setItem("pqview", v);
+  document.body.classList.toggle("v-exec", v === "exec");
+  document.querySelectorAll(".seg button[data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
+  const b = document.querySelector("#b"); if (b && !b.disabled) b.textContent = ctaLabel();
+  const d = document.querySelector("#d"); if (d) d.placeholder = v === "exec" ? "yourcompany.com" : "example.com";
+}
+document.addEventListener("click", e => { const b = e.target.closest(".seg button[data-v]"); if (b) setView(b.dataset.v); });
+setView(view());
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-");
 let timer = null;
 
@@ -173,7 +192,7 @@ function showBoard(domain, q){
   if (q.get("nts")) tiles.push(["⏱️", "NTS time server"]);
   if (q.get("resolver")) tiles.push(["🧪", "DNS resolver"]);
   const b = $("#board");
-  b.innerHTML = `<div class="board"><h2>Checking ${esc(domain)}<span id="secs">0s</span></h2><p>All of these run in parallel. Most domains finish in 10 to 30 seconds.</p><div class="tiles">${tiles.map(([e,t]) => `<div class="tile"><span class="dot"></span><span>${e} ${esc(t)}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
+  b.innerHTML = `<div class="board"><h2>Assessing ${esc(domain)}<span id="secs">0s</span></h2><p>All of these run in parallel. Most assessments finish in 10 to 30 seconds.</p><div class="tiles">${tiles.map(([e,t]) => `<div class="tile"><span class="dot"></span><span>${e} ${esc(t)}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
   b.hidden = false;
   const t0 = Date.now();
   clearInterval(timer);
@@ -203,7 +222,7 @@ function render(rep){
     <div><span class="pill">${ICON[rep.overall] || ""} ${esc(LABEL[rep.overall] || rep.overall)}</span>
       <h2>${esc(rep.domain)}</h2><p class="head">${esc(rep.headline)}</p>${rep.overall !== "ready" && sc.value >= 70 ? `<p class="gnote">The grade reflects the weighted score; the verdict flags any connection still on classical key exchange.</p>` : ""}
       <div class="meta">${c.r} of ${c.total} connections use post-quantum key exchange${c.p ? ` · ${c.p} support it but don't use it by default` : ""} · Checked ${esc(new Date(rep.checked_at).toLocaleString())}${rep.cached ? ` · saved result, ${ago(rep.age_seconds)}` : ""}</div>
-      <div class="actions"><button class="btn primary" id="share" type="button">Copy link to this result</button><button class="btn" id="again" type="button">Check again</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
+      <div class="actions"><button class="btn primary" id="share" type="button">Share this assessment</button><button class="btn" id="again" type="button">Re-assess</button><a class="btn x-tech" href="/api/check?${esc(vq)}" target="_blank" rel="noopener">JSON</a><a class="btn" href="/api/cbom?${esc(vq)}" download title="Cryptography Bill of Materials (CycloneDX 1.6)">CBOM</a></div>
     </div></div>`;
 
   // overview tiles
@@ -254,7 +273,7 @@ function render(rep){
   // deadlines
   if ((rep.deadlines || []).length) {
     const st = {ok: ["✓", "On track", "ready"], risk: ["⏰", "Has a deadline", "partial"], past: ["✕", "Overdue", "not_ready"], waiting: ["…", "Waiting on standards", "waiting"]};
-    h += `<div class="card"><h3>Deadlines</h3><p style="margin:2px 0 10px;color:var(--muted);font-size:14.5px">What this domain uses, lined up against the published cut-off dates.</p><div class="dls">` + rep.deadlines.map(d => {
+    h += `<div class="card"><h3>Deadlines</h3><p style="margin:2px 0 10px;color:var(--muted);font-size:14.5px">What your business uses today, lined up against the published cut-off dates.</p><div class="dls">` + rep.deadlines.map(d => {
       const [ic, word, cls] = st[d.status] || ["", d.status, "na"];
       const left = d.years_left != null ? `<span class="left">${d.years_left === 0 ? "this year" : d.years_left === 1 ? "1 year left" : d.years_left + " years left"}</span>` : "";
       return `<div class="dl s-${cls}"><div class="dh"><span class="pill">${ic} ${word}</span><b>${esc(d.title)}</b>${left}</div><p>${esc(d.finding)}</p><div class="ms">${d.milestones.map(m => `<span title="${esc(m.source)}"><b>${esc(m.date)}</b> ${esc(m.what)} <i>${esc(m.source)}</i></span>`).join("")}</div></div>`;
@@ -286,7 +305,7 @@ function render(rep){
   // badge
   const badge = `${location.origin}/badge/${encodeURIComponent(rep.domain)}.svg`;
   const snippet = `<a href="${location.origin}/?d=${rep.domain}"><img src="${badge}" alt="post-quantum readiness"></a>`;
-  h += `<div class="card" id="watchCard" hidden><h3>Watch this domain</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">We re-check ${esc(rep.domain)} every week and email you only when its score changes. Confirm by email; one click stops it.</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="you@company.com" required autocomplete="email" aria-label="Email address"><button class="btn primary" type="submit">Watch weekly</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
+  h += `<div class="card" id="watchCard" hidden><h3>Monitor this business weekly</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">We re-check ${esc(rep.domain)} every week and email you only when its score changes. Confirm by email; one click stops it.</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="you@company.com" required autocomplete="email" aria-label="Email address"><button class="btn primary" type="submit">Watch weekly</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
   h += `<div class="card x-tech"><h3>Show it off</h3><p class="why" style="margin:4px 0 12px;color:var(--muted)">Put this badge on your site or README. It updates from the latest standard check.</p><div class="badge"><img src="/badge/${encodeURIComponent(rep.domain)}.svg" alt="post-quantum badge" height="20"><textarea readonly aria-label="Badge HTML">${esc(snippet)}</textarea></div></div>`;
 
   const r = $("#report");
@@ -396,17 +415,9 @@ function ticketText(rep, a){
 }
 function wireBusiness(rep){
   const r = $("#report");
-  r.querySelectorAll("[data-v]").forEach(b => {
-    if (b.tagName === "BUTTON") b.setAttribute("aria-pressed", String(b.dataset.v === view()));
-    b.addEventListener("click", e => {
-      e.preventDefault();
-      localStorage.setItem("pqview", b.dataset.v);
-      document.body.classList.toggle("v-exec", b.dataset.v === "exec");
-      r.querySelectorAll(".seg [data-v]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === b.dataset.v)));
-      if (b.tagName === "A") r.scrollIntoView({behavior: "smooth"});
-    });
-  });
-  r.querySelectorAll(".ov").forEach(a => a.addEventListener("click", () => { if (view() === "exec") r.querySelector('.seg [data-v="tech"]').click(); }));
+  r.querySelectorAll("a[data-v]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); setView(a.dataset.v); r.scrollIntoView({behavior: "smooth"}); }));
+  setView(view());
+  r.querySelectorAll(".ov").forEach(a => a.addEventListener("click", () => { if (view() === "exec") setView("tech"); }));
   r.querySelectorAll("[data-ticket]").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(ticketText(rep, rep.actions[+b.dataset.ticket])); b.textContent = "Copied ✓"; }));
   const all = $("#allTickets");
   if (all) all.onclick = () => { navigator.clipboard.writeText(rep.actions.filter(a => a.points > 0 || a.kind !== "note").map(a => ticketText(rep, a)).join("\n---\n\n")); all.textContent = "Copied ✓"; };
@@ -452,7 +463,7 @@ fetch("/api/stats").then(r => r.json()).then(st => {
   if (!st.checks) return;
   const n = x => x.toLocaleString();
   const c = $("#count");
-  c.innerHTML = `<b>${n(st.checks)}</b> domain check${st.checks === 1 ? "" : "s"} run so far, across <b>${n(st.domains)}</b> different domain${st.domains === 1 ? "" : "s"}`;
+  c.innerHTML = `<b>${n(st.checks)}</b> assessment${st.checks === 1 ? "" : "s"} run so far, covering <b>${n(st.domains)}</b> organisation${st.domains === 1 ? "" : "s"}`;
   c.hidden = false;
 }).catch(() => {});
 
@@ -481,7 +492,7 @@ function again(rep){
       b.title = "Results are saved for 5 minutes so repeat checks don't load the servers being tested.";
     } else {
       clearInterval(againTimer);
-      b.disabled = false; b.textContent = "Check again"; b.title = "";
+      b.disabled = false; b.textContent = "Re-assess"; b.title = "";
     }
   };
   tick();
@@ -516,7 +527,7 @@ async function run(domain){
   $("#report").hidden = true;
   $("#landing").hidden = true;
   $("#d").value = domain;
-  const btn = $("#b"); btn.disabled = true; btn.textContent = "Checking…";
+  const btn = $("#b"); btn.disabled = true; btn.textContent = view() === "exec" ? "Assessing…" : "Scanning…";
   const q = opts(); q.set("domain", domain);
   showBoard(domain.replace(/^https?:\/\//, "").replace(/[\/?#:].*$/, "").replace(/^www\./, "").toLowerCase(), q);
   $("#board").scrollIntoView({behavior: "smooth", block: "center"});
@@ -527,7 +538,7 @@ async function run(domain){
     // proof-of-work puzzle the browser solves.
     if (res.status === 428) {
       if (j.challenge) { boardNote("Solving a small puzzle so we know you're not a bot…"); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
-      boardNote("All of these run in parallel. Most domains finish in 10 to 30 seconds.");
+      boardNote("All of these run in parallel. Most assessments finish in 10 to 30 seconds.");
       res = await fetch("/api/check?" + q);
       j = await res.json();
     }
@@ -544,7 +555,7 @@ async function run(domain){
     $("#landing").hidden = false;
     const er = $("#err"); er.textContent = e.message || "The checker didn't answer. Try again."; er.hidden = false;
   } finally {
-    btn.disabled = false; btn.textContent = "Check now";
+    btn.disabled = false; btn.textContent = ctaLabel();
   }
 }
 

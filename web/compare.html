@@ -30,17 +30,17 @@ table.cmp td.best{background:var(--ready-bg)}
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
       <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
-    <nav><a href="/">Check a domain</a><a href="/leaderboard.html">Leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
+    <nav><a href="/">Free assessment</a><a href="/leaderboard.html">Leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
   </header>
 
-  <h1 style="margin:18px 0 4px">Compare domains</h1>
-  <p class="lede" style="margin:0;text-align:left">Up to four domains side by side: yours and your competitors', or before and after a change. Each runs the standard check; saved results load instantly.</p>
+  <h1 style="margin:18px 0 4px">Benchmark against your competitors</h1>
+  <p class="lede" style="margin:0;text-align:left">See how your business stacks up: up to four companies side by side, or your own before and after a change. Enter each company's website; recent results load instantly.</p>
 
   <form class="cmp-form" id="f">
-    <input id="d0" placeholder="yourdomain.com" aria-label="Domain 1" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <input id="d1" placeholder="competitor.com" aria-label="Domain 2" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <input id="d2" placeholder="optional" aria-label="Domain 3" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <input id="d3" placeholder="optional" aria-label="Domain 4" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d0" placeholder="yourcompany.com" aria-label="Your company" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d1" placeholder="competitor.com" aria-label="Competitor 1" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d2" placeholder="optional" aria-label="Competitor 2" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <input id="d3" placeholder="optional" aria-label="Competitor 3" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="cmp-go" id="go" type="submit">Compare</button>
   </form>
   <div class="status" id="st" role="status"></div>
@@ -92,7 +92,7 @@ function table(reps){
 
 async function compare(list){
   list = [...new Set(list.map(d => d.trim().toLowerCase()).filter(Boolean))].slice(0, 4);
-  if (list.length < 2) { $("#err").textContent = "Enter at least two domains."; $("#err").hidden = false; return; }
+  if (list.length < 2) { $("#err").textContent = "Enter at least two companies."; $("#err").hidden = false; return; }
   $("#err").hidden = true; $("#go").disabled = true; $("#out").innerHTML = "";
   list.forEach((d, i) => $("#d" + i).value = d);
   const reps = [];

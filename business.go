@@ -108,7 +108,7 @@ func execSummary(r *Report) ExecSummary {
 		e.Impact = append(e.Impact, "Customer traffic to your website can be recorded today and decrypted once quantum computers are strong enough: logins, form data, session cookies.")
 	}
 	if mailBad > 0 {
-		e.Impact = append(e.Impact, "Email arriving at your domain is protected with classical encryption only, so contracts, invoices and password resets sent to you could be read later.")
+		e.Impact = append(e.Impact, "Email arriving at your company is protected with classical encryption only, so contracts, invoices and password resets sent to you could be read later.")
 	}
 	if subBad > 0 {
 		e.Impact = append(e.Impact, fmt.Sprintf("%d of your subdomains (often logins, APIs or portals) still use classical encryption.", subBad))
@@ -130,11 +130,11 @@ func execSummary(r *Report) ExecSummary {
 		e.Good = append(e.Good, "Your website already uses post-quantum encryption with every visitor whose browser supports it (current Chrome, Edge, Firefox and Safari).")
 	}
 	if mailOK {
-		e.Good = append(e.Good, "Email to your domain arrives over post-quantum encryption.")
+		e.Good = append(e.Good, "Email to your company arrives over post-quantum encryption.")
 	}
 	switch e.Risk {
 	case "low":
-		e.Headline = "Well prepared. Traffic to this domain is protected against harvest-now, decrypt-later attacks."
+		e.Headline = "Well prepared. Your customers' traffic is protected against harvest-now, decrypt-later attacks."
 	case "moderate":
 		e.Headline = "Mostly prepared. The main services are protected; a few secondary ones still need work."
 	case "high":

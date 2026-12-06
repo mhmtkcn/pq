@@ -135,9 +135,9 @@ func ogImage(r *Report, host string) []byte {
 	drawText(img, "PQ READY", 136, 66, 6, ogInk)
 
 	if r == nil {
-		drawText(img, "IS YOUR DOMAIN", 70, 220, 12, ogInk)
+		drawText(img, "IS YOUR BUSINESS", 70, 220, 12, ogInk)
 		drawText(img, "QUANTUM-READY?", 70, 330, 12, ogInk)
-		drawText(img, "Free post-quantum check: web, email, DNS", 70, 470, 4, ogMuted)
+		drawText(img, "Free 30-second quantum risk assessment", 70, 470, 4, ogMuted)
 		drawText(img, host, 70, 540, 5, ogBlue)
 	} else {
 		gc := gradeColor(r.Score.Grade)

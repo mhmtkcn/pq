@@ -431,7 +431,7 @@ func main() {
 		page = strings.Replace(page, `<meta property="og:url" content="/">`, `<meta property="og:url" content="`+esc(u)+`">`, 1)
 		page = strings.Replace(page, `<meta property="og:image" content="/og/site.png">`, `<meta property="og:image" content="`+esc(img)+`">`, 1)
 		if desc != "" {
-			page = strings.Replace(page, `<meta property="og:description" content="Is your domain ready for quantum computers? Free post-quantum readiness check.">`, `<meta property="og:description" content="`+esc(desc)+`">`, 1)
+			page = strings.Replace(page, `<meta property="og:description" content="Is your business ready for the quantum era? Free 30-second quantum risk assessment.">`, `<meta property="og:description" content="`+esc(desc)+`">`, 1)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
