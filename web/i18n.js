@@ -1,6 +1,6 @@
 // English, Portuguese (Brazil) and Spanish (Latin America) for the pages.
-// The language comes from ?lang=, then the visitor's earlier choice, then
-// the browser. Static text is translated by matching an element's English
+// English is the default; ?lang= or the visitor's earlier choice in the
+// language menu switches to another. Static text is translated by matching an element's English
 // content against the table below, so pages need no markup changes; text
 // built in scripts goes through t(). The checker translates its own
 // business text when asked with lang=; engineering findings stay in English.
@@ -9,7 +9,7 @@ const LANGS = ["en", "pt", "es"];
 const qp = new URLSearchParams(location.search).get("lang");
 let lang = LANGS.includes(qp) ? qp : localStorage.getItem("pqlang");
 if (LANGS.includes(qp)) localStorage.setItem("pqlang", qp);
-if (!LANGS.includes(lang)) lang = (navigator.languages || [navigator.language]).map(l => String(l).slice(0, 2).toLowerCase()).find(l => LANGS.includes(l)) || "en";
+if (!LANGS.includes(lang)) lang = "en";
 window.LANG = lang;
 // Dates and numbers follow the page language; English keeps the browser's own format.
 window.LOCALE = {en: undefined, pt: "pt-BR", es: "es"}[lang];
@@ -21,8 +21,8 @@ const T = [
 [`Post-quantum readiness`, `Prontidão pós-quântica`, `Preparación poscuántica`],
 [`For business`, `Para empresas`, `Para empresas`],
 [`For engineers`, `Para engenheiros`, `Para ingenieros`],
-[`Benchmark competitors`, `Comparar concorrentes`, `Comparar competidores`],
-[`Industry leaderboard`, `Ranking por setor`, `Ranking por sector`],
+[`Benchmark competitors`, `Concorrentes`, `Competidores`],
+[`Industry leaderboard`, `Ranking`, `Ranking`],
 [`Methodology`, `Metodologia`, `Metodología`],
 [`Free assessment`, `Avaliação gratuita`, `Evaluación gratuita`],
 [`Compare`, `Comparar`, `Comparar`],
@@ -47,16 +47,16 @@ const T = [
 [`Suppliers`, `Fornecedores`, `Proveedores`],
 [`Owner:`, `Responsável:`, `Responsable:`],
 [`Effort:`, `Esforço:`, `Esfuerzo:`],
-[`✓ In line`, `✓ Em conformidade`, `✓ En línea`],
+[`✓ In line`, `✓ Em conformidade`, `✓ Cumple`],
 [`! Needs attention`, `! Requer atenção`, `! Requiere atención`],
-[`For context`, `Para contexto`, `Como contexto`],
+[`For context`, `Informativo`, `Informativo`],
 [`✓ Post-quantum`, `✓ Pós-quântico`, `✓ Poscuántico`],
 [`~ Partly`, `~ Parcial`, `~ Parcial`],
 [`✕ Classical only`, `✕ Só clássico`, `✕ Solo clásico`],
 [`… No PQ standard yet`, `… Ainda sem padrão PQ`, `… Aún sin estándar PQ`],
-[`✓ On track`, `✓ No prazo`, `✓ En camino`],
-[`On track`, `No prazo`, `En camino`],
-[`Has a deadline`, `Tem prazo`, `Tiene plazo`],
+[`✓ On track`, `✓ Em dia`, `✓ Al día`],
+[`On track`, `Em dia`, `Al día`],
+[`Has a deadline`, `Com prazo definido`, `Con fecha límite`],
 [`✕ Overdue`, `✕ Atrasado`, `✕ Vencido`],
 [`Overdue`, `Atrasado`, `Vencido`],
 // sectors and countries
@@ -82,7 +82,7 @@ const T = [
 [`<i></i>Free quantum risk assessment · 30 seconds · no sign-up`, `<i></i>Avaliação gratuita de risco quântico · 30 segundos · sem cadastro`, `<i></i>Evaluación gratuita de riesgo cuántico · 30 segundos · sin registro`],
 [`Is your business ready for the quantum era?`, `Sua empresa está pronta para a era quântica?`, `¿Su empresa está lista para la era cuántica?`],
 [`Is your TLS post-quantum yet?`, `Seu TLS já é pós-quântico?`, `¿Su TLS ya es poscuántico?`],
-[`Enter your company's website. In about 30 seconds we assess the encryption that protects your customers, your email and your suppliers, then hand you a board-ready summary and a prioritised plan to close the gaps.`, `Digite o site da sua empresa. Em cerca de 30 segundos avaliamos a criptografia que protege seus clientes, seus e-mails e seus fornecedores, e entregamos um resumo pronto para a diretoria e um plano priorizado para fechar as lacunas.`, `Escriba el sitio web de su empresa. En unos 30 segundos evaluamos el cifrado que protege a sus clientes, su correo y sus proveedores, y le entregamos un resumen listo para el directorio y un plan priorizado para cerrar las brechas.`],
+[`Enter your company's website. In about 30 seconds we assess the encryption that protects your customers, your email and your suppliers, then hand you a board-ready summary and a prioritised plan to close the gaps.`, `Digite o site da sua empresa. Em cerca de 30 segundos avaliamos a criptografia que protege seus clientes, seus e-mails e seus fornecedores, e entregamos um resumo pronto para a diretoria e um plano priorizado para fechar as lacunas.`, `Escriba el sitio web de su empresa. En unos 30 segundos evaluamos el cifrado que protege a sus clientes, su correo y sus proveedores, y le entregamos un resumen listo para presentar a la dirección y un plan priorizado para cerrar las brechas.`],
 [`Enter a domain. We handshake with every web server behind it (IPv4 and IPv6, TCP and QUIC), subdomains from CT logs, MX hosts over STARTTLS and the third parties the homepage loads, then report the negotiated group, TLS floor, chain, CAA, HTTPS RR, ECH and DNSSEC, with config snippets for each gap.`, `Digite um domínio. Fazemos o handshake com cada servidor web por trás dele (IPv4 e IPv6, TCP e QUIC), os subdomínios dos logs de CT, os servidores MX via STARTTLS e os terceiros que a página inicial carrega, e mostramos o grupo negociado, a versão mínima de TLS, a cadeia, CAA, registro HTTPS, ECH e DNSSEC, com trechos de configuração para cada lacuna.`, `Escriba un dominio. Hacemos el handshake con cada servidor web detrás de él (IPv4 e IPv6, TCP y QUIC), los subdominios de los registros CT, los servidores MX por STARTTLS y los terceros que carga la página de inicio, y mostramos el grupo negociado, la versión mínima de TLS, la cadena, CAA, el registro HTTPS, ECH y DNSSEC, con fragmentos de configuración para cada brecha.`],
 [`Your company's website`, `O site da sua empresa`, `El sitio web de su empresa`],
 [`yourcompany.com`, `suaempresa.com.br`, `suempresa.com`],
@@ -106,7 +106,7 @@ const T = [
 [`It sits in storage`, `Fica armazenado`, `Queda almacenado`],
 [`Medical records, contracts, credentials and trade secrets stay valuable for 10 to 30 years.`, `Prontuários médicos, contratos, credenciais e segredos comerciais continuam valiosos por 10 a 30 anos.`, `Historias clínicas, contratos, credenciales y secretos comerciales siguen siendo valiosos durante 10 a 30 años.`],
 [`Q-DAY`, `DIA Q`, `DÍA Q`],
-[`Classical keys break`, `As chaves clássicas caem`, `Las claves clásicas se rompen`],
+[`Classical keys break`, `As chaves clássicas são quebradas`, `Las claves clásicas se rompen`],
 [`A large quantum computer breaks X25519, ECDHE and RSA. Only traffic that used <b>ML-KEM</b> key exchange stays private.`, `Um grande computador quântico quebra X25519, ECDHE e RSA. Só o tráfego que usou troca de chaves <b>ML-KEM</b> continua privado.`, `Una gran computadora cuántica rompe X25519, ECDHE y RSA. Solo el tráfico que usó intercambio de claves <b>ML-KEM</b> sigue siendo privado.`],
 [`What we assess`, `O que avaliamos`, `Qué evaluamos`],
 [`What we check`, `O que verificamos`, `Qué verificamos`],
@@ -117,10 +117,10 @@ const T = [
 [`Whether email reaching your company (contracts, invoices, password resets) is protected, and whether that protection can be stripped.`, `Se os e-mails que chegam à sua empresa (contratos, faturas, redefinições de senha) estão protegidos, e se essa proteção pode ser removida.`, `Si el correo que llega a su empresa (contratos, facturas, restablecimientos de contraseña) está protegido, y si esa protección puede quitarse.`],
 [`Logins, portals and APIs`, `Logins, portais e APIs`, `Inicios de sesión, portales y APIs`],
 [`The sub-sites where sensitive traffic usually lives: customer portals, staff logins, VPNs and APIs.`, `Os subsites onde costuma estar o tráfego sensível: portais de clientes, logins de funcionários, VPNs e APIs.`, `Los subsitios donde suele estar el tráfico sensible: portales de clientes, accesos del personal, VPN y APIs.`],
-[`Your CDN, email provider, DNS host and the outside services your homepage loads. Their readiness is your readiness.`, `Sua CDN, seu provedor de e-mail, seu provedor de DNS e os serviços externos que sua página inicial carrega. A prontidão deles é a sua.`, `Su CDN, su proveedor de correo, su proveedor de DNS y los servicios externos que carga su página de inicio. La preparación de ellos es la suya.`],
+[`Your CDN, email provider, DNS host and the outside services your homepage loads. Their readiness is your readiness.`, `Sua CDN, seu provedor de e-mail, seu provedor de DNS e os serviços externos que sua página inicial carrega. Se eles não estão prontos, você também não está.`, `Su CDN, su proveedor de correo, su proveedor de DNS y los servicios externos que carga su página de inicio. Si ellos no están listos, usted tampoco.`],
 [`Regulatory deadlines`, `Prazos regulatórios`, `Plazos regulatorios`],
 [`Where you stand against NIST, the EU roadmap, PCI DSS, DORA, NIS2 and CNSA 2.0, and how many years you have left.`, `Onde você está em relação ao NIST, ao roteiro da UE, PCI DSS, DORA, NIS2 e CNSA 2.0, e quantos anos ainda restam.`, `Dónde está frente a NIST, la hoja de ruta de la UE, PCI DSS, DORA, NIS2 y CNSA 2.0, y cuántos años le quedan.`],
-[`Board-ready report`, `Relatório pronto para a diretoria`, `Informe listo para el directorio`],
+[`Board-ready report`, `Relatório pronto para a diretoria`, `Informe listo para la dirección`],
 [`A risk level in plain words, the top actions with owners and effort, a one-page PDF, and a benchmark against popular sites.`, `Um nível de risco em palavras simples, as principais ações com responsáveis e esforço, um PDF de uma página e uma comparação com sites populares.`, `Un nivel de riesgo en palabras simples, las acciones principales con responsables y esfuerzo, un PDF de una página y una comparación con sitios populares.`],
 [`<span class="ic">✓</span>Ready: post-quantum key exchange is used`, `<span class="ic">✓</span>Pronto: usa troca de chaves pós-quântica`, `<span class="ic">✓</span>Listo: usa intercambio de claves poscuántico`],
 [`<span class="ic">~</span>Partly ready: supported, but not always used`, `<span class="ic">~</span>Parcialmente pronto: suportada, mas nem sempre usada`, `<span class="ic">~</span>Parcialmente listo: admitido, pero no siempre usado`],
@@ -157,10 +157,10 @@ const T = [
 [`{p} support it but don't use it by default`, `{p} suportam, mas não usam por padrão`, `{p} lo admiten, pero no lo usan por defecto`],
 [`Checked {when}`, `Verificado em {when}`, `Verificado el {when}`],
 [`saved result, {ago}`, `resultado salvo, {ago}`, `resultado guardado, {ago}`],
-[`just now`, `agora mesmo`, `recién`],
+[`just now`, `agora mesmo`, `hace un momento`],
 [`{n} min ago`, `há {n} min`, `hace {n} min`],
 [`Share this assessment`, `Compartilhar esta avaliação`, `Compartir esta evaluación`],
-[`Re-assess`, `Avaliar de novo`, `Volver a evaluar`],
+[`Re-assess`, `Reavaliar`, `Reevaluar`],
 [`Link copied ✓`, `Link copiado ✓`, `Enlace copiado ✓`],
 [`New check in {t}`, `Nova verificação em {t}`, `Nueva verificación en {t}`],
 [`Results are saved for 5 minutes so repeat checks don't load the servers being tested.`, `Os resultados ficam salvos por 5 minutos para que verificações repetidas não sobrecarreguem os servidores testados.`, `Los resultados se guardan 5 minutos para que las verificaciones repetidas no sobrecarguen los servidores probados.`],
@@ -171,7 +171,7 @@ const T = [
 [`Not signed`, `Não assinado`, `Sin firmar`],
 [`{n} skipped`, `{n} ignorados`, `{n} omitidos`],
 [`on`, `ativado`, `activado`],
-[`Downgrade protection`, `Proteção contra rebaixamento`, `Protección contra degradación`],
+[`Downgrade protection`, `Criptografia obrigatória`, `Cifrado obligatorio`],
 [`↑ {n} since {d}`, `↑ {n} desde {d}`, `↑ {n} desde el {d}`],
 [`↓ {n} since {d}`, `↓ {n} desde {d}`, `↓ {n} desde el {d}`],
 [`No change since {d}`, `Sem mudança desde {d}`, `Sin cambios desde el {d}`],
@@ -187,8 +187,8 @@ const T = [
 [`connections already post-quantum`, `conexões já pós-quânticas`, `conexiones ya poscuánticas`],
 [`after the fix below`, `após a correção abaixo`, `después de la corrección de abajo`],
 [`after the fixes below`, `após as correções abaixo`, `después de las correcciones de abajo`],
-[`Top action`, `Ação principal`, `Acción principal`],
-[`Top {n} actions`, `As {n} principais ações`, `Las {n} acciones principales`],
+[`Top action`, `Ação prioritária`, `Acción prioritaria`],
+[`Top {n} actions`, `As {n} ações prioritárias`, `Las {n} acciones prioritarias`],
 [`Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.`, `Mude para <a href="#" data-v="tech">Detalhes técnicos</a> para ver trechos de configuração e todas as constatações (em inglês).`, `Cambie a <a href="#" data-v="tech">Detalle técnico</a> para ver fragmentos de configuración y todos los hallazgos (en inglés).`],
 [`Copy as ticket`, `Copiar como chamado`, `Copiar como ticket`],
 [`Copied ✓`, `Copiado ✓`, `Copiado ✓`],
@@ -196,44 +196,44 @@ const T = [
 [`Framework`, `Norma`, `Marco`],
 [`Status`, `Situação`, `Estado`],
 [`What it asks · what we found`, `O que exige · o que encontramos`, `Qué exige · qué encontramos`],
-[`i For context`, `i Para contexto`, `i Como contexto`],
+[`i For context`, `i Informativo`, `i Informativo`],
 [`Guidance only, based on public, external checks. Not legal advice or a compliance certification.`, `Apenas orientação, com base em verificações externas e públicas. Não é aconselhamento jurídico nem certificação de conformidade.`, `Solo orientación, basada en verificaciones externas y públicas. No es asesoría legal ni una certificación de cumplimiento.`],
 [`Your suppliers`, `Seus fornecedores`, `Sus proveedores`],
-[`Companies that run encryption on your behalf. Their readiness is your readiness; ask the ones that aren't ready for a date.`, `Empresas que operam criptografia em seu nome. A prontidão delas é a sua; peça uma data às que ainda não estão prontas.`, `Empresas que operan cifrado en su nombre. La preparación de ellas es la suya; pida una fecha a las que todavía no están listas.`],
+[`Companies that run encryption on your behalf. Their readiness is your readiness; ask the ones that aren't ready for a date.`, `Empresas que operam criptografia em seu nome. Se elas não estão prontas, você também não está: peça uma data às que ainda faltam.`, `Empresas que operan cifrado en su nombre. Si ellas no están listas, usted tampoco: pida una fecha a las que faltan.`],
 [`Supplier`, `Fornecedor`, `Proveedor`],
 [`Role`, `Função`, `Función`],
 // data-lifetime calculator
-[`General business`, `Empresa em geral`, `Empresa en general`],
+[`General business`, `Empresas em geral`, `Empresa en general`],
 [`Legal`, `Jurídico`, `Legal`],
 [`Government and defense`, `Governo e defesa`, `Gobierno y defensa`],
 [`R&D and trade secrets`, `P&D e segredos comerciais`, `I+D y secretos comerciales`],
 [`How long does your data need to stay secret?`, `Por quanto tempo seus dados precisam continuar secretos?`, `¿Cuánto tiempo deben seguir secretos sus datos?`],
 [`Mosca's rule of thumb: if the years your data must stay confidential plus the years you need to migrate add up to more than the years until a quantum computer can break today's encryption, data you send now is already at risk.`, `Regra prática de Mosca: se os anos em que seus dados precisam continuar confidenciais mais os anos necessários para migrar somam mais do que os anos até um computador quântico quebrar a criptografia atual, os dados que você envia agora já estão em risco.`, `Regla práctica de Mosca: si los años que sus datos deben seguir confidenciales más los años que necesita para migrar suman más que los años hasta que una computadora cuántica pueda romper el cifrado actual, los datos que envía ahora ya están en riesgo.`],
 [`Industry`, `Setor`, `Sector`],
-[`Data must stay secret`, `Dados secretos por`, `Datos secretos durante`],
+[`Data must stay secret`, `Tempo que os dados devem ficar em sigilo:`, `Tiempo que los datos deben seguir en secreto:`],
 [`Time to finish migrating`, `Tempo para concluir a migração`, `Tiempo para terminar la migración`],
-[`Quantum computer could break it by`, `Um computador quântico poderia quebrá-la até`, `Una computadora cuántica podría romperlo hacia`],
-[`2030 (early estimate)`, `2030 (estimativa mais cedo)`, `2030 (estimación temprana)`],
+[`Quantum computer could break it by`, `Ano em que um computador quântico poderia quebrar a criptografia`, `Año en que una computadora cuántica podría romper el cifrado`],
+[`2030 (early estimate)`, `2030 (cenário mais próximo)`, `2030 (escenario más cercano)`],
 [`2035 (NIST's planning date)`, `2035 (data de planejamento do NIST)`, `2035 (fecha de planificación del NIST)`],
-[`2040 (late estimate)`, `2040 (estimativa tardia)`, `2040 (estimación tardía)`],
+[`2040 (late estimate)`, `2040 (cenário mais distante)`, `2040 (escenario más lejano)`],
 [`Migrating (y)`, `Migração (y)`, `Migración (y)`],
-[`Data must stay secret (x)`, `Dados secretos (x)`, `Datos secretos (x)`],
+[`Data must stay secret (x)`, `Sigilo dos dados (x)`, `Secreto de los datos (x)`],
 [`Quantum estimate (z)`, `Estimativa quântica (z)`, `Estimación cuántica (z)`],
 [`Quantum estimate: {year} (z = {z} years)`, `Estimativa quântica: {year} (z = {z} anos)`, `Estimación cuántica: {year} (z = {z} años)`],
 [`{n} year`, `{n} ano`, `{n} año`],
 [`{n} years`, `{n} anos`, `{n} años`],
 [`Migrating`, `Migração`, `Migración`],
-[`Data stays sensitive`, `Dados sensíveis`, `Datos sensibles`],
+[`Data stays sensitive`, `Dados ainda sigilosos`, `Datos aún confidenciales`],
 [`<b>At risk.</b> Data sent before your migration finishes must stay secret until about {end}, roughly {gap} past {zyear}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.`, `<b>Em risco.</b> Os dados enviados antes do fim da sua migração precisam continuar secretos até cerca de {end}, aproximadamente {gap} depois de {zyear}. Qualquer coisa gravada hoje poderia ser lida nesse intervalo: comece pela troca de chaves, o primeiro item da lista de correções.`, `<b>En riesgo.</b> Los datos enviados antes de que termine su migración deben seguir secretos hasta aproximadamente {end}, unos {gap} después de {zyear}. Todo lo que se grabe hoy podría leerse en ese intervalo: empiece por el intercambio de claves, el primer elemento de la lista de correcciones.`],
 [`<b>On track by this estimate</b>, with about {spare} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.`, `<b>Dentro do prazo por esta estimativa</b>, com cerca de {spare} de folga. Mantenha a margem: planos atrasam, e as estimativas para computadores quânticos continuam ficando mais próximas.`, `<b>A tiempo según esta estimación</b>, con unos {spare} de margen. Mantenga el margen: los planes se retrasan y las estimaciones para las computadoras cuánticas siguen adelantándose.`],
 [`A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.`, `Uma ajuda para planejamento, não uma previsão: ninguém sabe quando essa máquina vai existir. O NIST IR 8547 descontinua a troca de chaves clássica após 2030 e a proíbe após 2035. O valor padrão de migração vem do nível de risco deste domínio.`, `Una ayuda para planificar, no un pronóstico: nadie sabe cuándo existirá una máquina así. NIST IR 8547 declara obsoleto el intercambio de claves clásico después de 2030 y lo prohíbe después de 2035. El valor predeterminado de migración viene del nivel de riesgo de este dominio.`],
 // benchmark
-[`Benchmark`, `Comparação com o mercado`, `Comparación con el mercado`],
+[`Benchmark`, `Como você se compara`, `Cómo se compara`],
 [`All industries`, `Todos os setores`, `Todos los sectores`],
-[`Worldwide`, `Mundo todo`, `Todo el mundo`],
+[`Worldwide`, `Todos os países`, `Todos los países`],
 [`popular sites`, `sites populares`, `sitios populares`],
 [`sites ({scope})`, `sites ({scope})`, `sitios ({scope})`],
-[`Top {n}%`, `Top {n}%`, `Top {n}%`],
+[`Top {n}%`, `Entre os {n}% melhores`, `Entre el {n}% mejor`],
 [`of {sites} {peers}`, `de {sites} {peers}`, `de {sites} {peers}`],
 [`We think {domain} is in <b>{sector}</b>; pick another sector above if not.`, `Achamos que {domain} é do setor <b>{sector}</b>; se não for, escolha outro acima.`, `Creemos que {domain} pertenece al sector <b>{sector}</b>; si no, elija otro arriba.`],
 [`Compared with the most popular sites on the web plus Latin American organisations, scanned every week.`, `Comparado com os sites mais populares da web e organizações da América Latina, verificados toda semana.`, `Comparado con los sitios más populares de la web y organizaciones de América Latina, revisados cada semana.`],
@@ -254,7 +254,7 @@ const T = [
 [`+{p} points (now {s}/100)`, `+{p} pontos (agora {s}/100)`, `+{p} puntos (ahora {s}/100)`],
 [`What to do`, `O que fazer`, `Qué hacer`],
 [`Affected`, `Afetados`, `Afectados`],
-[`Done when`, `Concluído quando`, `Listo cuando`],
+[`Done when`, `Concluído quando`, `Se da por resuelto cuando`],
 [`A new check at {url} no longer lists this fix.`, `Uma nova verificação em {url} não lista mais esta correção.`, `Una nueva verificación en {url} ya no muestra esta corrección.`],
 
 // one-page report
@@ -263,7 +263,7 @@ const T = [
 [`Save as PDF / Print`, `Salvar como PDF / Imprimir`, `Guardar como PDF / Imprimir`],
 [`Loading the report…`, `Carregando o relatório…`, `Cargando el informe…`],
 [`Post-quantum readiness report`, `Relatório de prontidão pós-quântica`, `Informe de preparación poscuántica`],
-[`Post-quantum ready`, `Pronto para o pós-quântico`, `Listo para lo poscuántico`],
+[`Post-quantum ready`, `Preparado para a era pós-quântica`, `Preparado para la era poscuántica`],
 [`{pq} of {all} tested connections use post-quantum key exchange`, `{pq} de {all} conexões testadas usam troca de chaves pós-quântica`, `{pq} de {all} conexiones probadas usan intercambio de claves poscuántico`],
 [`out of 100 · grade {g}`, `de 100 · nota {g}`, `de 100 · calificación {g}`],
 [`{risk} risk`, `Risco {risk}`, `Riesgo {risk}`],
@@ -286,8 +286,8 @@ const T = [
 [`Website key exchange`, `Troca de chaves do site`, `Intercambio de claves del sitio`],
 [`Subdomains`, `Subdomínios`, `Subdominios`],
 [`Email key exchange`, `Troca de chaves do e-mail`, `Intercambio de claves del correo`],
-[`Email downgrade protection`, `Proteção contra rebaixamento do e-mail`, `Protección contra degradación del correo`],
-[`Top fix`, `Principal correção`, `Corrección principal`],
+[`Email downgrade protection`, `E-mail: criptografia obrigatória`, `Correo: cifrado obligatorio`],
+[`Top fix`, `Correção prioritária`, `Corrección prioritaria`],
 [`Post-quantum`, `Pós-quântico`, `Poscuántico`],
 [`Not advertised`, `Não anunciado`, `No anunciado`],
 [`On`, `Ativado`, `Activado`],
@@ -305,12 +305,12 @@ const T = [
 [`Enter at least two companies.`, `Informe pelo menos duas empresas.`, `Escriba al menos dos empresas.`],
 
 // leaderboard
-[`How post-quantum ready is the web? · PQ Ready leaderboard`, `Quão pronta para o pós-quântico está a web? · Ranking PQ Ready`, `¿Qué tan preparada para lo poscuántico está la web? · Ranking PQ Ready`],
-[`How post-quantum ready is the web?`, `Quão pronta para o pós-quântico está a web?`, `¿Qué tan preparada para lo poscuántico está la web?`],
+[`How post-quantum ready is the web? · PQ Ready leaderboard`, `A web está pronta para a era pós-quântica? · Ranking PQ Ready`, `¿Está la web preparada para la era poscuántica? · Ranking PQ Ready`],
+[`How post-quantum ready is the web?`, `A web está pronta para a era pós-quântica?`, `¿Está la web preparada para la era poscuántica?`],
 [`Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus a sample of banks, insurers, hospitals and Latin American organisations, a few at a time. Names without a website, such as CDN and API hosts, are left out.`, `Toda semana fazemos a verificação padrão (site, e-mail e DNS) nos sites mais populares do ranking de pesquisa <a href="https://tranco-list.eu">Tranco</a>, além de uma amostra de bancos, seguradoras, hospitais e organizações da América Latina, alguns de cada vez. Nomes sem site, como hosts de CDN e de API, ficam de fora.`, `Cada semana hacemos la verificación estándar (sitio, correo y DNS) en los sitios más populares del ranking de investigación <a href="https://tranco-list.eu">Tranco</a>, más una muestra de bancos, aseguradoras, hospitales y organizaciones de América Latina, unos pocos a la vez. Los nombres sin sitio web, como hosts de CDN y de API, quedan fuera.`],
 [`Loading…`, `Carregando…`, `Cargando…`],
 [`of {t} sites protect their website with ML-KEM`, `de {t} sites protegem o site com ML-KEM`, `de {t} sitios protegen su sitio con ML-KEM`],
-[`are fully ready: every tested connection post-quantum`, `estão totalmente prontos: todas as conexões testadas são pós-quânticas`, `están totalmente listos: todas las conexiones probadas son poscuánticas`],
+[`are fully ready: every tested connection post-quantum`, `estão totalmente prontos: todas as conexões testadas já têm proteção pós-quântica`, `están totalmente listos: todas las conexiones probadas ya tienen protección poscuántica`],
 [`of {n} sites with email get post-quantum inbound mail`, `de {n} sites com e-mail recebem e-mails com criptografia pós-quântica`, `de {n} sitios con correo reciben correo con cifrado poscuántico`],
 [`last scan · {src}`, `última verificação · {src}`, `última verificación · {src}`],
 [`Grades`, `Notas`, `Calificaciones`],
@@ -342,9 +342,9 @@ const T = [
 // methodology
 [`Methodology and FAQ · PQ Ready`, `Metodologia e perguntas frequentes · PQ Ready`, `Metodología y preguntas frecuentes · PQ Ready`],
 [`Methodology and FAQ`, `Metodologia e perguntas frequentes`, `Metodología y preguntas frecuentes`],
-[`PQ Ready tells you how much of your business's encrypted traffic is protected against quantum computers, in language you can take to a board meeting and with fixes your engineers can apply the same day.`, `O PQ Ready mostra quanto do tráfego criptografado da sua empresa está protegido contra computadores quânticos, em uma linguagem que você pode levar à diretoria e com correções que sua equipe técnica pode aplicar no mesmo dia.`, `PQ Ready le muestra qué parte del tráfico cifrado de su empresa está protegida contra las computadoras cuánticas, en un lenguaje que puede llevar al directorio y con correcciones que sus ingenieros pueden aplicar el mismo día.`],
+[`PQ Ready tells you how much of your business's encrypted traffic is protected against quantum computers, in language you can take to a board meeting and with fixes your engineers can apply the same day.`, `O PQ Ready mostra quanto do tráfego criptografado da sua empresa está protegido contra computadores quânticos, em uma linguagem que você pode levar à diretoria e com correções que sua equipe técnica pode aplicar no mesmo dia.`, `PQ Ready le muestra qué parte del tráfico cifrado de su empresa está protegida contra las computadoras cuánticas, en un lenguaje que puede presentar a la dirección y con correcciones que sus ingenieros pueden aplicar el mismo día.`],
 [`The risk in one paragraph`, `O risco em um parágrafo`, `El riesgo en un párrafo`],
-[`Encrypted traffic can be recorded today and stored. Once a large enough quantum computer exists, the classical key exchange that protected it (X25519, ECDHE, RSA) can be broken and the recording read. This is called <b>harvest now, decrypt later</b>. The defence is post-quantum key exchange, <b>ML-KEM</b>, standardised by NIST in August 2024 as FIPS 203. All major browsers already use it in a hybrid with X25519. What matters is whether <i>your</i> servers do.`, `O tráfego criptografado pode ser gravado e armazenado hoje. Quando existir um computador quântico grande o suficiente, a troca de chaves clássica que o protegeu (X25519, ECDHE, RSA) poderá ser quebrada e a gravação, lida. Isso se chama <b>colete agora, decifre depois</b>. A defesa é a troca de chaves pós-quântica, <b>ML-KEM</b>, padronizada pelo NIST em agosto de 2024 como FIPS 203. Todos os principais navegadores já a usam em modo híbrido com X25519. O que importa é se os <i>seus</i> servidores também usam.`, `El tráfico cifrado puede grabarse y almacenarse hoy. Cuando exista una computadora cuántica lo bastante grande, el intercambio de claves clásico que lo protegió (X25519, ECDHE, RSA) podrá romperse y la grabación, leerse. Esto se llama <b>recolectar ahora, descifrar después</b>. La defensa es el intercambio de claves poscuántico, <b>ML-KEM</b>, estandarizado por el NIST en agosto de 2024 como FIPS 203. Todos los navegadores principales ya lo usan en modo híbrido con X25519. Lo que importa es si <i>sus</i> servidores también lo hacen.`],
+[`Encrypted traffic can be recorded today and stored. Once a large enough quantum computer exists, the classical key exchange that protected it (X25519, ECDHE, RSA) can be broken and the recording read. This is called <b>harvest now, decrypt later</b>. The defence is post-quantum key exchange, <b>ML-KEM</b>, standardised by NIST in August 2024 as FIPS 203. All major browsers already use it in a hybrid with X25519. What matters is whether <i>your</i> servers do.`, `O tráfego criptografado pode ser gravado e armazenado hoje. Quando existir um computador quântico grande o suficiente, a troca de chaves clássica que o protegeu (X25519, ECDHE, RSA) poderá ser quebrada e a gravação, lida. Isso é conhecido como <b>gravar agora, decifrar depois</b> (harvest now, decrypt later). A defesa é a troca de chaves pós-quântica, <b>ML-KEM</b>, padronizada pelo NIST em agosto de 2024 como FIPS 203. Todos os principais navegadores já a usam em modo híbrido com X25519. O que importa é se os <i>seus</i> servidores também usam.`, `El tráfico cifrado puede grabarse y almacenarse hoy. Cuando exista una computadora cuántica lo bastante grande, el intercambio de claves clásico que lo protegió (X25519, ECDHE, RSA) podrá romperse y la grabación, leerse. Esto se conoce como <b>grabar ahora, descifrar después</b> (harvest now, decrypt later). La defensa es el intercambio de claves poscuántico, <b>ML-KEM</b>, estandarizado por el NIST en agosto de 2024 como FIPS 203. Todos los navegadores principales ya lo usan en modo híbrido con X25519. Lo que importa es si <i>sus</i> servidores también lo hacen.`],
 [`What we test`, `O que testamos`, `Qué probamos`],
 [`Every test is an ordinary connection or DNS lookup, the same as a browser or mail server makes. We never log in, send email, or try anything a normal visitor wouldn't.`, `Cada teste é uma conexão ou consulta DNS comum, igual às que um navegador ou servidor de e-mail faz. Nunca fazemos login, enviamos e-mails ou tentamos algo que um visitante normal não faria.`, `Cada prueba es una conexión o consulta DNS común, igual a las que hace un navegador o un servidor de correo. Nunca iniciamos sesión, enviamos correos ni intentamos nada que un visitante normal no haría.`],
 [`<b>Website:</b> a TLS 1.3 handshake offering hybrid X25519MLKEM768 the way Chrome does, then a second one offering only ML-KEM, to tell "supported" from "preferred". Each IPv4 and IPv6 address is tested separately.`, `<b>Site:</b> um handshake TLS 1.3 oferecendo o híbrido X25519MLKEM768 como o Chrome faz, e depois outro oferecendo só ML-KEM, para distinguir "suportado" de "preferido". Cada endereço IPv4 e IPv6 é testado separadamente.`, `<b>Sitio web:</b> un handshake TLS 1.3 que ofrece el híbrido X25519MLKEM768 como lo hace Chrome, y luego otro que ofrece solo ML-KEM, para distinguir "admitido" de "preferido". Cada dirección IPv4 e IPv6 se prueba por separado.`],
@@ -360,7 +360,7 @@ const T = [
 [`Part`, `Parte`, `Parte`],
 [`Weight`, `Peso`, `Peso`],
 [`TLS configuration`, `Configuração TLS`, `Configuración TLS`],
-[`Email downgrade protection (MTA-STS / DANE)`, `Proteção contra rebaixamento do e-mail (MTA-STS / DANE)`, `Protección contra degradación del correo (MTA-STS / DANE)`],
+[`Email downgrade protection (MTA-STS / DANE)`, `E-mail: criptografia obrigatória (MTA-STS / DANE)`, `Correo: cifrado obligatorio (MTA-STS / DANE)`],
 [`Third parties`, `Terceiros`, `Terceros`],
 [`Crypto agility (CAA, HTTPS record, ECH)`, `Agilidade criptográfica (CAA, registro HTTPS, ECH)`, `Agilidad criptográfica (CAA, registro HTTPS, ECH)`],
 [`Each optional probe`, `Cada teste opcional`, `Cada prueba opcional`],
@@ -381,9 +381,9 @@ const T = [
 [`Hybrid`, `Híbrido`, `Híbrido`],
 [`Classical and post-quantum key exchange used together (X25519MLKEM768). Safe if either one holds.`, `Troca de chaves clássica e pós-quântica usadas juntas (X25519MLKEM768). Segura se qualquer uma delas resistir.`, `Intercambio de claves clásico y poscuántico usados juntos (X25519MLKEM768). Seguro si cualquiera de los dos resiste.`],
 [`The post-quantum signature standard (FIPS 204). Public certificate authorities can't issue it yet.`, `O padrão pós-quântico de assinatura (FIPS 204). As autoridades certificadoras públicas ainda não podem emiti-lo.`, `El estándar poscuántico de firma (FIPS 204). Las autoridades certificadoras públicas todavía no pueden emitirlo.`],
-[`Harvest now, decrypt later`, `Colete agora, decifre depois`, `Recolectar ahora, descifrar después`],
+[`Harvest now, decrypt later`, `Gravar agora, decifrar depois (harvest now, decrypt later)`, `Grabar ahora, descifrar después (harvest now, decrypt later)`],
 [`Recording encrypted traffic today to decrypt it once quantum computers are strong enough.`, `Gravar tráfego criptografado hoje para decifrá-lo quando os computadores quânticos forem fortes o suficiente.`, `Grabar tráfico cifrado hoy para descifrarlo cuando las computadoras cuánticas sean lo bastante potentes.`],
-[`Forward secrecy`, `Sigilo futuro (forward secrecy)`, `Secreto hacia adelante (forward secrecy)`],
+[`Forward secrecy`, `Forward secrecy (sigilo das sessões passadas)`, `Forward secrecy (secreto de las sesiones pasadas)`],
 [`Each session uses a fresh key, so a stolen server key doesn't unlock old recordings. RSA key exchange doesn't have it.`, `Cada sessão usa uma chave nova, então uma chave de servidor roubada não abre gravações antigas. A troca de chaves RSA não tem isso.`, `Cada sesión usa una clave nueva, así que una clave de servidor robada no abre grabaciones antiguas. El intercambio de claves RSA no lo tiene.`],
 [`NSA's algorithm suite for US national security systems, which requires ML-KEM-1024 on a fixed timeline.`, `O conjunto de algoritmos da NSA para sistemas de segurança nacional dos EUA, que exige ML-KEM-1024 em um cronograma fixo.`, `El conjunto de algoritmos de la NSA para sistemas de seguridad nacional de EE. UU., que exige ML-KEM-1024 con un calendario fijo.`],
 [`A policy that makes other mail servers use verified TLS when delivering to you.`, `Uma política que faz outros servidores de e-mail usarem TLS verificado ao entregar para você.`, `Una política que obliga a otros servidores de correo a usar TLS verificado al entregarle correo.`],
@@ -454,19 +454,40 @@ window.translateTree = root => {
   walk(root);
 };
 
+// Language switcher: a globe button at the end of the header nav that opens
+// a short menu of native names, plus a plain line of links in the footer.
+// Each choice is a real link to the same page with ?lang=, so it works with
+// a middle click and keeps the domain being viewed.
+const NAMES = [["en", "English"], ["pt", "Português"], ["es", "Español"]];
+const hrefFor = v => { const u = new URL(location.href); u.searchParams.set("lang", v); return u.pathname + u.search + u.hash; };
+const GLOBE = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>`;
 function picker(){
   const nav = document.querySelector("header.top nav");
-  if (!nav || nav.querySelector(".langsel")) return;
-  const s = document.createElement("select");
-  s.className = "langsel";
-  s.setAttribute("aria-label", t("Language"));
-  for (const [v, n] of [["en", "English"], ["pt", "Português"], ["es", "Español"]]) s.add(new Option(n, v, false, v === lang));
-  s.onchange = () => {
-    localStorage.setItem("pqlang", s.value);
-    const u = new URL(location.href); u.searchParams.delete("lang");
-    location.replace(u);
-  };
-  nav.prepend(s);
+  if (nav && !nav.querySelector(".lang")) {
+    const box = document.createElement("div");
+    box.className = "lang";
+    const cur = NAMES.find(n => n[0] === lang)[1];
+    box.innerHTML = `<button type="button" class="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="${t("Language")}: ${cur}" title="${t("Language")}">${GLOBE}<span>${lang.toUpperCase()}</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <ul class="lang-menu" hidden>${NAMES.map(([v, n]) => `<li><a href="${hrefFor(v)}" hreflang="${v}" lang="${v}"${v === lang ? ' aria-current="true"' : ""}>${n}</a></li>`).join("")}</ul>`;
+    nav.append(box);
+    const btn = box.querySelector("button"), menu = box.querySelector("ul");
+    const open = on => { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) (menu.querySelector("[aria-current]") || menu.querySelector("a")).focus(); };
+    btn.addEventListener("click", () => open(menu.hidden));
+    document.addEventListener("click", e => { if (!box.contains(e.target)) open(false); });
+    box.addEventListener("keydown", e => {
+      const links = [...menu.querySelectorAll("a")], i = links.indexOf(document.activeElement);
+      if (e.key === "Escape") { open(false); btn.focus(); }
+      else if (e.key === "ArrowDown" && !menu.hidden) { e.preventDefault(); links[(i + 1) % links.length].focus(); }
+      else if (e.key === "ArrowUp" && !menu.hidden) { e.preventDefault(); links[(i - 1 + links.length) % links.length].focus(); }
+    });
+  }
+  const foot = document.querySelector("footer");
+  if (foot && !foot.querySelector(".langfoot")) {
+    const s = document.createElement("span");
+    s.className = "langfoot";
+    s.innerHTML = GLOBE + NAMES.map(([v, n]) => v === lang ? `<b>${n}</b>` : `<a href="${hrefFor(v)}" hreflang="${v}" lang="${v}">${n}</a>`).join("");
+    foot.append(s);
+  }
 }
 document.title = t(document.title);
 const ready = () => { picker(); translateTree(document.body); };

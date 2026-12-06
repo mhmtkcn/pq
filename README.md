@@ -111,7 +111,7 @@ In JSON these are `summary`, `suppliers`, `compliance`, and `title`/`owner`/`eff
 
 ### Languages
 
-The site is in English, Portuguese (Brazil) and Spanish. It picks the language from `?lang=pt|es`, then the visitor's earlier choice, then the browser, with a picker in the header (`web/i18n.js`). `GET /api/check?…&lang=pt` returns the business layer translated: headline, summary, risk, action titles, owners and effort, deadlines, regulations, supplier roles and section titles (`i18n.go`). Findings and config fixes in the engineering detail stay in English.
+The site is in English, Portuguese (Brazil) and Spanish. English is the default; the language menu in the header (or `?lang=pt|es`) switches, and the choice is remembered (`web/i18n.js`). Translations are written to read naturally, not word for word. `GET /api/check?…&lang=pt` returns the business layer translated: headline, summary, risk, action titles, owners and effort, deadlines, regulations, supplier roles and section titles (`i18n.go`). Findings and config fixes in the engineering detail stay in English.
 
 ### Weekly email monitoring
 
