@@ -498,5 +498,5 @@ I18N = {
 "Couldn't send the confirmation email. Please try again later.": "Onay e-postası gönderilemedi. Lütfen daha sonra yeniden deneyin.",
 "Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href=\"https://tranco-list.eu\">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.": "Her hafta, <a href=\"https://tranco-list.eu\">Tranco</a> araştırma sıralamasındaki en popüler sitelerde ve ayrıca dünyanın en büyük bankalarında, kripto hizmetlerinde, ülke hükümetlerinde ve birçok ülkenin tanınmış kuruluşlarında standart kontrolü (web sitesi, e-posta ve DNS) azar azar çalıştırıyoruz. Her kuruluş yalnızca bir kez listelenir. CDN ve API sunucuları gibi web sitesi olmayan adlar dahil edilmez.",
 "Crypto and digital assets": "Kripto ve dijital varlıklar",
-"Banks, crypto and government": "Bankalar, kripto ve kamu"
+"Top 100 sites, banks, crypto and government": "En çok ziyaret edilen 100 site, bankalar, kripto ve kamu"
 };
