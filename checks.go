@@ -586,27 +586,47 @@ var dnssecAlgs = map[uint8]string{
 	13: "ECDSA P-256", 14: "ECDSA P-384", 15: "Ed25519", 16: "Ed448",
 }
 
+// zoneApex walks up from name to the first name with NS records and returns
+// it with those records. It stops above the registered domain's parent, so it
+// never reports a TLD; if nothing answers it returns name unchanged.
+func (c *Checker) zoneApex(ctx context.Context, name string) (string, []*net.NS) {
+	labels := strings.Split(strings.TrimSuffix(name, "."), ".")
+	for i := 0; i < len(labels)-1; i++ {
+		z := strings.Join(labels[i:], ".")
+		if ns, err := c.resolver.LookupNS(ctx, z); err == nil && len(ns) > 0 {
+			return z, ns
+		}
+	}
+	return name, nil
+}
+
 func (c *Checker) checkDNS(ctx context.Context, domain string) (Section, []string) {
 	s := Section{
 		ID:    "dns",
 		Title: "DNS (DNSSEC)",
 		Why:   "DNSSEC uses signatures, and there is no post-quantum DNSSEC algorithm in production yet. Nobody can pass this today. It matters less right now, because a recorded signature can't be broken after the fact. What counts is being signed and ready to switch when a standard lands.",
 	}
-	ns, _ := c.resolver.LookupNS(ctx, domain)
+	// DNSSEC keys live at the zone apex, so for a name like api.example.com
+	// look at the closest enclosing zone (the first name up the tree that has
+	// its own NS records), not at the host name itself.
+	zone, ns := c.zoneApex(ctx, domain)
 	var nsNames []string
 	for _, n := range ns {
 		nsNames = append(nsNames, strings.TrimSuffix(n.Host, "."))
 	}
 	it := Item{Target: domain, Facts: map[string]string{}}
+	if zone != domain {
+		it.Facts["Zone"] = zone
+	}
 	if len(nsNames) > 0 {
 		if len(nsNames) > 4 {
 			nsNames = nsNames[:4]
 		}
 		it.Facts["Name servers"] = strings.Join(nsNames, ", ")
 	}
-	res, err := queryDNSKEY(ctx, domain)
+	res, err := queryDNSKEY(ctx, zone)
 	if err == nil && len(res.algs) > 0 {
-		c.dnssecHealth(ctx, domain, &it)
+		c.dnssecHealth(ctx, zone, &it)
 	}
 	switch {
 	case err != nil:

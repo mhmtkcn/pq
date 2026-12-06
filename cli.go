@@ -202,7 +202,7 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 // factOrder is the order facts are shown in, here and in the web page.
 var factOrder = []string{"Key exchange", "TLS version", "Cipher", "CNSA 2.0 (ML-KEM-1024)", "Old TLS (1.0/1.1)", "HSTS",
 	"TLS handled by", "Server", "Certificate key", "Certificate signed with", "Certificate valid", "Certificate expires",
-	"Provider", "MTA-STS", "DANE (TLSA)", "DNSSEC", "Algorithm", "Smallest RSA key", "Denial of existence", "Chain of trust", "Name servers"}
+	"Provider", "MTA-STS", "DANE (TLSA)", "Zone", "DNSSEC", "Algorithm", "Smallest RSA key", "Denial of existence", "Chain of trust", "Name servers"}
 
 type column struct{ id, title string }
 

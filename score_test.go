@@ -49,3 +49,12 @@ func TestScoreScalesAndPartial(t *testing.T) {
 		t.Fatalf("got %d with %+v", sc.Value, sc.Breakdown)
 	}
 }
+
+func TestDNSSECAdviceIsNotAWeakness(t *testing.T) {
+	if dnssecWeak([]string{dnssecNoAction}) {
+		t.Fatal("the standing advice alone should not cost points")
+	}
+	if !dnssecWeak([]string{"Set NSEC3 iterations to 0", dnssecNoAction}) {
+		t.Fatal("a real fix should count as a weakness")
+	}
+}

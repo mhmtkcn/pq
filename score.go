@@ -186,7 +186,7 @@ func ComputeScore(r *Report) Score {
 				switch it.Status {
 				case StWaiting:
 					v, note := 1.0, "Signed and validating"
-					if len(it.Fix) > 0 {
+					if dnssecWeak(it.Fix) {
 						v, note = 0.6, "Signed, with weaknesses to fix"
 					}
 					add("dnssec", "DNSSEC", v, wDNSSEC, note)
@@ -240,3 +240,14 @@ func contains(list []string, s string) bool {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// dnssecWeak reports whether a signed zone has real problems to fix, as
+// opposed to only the standing "nothing to do yet" advice.
+func dnssecWeak(fixes []string) bool {
+	for _, f := range fixes {
+		if f != dnssecNoAction {
+			return true
+		}
+	}
+	return false
+}

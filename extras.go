@@ -734,6 +734,9 @@ var _ = net.ParseIP
 
 // dnssecHealth adds what's weak about a signed zone today: SHA-1 algorithms,
 // short RSA keys, and NSEC3 iterations above RFC 9276's advice.
+// dnssecNoAction is advice, not a weakness; the score ignores it.
+const dnssecNoAction = "No action needed for post-quantum yet: no post-quantum DNSSEC algorithm is standardised. Keep the zone signed so the switch will be a key rollover."
+
 func (c *Checker) dnssecHealth(ctx context.Context, domain string, it *Item) {
 	r, err := queryRRs(ctx, domain, typeDNSKEY)
 	if err != nil {
@@ -778,5 +781,5 @@ func (c *Checker) dnssecHealth(ctx context.Context, domain string, it *Item) {
 	if _, ok := it.Facts["Denial of existence"]; !ok {
 		it.Facts["Denial of existence"] = "NSEC"
 	}
-	it.Fix = append(it.Fix, "No action needed for post-quantum yet: no post-quantum DNSSEC algorithm is standardised. Keep the zone signed so the switch will be a key rollover.")
+	it.Fix = append(it.Fix, dnssecNoAction)
 }
