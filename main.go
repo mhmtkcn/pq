@@ -115,8 +115,11 @@ func (c *cache) put(k string, r *Report, ttl time.Duration) {
 
 func clientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
+		// Take the last hop: that is the address our own proxy saw. Earlier
+		// entries come from the client and can be forged to dodge limits.
 		if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
-			return strings.TrimSpace(strings.Split(xf, ",")[0])
+			parts := strings.Split(xf, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
 		}
 	}
 	h, _, err := net.SplitHostPort(r.RemoteAddr)

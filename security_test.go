@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"errors"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -102,5 +103,17 @@ func TestBaseDomain(t *testing.T) {
 		if got := baseDomain(in); got != want {
 			t.Errorf("baseDomain(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestClientIPBehindProxy(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.Header.Set("X-Forwarded-For", "6.6.6.6, 203.0.113.7")
+	if got := clientIP(r, true); got != "203.0.113.7" {
+		t.Fatalf("clientIP = %q, want the proxy-added last hop", got)
+	}
+	if got := clientIP(r, false); got != "127.0.0.1" {
+		t.Fatalf("clientIP without trust = %q", got)
 	}
 }

@@ -4,6 +4,8 @@ Type in a domain and find out whether its website, email and DNS are ready for
 post-quantum cryptography. Works as a website or as a command-line script.
 One Go binary, no dependencies outside the standard library.
 
+**Try it:** https://pq.akcin.net
+
 ## Post-quantum status
 
 **Ready.** PQ Ready's own website and API are served over TLS 1.3 with the
@@ -118,7 +120,23 @@ should pass its own test.
 
 For local testing, plain HTTP is fine: `./pqready serve -listen :8080`.
 If you put a reverse proxy in front instead, make sure the proxy offers
-`X25519MLKEM768`, and confirm it with `pqready check`.
+`X25519MLKEM768`, and confirm it with `pqready check`. Caddy 2.10 and later
+does this by default. pq.akcin.net runs this way:
+
+```
+pq.akcin.net {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+```sh
+./pqready serve -listen 127.0.0.1:8080 -trust-proxy -cors-origin https://example.com
+```
+
+With `-trust-proxy`, the visitor address comes from the last
+`X-Forwarded-For` entry (the one your proxy added), so a forged header can't
+dodge the rate limits.
 
 Flags for `serve`:
 
