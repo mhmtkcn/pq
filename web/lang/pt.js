@@ -498,5 +498,6 @@ I18N = {
 "Couldn't send the confirmation email. Please try again later.": "Não foi possível enviar o e-mail de confirmação. Tente de novo mais tarde.",
 "Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href=\"https://tranco-list.eu\">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.": "Toda semana rodamos a verificação padrão (site, e-mail e DNS) nos sites mais populares do ranking de pesquisa <a href=\"https://tranco-list.eu\">Tranco</a> e também nos maiores bancos do mundo, em serviços de cripto, governos nacionais e organizações conhecidas de muitos países, alguns por vez. Cada empresa aparece uma única vez. Nomes sem site, como servidores de CDN e de API, ficam de fora.",
 "Crypto and digital assets": "Cripto e ativos digitais",
-"Top 30 sites, banks, crypto and government": "Os 30 sites mais visitados, bancos, cripto e governo"
+"Top 30 sites, banks, crypto and government": "Os 30 sites mais visitados, bancos, cripto e governo",
+"Why it matters": "Por que importa"
 };

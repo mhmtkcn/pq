@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why post-quantum matters now · PQ Ready</title>
+<meta name="description" content="Encrypted traffic recorded today can be decrypted once quantum computers arrive. Why that matters now, and what PQ Ready assesses.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="PQ Ready home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
+      <span>PQ Ready<small>Post-quantum readiness</small></span>
+    </a>
+    <nav><a href="/">Free assessment</a><a href="/compare.html">Compare</a><a href="/leaderboard.html">Leaderboard</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
+  </header>
+
+  <section class="landing" style="margin-top:28px">
+    <div id="how">
+      <h1 style="margin:0 0 8px;max-width:none;font-size:clamp(30px,4.6vw,44px)">Why this matters now</h1>
+      <p class="sub">Quantum computers don't need to exist yet to put your data at risk. Encrypted traffic that is recorded today can be decrypted later.</p>
+      <div class="hndl">
+        <div class="step">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="var(--bad-bg)"/><circle cx="20" cy="20" r="6" fill="var(--bad)"/><circle cx="20" cy="20" r="11" fill="none" stroke="var(--bad)" stroke-width="2" opacity=".5"/></svg>
+          <div class="n">TODAY</div><h4>Traffic is recorded</h4>
+          <p>Anyone on the network path can copy encrypted logins, API calls and email in bulk. Storage is cheap.</p>
+        </div>
+        <div class="step">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="var(--partial-bg)"/><rect x="12" y="11" width="16" height="18" rx="3" fill="none" stroke="var(--partial)" stroke-width="2.4"/><path d="M15 17h10M15 21h10M15 25h6" stroke="var(--partial)" stroke-width="2"/></svg>
+          <div class="n">YEARS PASS</div><h4>It sits in storage</h4>
+          <p>Medical records, contracts, credentials and trade secrets stay valuable for 10 to 30 years.</p>
+        </div>
+        <div class="step">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="var(--accent-soft)"/><path d="M13 21l5 5 10-12" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="n">Q-DAY</div><h4>Classical keys break</h4>
+          <p>A large quantum computer breaks X25519, ECDHE and RSA. Only traffic that used <b>ML-KEM</b> key exchange stays private.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="what" style="margin-top:56px">
+      <h2>What we assess</h2>
+      <p class="sub">Every test is an ordinary connection, the same as a customer's browser makes. Nothing to install, no access needed, and we never log in, send email or store your data.</p>
+      <div class="checks">
+        <div class="chk"><div class="e">🛒</div><h4>Customer traffic</h4><p>Logins, payments and form data between your customers and your website, on every server behind it.</p></div>
+        <div class="chk"><div class="e">📨</div><h4>Email and invoices</h4><p>Whether email reaching your company (contracts, invoices, password resets) is protected, and whether that protection can be stripped.</p></div>
+        <div class="chk"><div class="e">🔐</div><h4>Logins, portals and APIs</h4><p>The sub-sites where sensitive traffic usually lives: customer portals, staff logins, VPNs and APIs.</p></div>
+        <div class="chk"><div class="e">🤝</div><h4>Suppliers</h4><p>Your CDN, email provider, DNS host and the outside services your homepage loads. Their readiness is your readiness.</p></div>
+        <div class="chk"><div class="e">📅</div><h4>Regulatory deadlines</h4><p>Where you stand against NIST, the EU roadmap, PCI DSS, DORA, NIS2 and CNSA 2.0, and how many years you have left.</p></div>
+        <div class="chk"><div class="e">📄</div><h4>Board-ready report</h4><p>A risk level in plain words, the top actions with owners and effort, a one-page PDF, and a benchmark against popular sites.</p></div>
+      </div>
+      <h2 style="margin-top:56px">What we check</h2>
+      <div class="checks">
+        <div class="chk"><div class="e">🌐</div><h4>Website key exchange</h4><p>We connect like Chrome or Safari and see whether the server picks hybrid X25519 + ML-KEM-768. A second connection offers only ML-KEM, to tell "supported" apart from "preferred".</p></div>
+        <div class="chk"><div class="e">🧭</div><h4>Every server, IPv4 and IPv6</h4><p>Load balancers and anycast hide many machines behind one name. We test each address, so one server that was never upgraded can't hide.</p></div>
+        <div class="chk"><div class="e">🔑</div><h4>RSA key exchange</h4><p>Old TLS 1.2 suites that encrypt the session to the certificate's RSA key have no forward secrecy. Break that one key and every recorded session opens.</p></div>
+        <div class="chk"><div class="e">🗂️</div><h4>Subdomains</h4><p>Login, API, VPN and mail names from public certificate logs. That's where the sensitive traffic usually is.</p></div>
+        <div class="chk"><div class="e">📨</div><h4>Email</h4><p>STARTTLS on each MX host, plus MTA-STS and DANE, without which an attacker can strip encryption entirely.</p></div>
+        <div class="chk"><div class="e">🧩</div><h4>Third parties</h4><p>Scripts, fonts and analytics your homepage pulls in run in the visitor's browser over their own TLS connections. We test those too.</p></div>
+        <div class="chk"><div class="e">🛡️</div><h4>TLS floor</h4><p>TLS 1.3, TLS 1.0/1.1 turned off, HSTS, and ML-KEM-1024 for NSA's CNSA 2.0.</p></div>
+        <div class="chk"><div class="e">⚡</div><h4>HTTP/3 (QUIC)</h4><p>A real QUIC handshake, separate from TCP. CDNs often run a different TLS stack for HTTP/3, so it can differ.</p></div>
+        <div class="chk"><div class="e">🔗</div><h4>Certificate chain</h4><p>Every certificate up to the root: algorithms, weak links, any ML-DSA, and lifetime against the coming 100- and 47-day limits.</p></div>
+        <div class="chk"><div class="e">🧷</div><h4>CAA, HTTPS records, ECH</h4><p>Who may issue your certificates, whether DNS announces HTTP/3, and Encrypted Client Hello, which hides the site name.</p></div>
+        <div class="chk"><div class="e">📜</div><h4>Certificates and DNSSEC</h4><p>Key types, signatures, expiry and DNSSEC health. Public CAs can't issue post-quantum certificates yet, so these don't affect the verdict.</p></div>
+        <div class="chk"><div class="e">⏱️</div><h4>Optional: more ports</h4><p>SSH, mail-client ports, LDAPS, RDP, SIP, XMPP, MQTT and alternate HTTPS ports (only the open ones are tested), DNS over TLS on name servers, and any time server or resolver you name.</p></div>
+      </div>
+      <p class="sub" style="margin-top:22px">Every business gets a <b>readiness score from 0 to 100</b>: website key exchange 35, subdomains 15, email key exchange 15, TLS configuration 15, email downgrade protection 5, DNSSEC 5, third parties 5, crypto agility (CAA, HTTPS record, ECH) 5, and 5 for each optional probe. Parts that don't apply are left out. A+ is 95 and up, A 85, B 70, C 50, D 30.</p>
+      <div class="legend">
+        <span class="s-ready"><span class="ic">✓</span>Ready: post-quantum key exchange is used</span>
+        <span class="s-partial"><span class="ic">~</span>Partly ready: supported, but not always used</span>
+        <span class="s-not_ready"><span class="ic">✕</span>Not ready: classical only</span>
+        <span class="s-waiting"><span class="ic">…</span>Waiting on standards</span>
+      </div>
+    </div>
+    <div class="trust" style="margin-top:44px"><span>Built on NIST FIPS 203 (ML-KEM)</span><span>Mapped to NIST IR 8547, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2</span><span>No sign-up, no tracking</span><span>Open source</span></div>
+    <p class="cta"><a class="btn" href="/">Free assessment</a><a href="/about.html">Methodology</a></p>
+  </section>
+
+  <footer>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pq">Apache 2.0</a>.</span>
+    <span id="ver" class="ver"></span>
+  </footer>
+</div>
+<script>
+fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `Version <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+</script>
+</body>
+</html>

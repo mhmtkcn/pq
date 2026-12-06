@@ -336,3 +336,12 @@ form.watch input{flex:1 1 240px;font:15px var(--sans);padding:9px 12px;border:1p
 .langfoot b{font-weight:600;color:var(--ink)}
 @media (max-width:760px){.top nav .lang{padding-left:0;border-left:0}.lang-menu{left:0;right:auto}}
 @media print{.lang,.langfoot{display:none!important}}
+
+/* quiet links under the form; the explainer lives on /why.html */
+.more{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;margin:40px 0 0;font-size:14.5px}
+.more a,.cta a:not(.btn){color:var(--muted);text-decoration:none}
+.more a::after{content:" →";color:var(--faint)}
+.more a:hover,.cta a:not(.btn):hover{color:var(--ink)}
+.more[hidden]{display:none}
+.cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 26px;margin:36px 0 0}
+.cta .btn{background:var(--brand);color:#fff;border-color:var(--brand);font-size:15px;border-radius:12px;padding:12px 22px}
