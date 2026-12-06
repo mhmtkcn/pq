@@ -440,12 +440,20 @@ func main() {
 
 	// GET /og/example.com.png: the share card for a domain's latest
 	// standard result (or the generic card). Never starts a check.
-	favicon := faviconPNG()
+	favicon := icoFile(map[int][]byte{16: iconPNG(16, false), 32: iconPNG(32, false), 48: iconPNG(48, false)}, 16, 32, 48)
+	touchIcon := iconPNG(180, true)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Content-Type", "image/x-icon")
 		w.Header().Set("Cache-Control", "max-age=604800")
 		w.Write(favicon)
 	})
+	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"} {
+		mux.HandleFunc("GET "+p, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Cache-Control", "max-age=604800")
+			w.Write(touchIcon)
+		})
+	}
 	mux.HandleFunc("GET /og/{file}", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimSuffix(r.PathValue("file"), ".png")
 		host := strings.TrimPrefix(strings.TrimPrefix(base(r), "https://"), "http://")

@@ -167,14 +167,18 @@ func ogImage(r *Report, host string) []byte {
 	return buf.Bytes()
 }
 
-// faviconPNG is the shield logo as a 64x64 PNG, for browsers and crawlers
-// that ask for /favicon.ico instead of reading the page's SVG icon.
-func faviconPNG() []byte {
-	const S = 64
-	img := image.NewRGBA(image.Rect(0, 0, S, S))
+// iconPNG is the shield logo as a size x size PNG: the favicon for browsers
+// and crawlers that ask for /favicon.ico, and (on a white background, which
+// iOS expects) the home-screen icon.
+func iconPNG(size int, background bool) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	if background {
+		fillRect(img, 0, 0, size, size, color.RGBA{255, 255, 255, 255})
+	}
+	k := float64(size) / 64
 	navy := color.RGBA{15, 42, 74, 255}
 	teal := color.RGBA{20, 184, 184, 255}
-	in := func(x, y float64) bool { // shield: flat top, curved point at the bottom
+	in := func(x, y float64) bool { // in 64-unit space: flat top, curved point at the bottom
 		if y < 4 || y > 60 || x < 8 || x > 56 {
 			return false
 		}
@@ -184,34 +188,59 @@ func faviconPNG() []byte {
 		half := 24 * math.Sqrt(math.Max(0, 1-math.Pow((y-34)/26, 2)))
 		return math.Abs(x-32) <= half
 	}
-	for y := 0; y < S; y++ {
-		for x := 0; x < S; x++ {
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
 			n := 0
 			for sy := 0; sy < 4; sy++ {
 				for sx := 0; sx < 4; sx++ {
-					if in(float64(x)+(float64(sx)+.5)/4, float64(y)+(float64(sy)+.5)/4) {
+					if in((float64(x)+(float64(sx)+.5)/4)/k, (float64(y)+(float64(sy)+.5)/4)/k) {
 						n++
 					}
 				}
 			}
 			if n > 0 {
-				c := navy
-				c.A = uint8(n * 255 / 16)
-				img.SetRGBA(x, y, c)
+				img.SetRGBA(x, y, blend(img.RGBAAt(x, y), navy, float64(n)/16))
 			}
 		}
 	}
+	w := int(math.Max(2, 2*k))
 	line := func(x0, y0, x1, y1 float64) {
-		for t := 0.0; t <= 1; t += 0.01 {
-			cx, cy := x0+(x1-x0)*t, y0+(y1-y0)*t
-			fillRect(img, int(cx)-2, int(cy)-2, int(cx)+2, int(cy)+2, teal)
+		for t := 0.0; t <= 1; t += 0.005 {
+			cx, cy := (x0+(x1-x0)*t)*k, (y0+(y1-y0)*t)*k
+			fillRect(img, int(cx)-w, int(cy)-w, int(cx)+w, int(cy)+w, teal)
 		}
 	}
 	line(21, 22, 32, 33)
 	line(43, 22, 32, 33)
 	line(32, 33, 37.6, 44)
-	drawRing(img, 32, 33, 5, 5, 1, teal, teal)
+	drawRing(img, 32*k, 33*k, 5*k, 5*k, 1, teal, teal)
 	var buf bytes.Buffer
 	png.Encode(&buf, img)
 	return buf.Bytes()
+}
+
+// icoFile wraps PNG images in the .ico container browsers expect at /favicon.ico.
+func icoFile(pngs map[int][]byte, sizes ...int) []byte {
+	var b bytes.Buffer
+	le16 := func(v int) { b.WriteByte(byte(v)); b.WriteByte(byte(v >> 8)) }
+	le32 := func(v int) { le16(v & 0xffff); le16(v >> 16) }
+	le16(0)
+	le16(1)
+	le16(len(sizes))
+	off := 6 + 16*len(sizes)
+	for _, sz := range sizes {
+		b.WriteByte(byte(sz % 256)) // 256 is written as 0
+		b.WriteByte(byte(sz % 256))
+		b.WriteByte(0)
+		b.WriteByte(0)
+		le16(1)
+		le16(32)
+		le32(len(pngs[sz]))
+		le32(off)
+		off += len(pngs[sz])
+	}
+	for _, sz := range sizes {
+		b.Write(pngs[sz])
+	}
+	return b.Bytes()
 }
