@@ -33,6 +33,7 @@ var sectorNames = []struct{ ID, Name string }{
 	{"technology", "Technology and software"},
 	{"telecom", "Telecom and internet"},
 	{"travel", "Travel and hospitality"},
+	{"crypto", "Crypto and digital assets"},
 	{"other", "Other"},
 }
 
@@ -156,6 +157,10 @@ var knownSectors = map[string]string{
 	"geico.com": "insurance", "progressive.com": "insurance", "statefarm.com": "insurance", "allstate.com": "insurance", "allianz.com": "insurance", "axa.com": "insurance",
 }
 
+// reGov matches government names: .gov and .mil, and national forms such as
+// gov.uk, x.gov.br, x.gob.mx, x.gouv.fr, x.go.jp, x.gc.ca, x.govt.nz and x.bund.de.
+var reGov = regexp.MustCompile(`(^|\.)(gov|gob|gouv|govt|go|gc|mil|bund)(\.[a-z]{2})?$`)
+
 type kw struct {
 	sector string
 	words  []string
@@ -182,7 +187,7 @@ func classifySector(domain, title, desc string) string {
 		return s
 	}
 	switch {
-	case strings.HasSuffix(d, ".gov") || strings.Contains(d, ".gov.") || strings.HasSuffix(d, ".mil") || strings.HasSuffix(d, ".gouv.fr") || strings.HasSuffix(d, ".bund.de"):
+	case reGov.MatchString(d):
 		return "government"
 	case strings.HasSuffix(d, ".edu") || strings.Contains(d, ".edu.") || strings.Contains(d, ".ac."):
 		return "education"

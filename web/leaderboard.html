@@ -48,7 +48,7 @@ table.lb td.sc b{font:800 16px var(--sans)}
   </header>
 
   <h1 style="margin:18px 0 4px">How post-quantum ready is the web?</h1>
-  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus a sample of banks, insurers, hospitals and well-known organisations from many countries, a few at a time. Names without a website, such as CDN and API hosts, are left out.</p>
+  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.</p>
   <div id="body"><p class="status" style="color:var(--muted);margin-top:24px">Loading…</p></div>
 
   <footer>
@@ -63,15 +63,18 @@ const LABEL = Object.fromEntries(Object.entries({ready:"Ready", partial:"Partly 
 const gcls = g => "g-" + g.charAt(0).toLowerCase();
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "—";
 let data, shown = 100;
-const SECT = Object.fromEntries(Object.entries({finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government", education: "Education and research", retail: "Retail and e-commerce", media: "Media and publishing", technology: "Technology and software", telecom: "Telecom and internet", travel: "Travel and hospitality", other: "Other"}).map(([k, v]) => [k, t(v)]));
+const SECT = Object.fromEntries(Object.entries({finance: "Finance and banking", insurance: "Insurance", healthcare: "Healthcare", government: "Government", education: "Education and research", retail: "Retail and e-commerce", media: "Media and publishing", technology: "Technology and software", telecom: "Telecom and internet", travel: "Travel and hospitality", crypto: "Crypto and digital assets", other: "Other"}).map(([k, v]) => [k, t(v)]));
 // Regions and country names come with the scan (see /api/leaderboard).
 let CN = {};
 const cname = c => t(CN[c] || c);
 const inRegion = (e, r) => !r || e.region === r || e.country === r;
 
+// The table opens on the organisations most people came to see.
+const KEY = new Set(["finance", "crypto", "government"]);
+
 function rows(){
   const q = $("#q").value.trim().toLowerCase(), f = $("#flt").value, sct = $("#sct").value, reg = $("#reg").value;
-  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (e.sector || "other") === sct) && inRegion(e, reg) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
+  const list = data.entries.filter(e => (!q || e.domain.includes(q)) && (!sct || (sct === "key" ? KEY.has(e.sector) : (e.sector || "other") === sct)) && inRegion(e, reg) && (!f || e.overall === f || (f.length <= 2 && e.grade.startsWith(f))));
   $("#tb").innerHTML = list.slice(0, shown).map((e, i) => `<tr>
     <td class="num">${i + 1}</td>
     <td><a href="/?d=${encodeURIComponent(e.domain)}">${esc(e.domain)}</a><div class="fix">${e.rank ? esc(t("Popularity #{r}", {r: e.rank})) : t("Industry sample")}${e.sector && SECT[e.sector] ? " · " + esc(SECT[e.sector]) : ""}${e.country ? " · " + esc(cname(e.country)) : ""}</div></td>
@@ -109,7 +112,7 @@ function regionTable(d){
   if (!rows.length) return "";
   return `<div class="card"><h3>${t("By region and country")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
-document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
+document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; $("#sct").value = ""; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
 
 fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
@@ -130,7 +133,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   </div>
   ${sectorTable(d)}
   ${regionTable(d)}
-  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option></select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="key" selected>${t("Banks, crypto and government")}</option><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
   <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>${t("Site")}</th><th>${t("Score")}</th><th>${t("Website")}</th><th>HTTP/3</th><th>${t("Email")}</th><th>${t("Top fix")}</th></tr></thead><tbody id="tb"></tbody></table></div>
   <button class="btn more" id="more" type="button">${t("Show more")}</button>`;
   $("#q").addEventListener("input", () => { shown = 100; rows(); });

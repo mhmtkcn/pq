@@ -57,6 +57,22 @@ func (f *leaderboardFile) loadLocked() (*Leaderboard, time.Time) {
 	if err != nil || json.Unmarshal(b, &lb) != nil {
 		return f.lb, f.mod
 	}
+	// One site per business, also for scans made before the scan did this.
+	var popular, picked []string
+	for _, e := range slices.SortedFunc(slices.Values(lb.Entries), func(a, b LeaderEntry) int { return a.Rank - b.Rank }) {
+		if e.Rank > 0 {
+			popular = append(popular, e.Domain)
+		} else {
+			picked = append(picked, e.Domain)
+		}
+	}
+	if dup := oneBusiness(popular, picked); len(dup) > 0 {
+		lb.Entries = slices.DeleteFunc(lb.Entries, func(e LeaderEntry) bool { return dup[e.Domain] != "" })
+		lb.Tested, lb.WebPQ, lb.MailPQ, lb.MailSites, lb.Overall, lb.Grades = len(lb.Entries), 0, 0, 0, map[string]int{}, map[string]int{}
+		for _, e := range lb.Entries {
+			lb.count(e)
+		}
+	}
 	seen := map[string]bool{}
 	for i, e := range lb.Entries {
 		if e.Country == "" { // scans made before a country was known
@@ -109,6 +125,77 @@ type Place struct {
 	Region string `json:"region,omitempty"`
 }
 
+// sharedNames are second-level names many unrelated organisations sit
+// under (irs.gov and cdc.gov, ecb.europa.eu and ec.europa.eu), or use in
+// different countries (nic.br and nic.ru), so they say nothing about who
+// runs a site.
+var sharedNames = map[string]bool{"gov": true, "go": true, "gob": true, "gouv": true, "govt": true, "gc": true, "mil": true, "int": true,
+	"com": true, "co": true, "net": true, "org": true, "edu": true, "ac": true, "or": true, "ne": true, "admin": true, "europa": true, "nhs": true,
+	"nic": true, "vivo": true, "elpais": true, "archive": true}
+
+// commonWords start many unrelated names (service-now.com, washingtonpost.com),
+// so a longer name beginning with one is not taken as the same business.
+var commonWords = map[string]bool{"service": true, "washington": true, "american": true, "united": true, "national": true, "digital": true,
+	"global": true, "online": true, "america": true, "europe": true, "africa": true, "canada": true, "london": true, "mobile": true}
+
+// oneBusiness lists each business once. It returns, for every domain that
+// belongs to a business already in the lists, the domain that stands for
+// it (the .com when there is one, otherwise the first seen). Domains are
+// one business when they share a name under different endings (google.com,
+// google.de; hsbc.com, hsbc.co.uk). Among the popular sites, which nobody
+// picked by hand, a name that extends another counts too (cloudflare-dns.com,
+// googleusercontent.com).
+func oneBusiness(popular, picked []string) map[string]string {
+	name := func(d string) string {
+		b := baseDomain(d)
+		n := b[:strings.IndexByte(b+".", '.')]
+		if sharedNames[n] || len(n) <= 2 {
+			return d
+		}
+		return n
+	}
+	groups := map[string][]string{}
+	all := append(slices.Clone(popular), picked...)
+	for _, d := range all {
+		groups[name(d)] = append(groups[name(d)], d)
+	}
+	owner := map[string]string{} // business name -> the domain that stands for it
+	for n, ds := range groups {
+		owner[n] = ds[0]
+		for _, d := range ds {
+			if strings.HasSuffix(d, ".com") && strings.Count(d, ".") == 1 {
+				owner[n] = d
+				break
+			}
+		}
+	}
+	dup := map[string]string{}
+	for _, d := range all {
+		if o := owner[name(d)]; o != d {
+			dup[d] = o
+		}
+	}
+	for _, d := range popular {
+		n, best := name(d), ""
+		if head, _, cut := strings.Cut(n, "-"); cut && len(head) >= 6 && owner[head] != "" && !commonWords[head] {
+			best = head
+		} else {
+			for p := range owner {
+				if len(p) >= 6 && len(p) > len(best) && len(n) > len(p) && strings.HasPrefix(n, p) && !commonWords[p] {
+					best = p
+				}
+			}
+		}
+		if best != "" {
+			dup[d] = owner[best]
+			for _, same := range groups[n] { // its other endings go with it
+				dup[same] = owner[best]
+			}
+		}
+	}
+	return dup
+}
+
 // LeaderEntry is one site on the leaderboard.
 type LeaderEntry struct {
 	Rank    int    `json:"rank"`
@@ -140,6 +227,21 @@ type Leaderboard struct {
 	// Filled in when the website loads the scan.
 	Regions   []Place `json:"regions,omitempty"`
 	Countries []Place `json:"countries,omitempty"`
+}
+
+// count adds one site to the totals.
+func (lb *Leaderboard) count(e LeaderEntry) {
+	lb.Overall[e.Overall]++
+	lb.Grades[e.Grade]++
+	if e.Web == StReady {
+		lb.WebPQ++
+	}
+	if e.Mail != StNA && e.Mail != StError {
+		lb.MailSites++
+		if e.Mail == StReady {
+			lb.MailPQ++
+		}
+	}
 }
 
 // trancoTop downloads the top n domains of the latest Tranco list
@@ -238,7 +340,7 @@ func runLeaderboard(args []string) int {
 	list := fs.String("list", "", "read domains from this file instead (one per line, or rank,domain CSV)")
 	out := fs.String("out", "leaderboard.json", "where to write the result")
 	conc := fs.Int("concurrency", 3, "sites checked at the same time")
-	industry := fs.Bool("industry", true, "also check the banks, insurers and healthcare organisations in sectors.txt and the organisations per country in countries.txt, so those sectors and countries have peers")
+	industry := fs.Bool("industry", true, "also check the organisations picked by hand: banks, crypto services, governments, insurers and hospitals in sectors.txt and well-known organisations per country in countries.txt")
 	perSite := fs.Duration("timeout", 40*time.Second, "time limit per site")
 	fs.Parse(args)
 
@@ -256,30 +358,49 @@ func runLeaderboard(args []string) int {
 		fmt.Fprintln(os.Stderr, "leaderboard:", err)
 		return 2
 	}
-	popular := len(domains) // entries after this are industry sites, ranked 0
+	popular := len(domains) // entries after this are picked organisations, ranked 0
 	if *industry {
 		seen := map[string]bool{}
 		for _, d := range domains {
 			seen[strings.ToLower(d)] = true
 		}
 		n := 0
-		for _, d := range industrySites {
+		for _, d := range slices.Concat(industrySites, countrySites) {
 			if !seen[d] {
 				domains = append(domains, d)
 				seen[d] = true
 				n++
 			}
 		}
-		m := 0
-		for _, d := range countrySites {
-			if !seen[d] {
-				domains = append(domains, d)
-				seen[d] = true
-				m++
+		source += fmt.Sprintf(" + %d banks, crypto, government and other organisations picked by hand", n)
+	}
+	// One site per business. A business keeps the country of its national
+	// site when it has exactly one (hsbc.co.uk gives hsbc.com its country).
+	ranks := map[string]int{} // place on the popular list; picked organisations have none
+	for i, d := range domains[:popular] {
+		ranks[d] = i + 1
+	}
+	dup := oneBusiness(domains[:popular], domains[popular:])
+	from := map[string]map[string]bool{}
+	for d, o := range dup {
+		if c := knownCountry[d]; c != "" && knownCountry[o] == "" {
+			if from[o] == nil {
+				from[o] = map[string]bool{}
+			}
+			from[o][c] = true
+		}
+		if knownSectors[o] == "" && knownSectors[d] != "" {
+			knownSectors[o] = knownSectors[d]
+		}
+	}
+	for o, cs := range from {
+		if len(cs) == 1 {
+			for c := range cs {
+				knownCountry[o] = c
 			}
 		}
-		source += fmt.Sprintf(" + %d industry sites + %d sites by country", n, m)
 	}
+	domains = slices.DeleteFunc(domains, func(d string) bool { return dup[d] != "" })
 	checker := NewChecker(true)
 	checker.LimitTargets(20) // gentle: big sites share CDNs
 	opt := Options{SkipThirdParty: true}
@@ -288,7 +409,7 @@ func runLeaderboard(args []string) int {
 	sem := make(chan struct{}, max(1, *conc))
 	var wg sync.WaitGroup
 	start := time.Now()
-	for i, raw := range domains {
+	for _, raw := range domains {
 		d, ok := normalizeDomain(raw)
 		if !ok {
 			continue
@@ -312,18 +433,8 @@ func runLeaderboard(args []string) int {
 			}
 			e := summarize(rank, r)
 			lb.Entries = append(lb.Entries, e)
-			lb.Overall[e.Overall]++
-			lb.Grades[e.Grade]++
-			if e.Web == StReady {
-				lb.WebPQ++
-			}
-			if e.Mail != StNA && e.Mail != StError {
-				lb.MailSites++
-				if e.Mail == StReady {
-					lb.MailPQ++
-				}
-			}
-		}(map[bool]int{true: i + 1, false: 0}[i < popular], d)
+			lb.count(e)
+		}(ranks[raw], d)
 	}
 	wg.Wait()
 	sort.Slice(lb.Entries, func(i, j int) bool {

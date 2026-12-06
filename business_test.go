@@ -182,3 +182,21 @@ func TestRegionBenchmark(t *testing.T) {
 		}
 	}
 }
+
+// The leaderboard lists each business once.
+func TestOneBusiness(t *testing.T) {
+	popular := []string{"google.com", "cloudflare.net", "cloudflare.com", "google.de", "cloudflare-dns.com", "googleusercontent.com",
+		"service-now.com", "washingtonpost.com", "washington.edu", "nic.ru", "irs.gov", "cdc.gov", "office.com", "office365.com"}
+	picked := []string{"hsbc.co.uk", "hsbc.com", "nic.br", "service.gov.uk", "ecb.europa.eu", "ec.europa.eu", "gov.uk", "gov.br"}
+	dup := oneBusiness(popular, picked)
+	want := map[string]string{"cloudflare.net": "cloudflare.com", "google.de": "google.com", "cloudflare-dns.com": "cloudflare.com",
+		"googleusercontent.com": "google.com", "hsbc.co.uk": "hsbc.com", "office365.com": "office.com"}
+	for d, o := range want {
+		if dup[d] != o {
+			t.Errorf("%s stands under %q, want %q", d, dup[d], o)
+		}
+	}
+	if len(dup) != len(want) {
+		t.Errorf("merged too much: %v", dup)
+	}
+}
