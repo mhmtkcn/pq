@@ -307,10 +307,10 @@ function render(rep){
   }
 
   // badge
-  const badge = `${location.origin}/badge/${encodeURIComponent(rep.domain)}.svg`;
-  const snippet = `<a href="${location.origin}/?d=${rep.domain}"><img src="${badge}" alt="post-quantum readiness"></a>`;
+  const site = `${location.origin}/?d=${rep.domain}`, badge = `${location.origin}/badge/${rep.domain}.svg`;
+  const snippet = `<a href="${site}" target="_blank" rel="noopener"><img src="${badge}" alt="PQ Ready: post-quantum readiness of ${rep.domain}" height="28"></a>`;
   h += `<div class="card" id="watchCard" hidden><h3>Monitor this business weekly</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">We re-check ${esc(rep.domain)} every week and email you only when its score changes. Confirm by email; one click stops it.</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="you@company.com" required autocomplete="email" aria-label="Email address"><button class="btn primary" type="submit">Watch weekly</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
-  h += `<div class="card x-tech"><h3>Show it off</h3><p class="why" style="margin:4px 0 12px;color:var(--muted)">Put this badge on your site or README. It updates from the latest standard check.</p><div class="badge"><img src="/badge/${encodeURIComponent(rep.domain)}.svg" alt="post-quantum badge" height="20"><textarea readonly aria-label="Badge HTML">${esc(snippet)}</textarea></div></div>`;
+  h += `<div class="card noprint"><h3>${t("Show your result on your website")}</h3><p style="margin:2px 0 12px;color:var(--muted);font-size:14.5px">${t("Paste this code into your website. It shows your score, with a green check mark once you are post-quantum ready, and links to this result. We check again every week, so it stays up to date.")}</p><div class="badge"><img src="/badge/${esc(rep.domain)}.svg" alt="" height="28"><div class="snip"><div class="sh"><b>${t("Code for your website")}</b><button type="button" class="copy">${t("Copy code")}</button></div><pre>${esc(snippet)}</pre></div></div></div>`;
 
   const r = $("#report");
   r.innerHTML = h;
@@ -347,7 +347,7 @@ function render(rep){
     t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
   }));
   r.querySelector("textarea")?.addEventListener("focus", e => e.target.select());
-  r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = "Copied ✓"; }));
+  r.querySelectorAll(".snip .copy").forEach(b => b.addEventListener("click", () => { navigator.clipboard.writeText(b.closest(".snip").querySelector("pre").textContent); b.textContent = t("Copied ✓"); }));
 }
 
 // ---- benchmark: by industry and by region ----

@@ -174,10 +174,17 @@ func TestWebFixAdvice(t *testing.T) {
 }
 
 func TestBadge(t *testing.T) {
-	for _, st := range []string{StReady, StPartial, StNotReady, "unknown"} {
-		b := string(badgeSVG(st, 87))
-		if !strings.HasPrefix(b, "<svg") || !strings.Contains(b, "post-quantum") {
+	for _, st := range []string{StReady, StPartial, StNotReady, "not checked yet"} {
+		b := string(badgeSVG(st, 87, "A"))
+		if !strings.HasPrefix(b, "<svg") || !strings.Contains(b, "PQ Ready") {
 			t.Fatalf("%s: %s", st, b)
 		}
+		// only a ready domain gets the check mark; the others say what they are
+		if hasCheck := strings.Contains(b, "<circle"); hasCheck != (st == StReady) {
+			t.Errorf("%s: check mark = %v", st, hasCheck)
+		}
+	}
+	if b := string(badgeSVG(StReady, 96, "A+")); !strings.Contains(b, "96/100 · A+") {
+		t.Errorf("score missing: %s", b)
 	}
 }

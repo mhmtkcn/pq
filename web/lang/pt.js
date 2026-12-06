@@ -403,5 +403,9 @@ I18N = {
 "Costa Rica": "Costa Rica",
 "El Salvador": "El Salvador",
 "Cuba": "Cuba",
-"Portugal": "Portugal"
+"Portugal": "Portugal",
+"Show your result on your website": "Mostre seu resultado no seu site",
+"Paste this code into your website. It shows your score, with a green check mark once you are post-quantum ready, and links to this result. We check again every week, so it stays up to date.": "Cole este código no seu site. Ele mostra a sua pontuação, com um selo verde quando o site estiver pronto para a era pós-quântica, e leva a este resultado. Verificamos de novo toda semana, então fica sempre atualizado.",
+"Code for your website": "Código para o seu site",
+"Copy code": "Copiar código"
 };

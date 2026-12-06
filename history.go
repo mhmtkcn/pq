@@ -119,3 +119,12 @@ func (h *history) get(domain string) []HistoryPoint {
 	defer h.mu.Unlock()
 	return append([]HistoryPoint(nil), h.m[domain]...)
 }
+
+// latest returns the most recent point for a domain.
+func (h *history) latest(domain string) (HistoryPoint, bool) {
+	ps := h.get(domain)
+	if len(ps) == 0 {
+		return HistoryPoint{}, false
+	}
+	return ps[len(ps)-1], true
+}

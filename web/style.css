@@ -176,9 +176,11 @@ ul.fix li{margin:3px 0}
 ul.fix code{background:var(--surface)}
 @media (max-width:560px){dl{grid-template-columns:1fr} dt{border-top:1px solid var(--line);padding-bottom:0} dd{border-top:0;padding-top:2px} .item .body{padding-left:16px}}
 
-.badge{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.badge{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
 .badge img{display:block}
-.badge textarea{width:100%;font:12px var(--mono);border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px;resize:none;height:56px}
+.badge .snip{margin:0}
+.badge .snip pre{white-space:pre-wrap;word-break:break-all}
+@media (max-width:640px){.badge{grid-template-columns:minmax(0,1fr)}}
 
 .g-a{--g:var(--ready);--gb:var(--ready-bg)} .g-b{--g:var(--accent);--gb:var(--accent-soft)} .g-c{--g:var(--partial);--gb:var(--partial-bg)} .g-d,.g-f{--g:var(--bad);--gb:var(--bad-bg)}
 .ring .arc{stroke:var(--g,var(--c))}

@@ -300,7 +300,9 @@ func main() {
 	// Weekly monitoring by email (double opt-in), on only with -smtp-host.
 	watches := openWatches(*dataDir, &Mailer{Host: *smtpHost, User: *smtpUser, Pass: os.Getenv("PQ_SMTP_PASSWORD"), From: *smtpFrom}, *publicURL)
 	limWatch := newWindowLimiter(5, time.Hour)
-	go watches.run(func(ctx context.Context, d string) *Report {
+	// recheck runs the standard check outside a visitor's request, for the
+	// weekly emails and for badges that have gone stale.
+	recheck := func(ctx context.Context, d string) *Report {
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
@@ -313,7 +315,8 @@ func main() {
 			hist.add(d, rep)
 		}
 		return rep
-	})
+	}
+	go watches.run(recheck)
 	mux.HandleFunc("GET /api/watch", func(w http.ResponseWriter, r *http.Request) {
 		cors(w)
 		writeJSON(w, http.StatusOK, map[string]bool{"enabled": watches.enabled()})
@@ -542,24 +545,34 @@ func main() {
 		enc.Encode(BuildCBOM(v.(*Report)))
 	})
 
-	// GET /badge/example.com.svg — a small badge with the last default check
-	// of the domain. It never starts a check, so it can't be used to scan.
+	// GET /badge/example.com.svg: the badge site owners embed, drawn from
+	// the latest standard check. A badge nobody has checked for a week is
+	// checked again in the background, at most once a day per domain; a
+	// domain that was never checked is never scanned from here.
+	limBadge := newWindowLimiter(1, 24*time.Hour)
 	mux.HandleFunc("GET /badge/{file}", func(w http.ResponseWriter, r *http.Request) {
 		d, ok := normalizeDomain(strings.TrimSuffix(r.PathValue("file"), ".svg"))
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		st, score := "unknown", -1
-		if rep := cch.get(d); rep != nil {
-			st, score = rep.Overall, rep.Score.Value
+		svg := badgeSVG("not checked yet", 0, "")
+		if p, ok := hist.latest(d); ok {
+			age := time.Since(p.At)
+			if svg = badgeSVG(p.Overall, p.Score, p.Grade); age > badgeMaxAge {
+				svg = badgeSVG("check expired", 0, "")
+			}
+			if age > badgeRefresh && limBadge.allow(d) && limTarget.allow(baseDomain(d)) {
+				go func() {
+					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+					defer cancel()
+					recheck(ctx, d)
+				}()
+			}
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
 		w.Header().Set("Cache-Control", "max-age=3600")
-		if *corsOrigin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
-		}
-		w.Write(badgeSVG(st, score))
+		w.Write(svg)
 	})
 
 	useTLS := *certFile != ""
@@ -617,22 +630,4 @@ func securityHeaders(h http.Handler, https bool) http.Handler {
 		w.Header().Set("Content-Security-Policy", csp)
 		h.ServeHTTP(w, r)
 	})
-}
-
-// badgeSVG draws a flat two-part badge: "post-quantum" and the verdict.
-func badgeSVG(status string, score int) []byte {
-	v := map[string][2]string{
-		StReady:    {"ready", "#137a4b"},
-		StPartial:  {"partly ready", "#9a6200"},
-		StNotReady: {"not ready", "#b3261e"},
-	}[status]
-	text, color := v[0], v[1]
-	if text == "" {
-		text, color = "not checked", "#6b7280"
-	} else if score >= 0 {
-		text = fmt.Sprintf("%s · %d/100", text, score)
-	}
-	lw, rw := 92, 12+7*len(text)
-	return []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="20" role="img" aria-label="post-quantum: %s"><title>post-quantum: %s</title><rect width="%d" height="20" rx="3" fill="#374151"/><rect x="%d" width="%d" height="20" rx="3" fill="%s"/><rect x="%d" width="4" height="20" fill="%s"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="%d" y="14">post-quantum</text><text x="%d" y="14">%s</text></g></svg>`,
-		lw+rw, text, text, lw+rw, lw, rw, color, lw, color, lw/2, lw+rw/2, text))
 }

@@ -231,8 +231,9 @@ API: `GET /api/check?domain=example.com`, with `subdomains=0`, `thirdparty=0`, `
 `nts=HOST` and `resolver=HOST` as options. These never start a check:
 `GET /api/cbom?domain=…` (the last result as CycloneDX), `GET /api/history?domain=…`
 (past scores from standard checks), `GET /api/leaderboard`, `GET /api/version`,
-`GET /badge/example.com.svg` and `GET /og/example.com.png` (the 1200×630
-share card; links to `/?d=example.com` carry it in their Open Graph tags).
+and `GET /og/example.com.png` (the 1200×630 share card; links to
+`/?d=example.com` carry it in their Open Graph tags). `GET /badge/example.com.svg`
+only ever re-checks a domain someone has already checked (see Badge below).
 
 ## Abuse protection
 
@@ -272,8 +273,7 @@ tested once. Subdomain names from the certificate logs are kept for 6 hours,
 and the last good list is reused for up to a day if the logs rate-limit us.
 Network errors are retried once.
 
-Badge: `GET /badge/example.com.svg` shows the latest standard check of that
-domain. It never starts a check itself.
+Badge: every result offers a piece of HTML for the owner's own website. It shows `GET /badge/example.com.svg` (the score, with a green check mark when the domain is ready) linked to the full result. The badge is drawn from the latest standard check in the score history, so it survives restarts. When a displayed badge is more than a week old the domain is checked again in the background, at most once a day; after 30 days without a fresh check it reads "check expired". A domain nobody has checked is never scanned from the badge.
 
 Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
