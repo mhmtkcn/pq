@@ -251,6 +251,7 @@ const T = [
 [`Owner`, `Responsável`, `Responsable`, `Sorumlu`, `Responsable`],
 [`Effort`, `Esforço`, `Esfuerzo`, `Efor`, `Effort`],
 [`Score impact`, `Impacto na pontuação`, `Impacto en la puntuación`, `Puana etkisi`, `Impact sur le score`],
+[`+{n} pts`, `+{n} pts`, `+{n} pts`, `+{n} puan`, `+{n} pts`],
 [`+{p} points (now {s}/100)`, `+{p} pontos (agora {s}/100)`, `+{p} puntos (ahora {s}/100)`, `+{p} puan (şu an {s}/100)`, `+{p} points (actuellement {s}/100)`],
 [`What to do`, `O que fazer`, `Qué hacer`, `Yapılacaklar`, `À faire`],
 [`Affected`, `Afetados`, `Afectados`, `Etkilenenler`, `Éléments concernés`],

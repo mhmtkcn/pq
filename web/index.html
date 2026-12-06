@@ -408,7 +408,7 @@ function businessHTML(rep, c){
   h += `</div></div><div class="kpis"><div class="kpi"><b>${sc.value}/100 · ${esc(sc.grade)}</b><span>${t("Readiness score")}</span></div><div class="kpi"><b>${t("{a} of {b}", {a: c.r, b: c.total})}</b><span>${t("connections already post-quantum")}</span></div>`;
   if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>${t(acts.length === 1 ? "after the fix below" : "after the fixes below")}</span></div>`;
   h += `<div class="kpi" id="bench" hidden></div></div>`;
-  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:15px">${acts.length === 1 ? t("Top action") : t("Top {n} actions", {n: acts.length})}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">+${Math.max(1, Math.round(a.points))} pts</span> ${esc(a.title || firstSentence(a.text))}${targetsHint(a)}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">${t('Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.')}</p></div>`;
+  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:15px">${acts.length === 1 ? t("Top action") : t("Top {n} actions", {n: acts.length})}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">${t("+{n} pts", {n: Math.max(1, Math.round(a.points))})}</span> ${esc(a.title || firstSentence(a.text))}${targetsHint(a)}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">${t('Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.')}</p></div>`;
   return h + `</div>`;
 }
 function complianceHTML(rep){
