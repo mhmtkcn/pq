@@ -319,7 +319,7 @@ func main() {
 			return
 		}
 		w.Header().Set("Cache-Control", "max-age=600")
-		json.NewEncoder(w).Encode(benchmark(lb, score, r.URL.Query().Get("sector")))
+		json.NewEncoder(w).Encode(benchmark(lb, score, r.URL.Query().Get("sector"), r.URL.Query().Get("region")))
 	})
 
 	// Weekly monitoring by email (double opt-in), on only with -smtp-host.

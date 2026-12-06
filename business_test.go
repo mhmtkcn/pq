@@ -14,11 +14,11 @@ func TestBenchmark(t *testing.T) {
 	for _, s := range []int{10, 20, 30, 40, 50, 60, 70, 80, 90, 100} {
 		lb.Entries = append(lb.Entries, LeaderEntry{Score: s})
 	}
-	b := benchmark(lb, 75, "")
+	b := benchmark(lb, 75, "", "")
 	if b.Percentile != 70 || b.Median != 60 || b.TopQuarter != 80 || b.Sites != 10 {
 		t.Fatalf("got %+v", b)
 	}
-	if b := benchmark(lb, 50, ""); b.Percentile != 45 { // ties count half
+	if b := benchmark(lb, 50, "", ""); b.Percentile != 45 { // ties count half
 		t.Fatalf("tie: got %d", b.Percentile)
 	}
 }
@@ -132,11 +132,32 @@ func TestSectorBenchmark(t *testing.T) {
 		lb.Entries = append(lb.Entries, LeaderEntry{Score: 50 + i, Sector: "finance", Web: StReady})
 		lb.Entries = append(lb.Entries, LeaderEntry{Score: 90 + i%5, Sector: "media"})
 	}
-	b := benchmark(lb, 60, "finance")
+	b := benchmark(lb, 60, "finance", "")
 	if b.Sector != "finance" || b.Sites != 10 || b.Percentile != 100 || b.WebPQ != 100 || len(b.Sectors) != 2 {
 		t.Fatalf("%+v", b)
 	}
-	if b := benchmark(lb, 60, "insurance"); b.Sector != "" || b.Sites != 20 {
+	if b := benchmark(lb, 60, "insurance", ""); b.Sector != "" || b.Sites != 20 {
 		t.Fatalf("fallback: %+v", b)
+	}
+}
+
+func TestRegionBenchmark(t *testing.T) {
+	lb := &Leaderboard{}
+	for i := 0; i < 10; i++ {
+		lb.Entries = append(lb.Entries, LeaderEntry{Score: 40 + i, Country: "BR", Sector: "finance"})
+		lb.Entries = append(lb.Entries, LeaderEntry{Score: 90, Country: "", Sector: "finance"})
+	}
+	b := benchmark(lb, 50, "finance", "br")
+	if b.Region != "BR" || b.Sites != 10 || b.Percentile != 100 || b.Sector != "finance" {
+		t.Fatalf("%+v", b)
+	}
+	if b := benchmark(lb, 50, "", "LATAM"); b.RegionName != "Latin America" || b.Sites != 10 {
+		t.Fatalf("%+v", b)
+	}
+	if b := benchmark(lb, 50, "", "MX"); b.Region != "" || b.Sites != 20 {
+		t.Fatalf("fallback %+v", b)
+	}
+	if countryOf("itau.com.br") != "BR" || countryOf("lacnic.net") != "UY" || countryOf("example.com") != "" {
+		t.Fatal("countryOf")
 	}
 }

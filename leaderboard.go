@@ -39,6 +39,7 @@ type LeaderEntry struct {
 	Mail    string `json:"mail"`
 	TopFix  string `json:"top_fix,omitempty"`
 	Sector  string `json:"sector,omitempty"`
+	Country string `json:"country,omitempty"`
 }
 
 // Leaderboard is the file the website reads.
@@ -121,7 +122,7 @@ func readList(path string) ([]string, error) {
 }
 
 func summarize(rank int, r *Report) LeaderEntry {
-	e := LeaderEntry{Rank: rank, Domain: r.Domain, Score: r.Score.Value, Grade: r.Score.Grade, Overall: r.Overall, Web: StNA, Mail: StNA, Sector: r.Sector}
+	e := LeaderEntry{Rank: rank, Domain: r.Domain, Score: r.Score.Value, Grade: r.Score.Grade, Overall: r.Overall, Web: StNA, Mail: StNA, Sector: r.Sector, Country: r.Country}
 	for _, s := range r.Sections {
 		switch s.ID {
 		case "web":
@@ -148,7 +149,7 @@ func runLeaderboard(args []string) int {
 	list := fs.String("list", "", "read domains from this file instead (one per line, or rank,domain CSV)")
 	out := fs.String("out", "leaderboard.json", "where to write the result")
 	conc := fs.Int("concurrency", 3, "sites checked at the same time")
-	industry := fs.Bool("industry", true, "also check the well-known banks, insurers and healthcare organisations in sectors.txt, so those sectors have peers")
+	industry := fs.Bool("industry", true, "also check the banks, insurers and healthcare organisations in sectors.txt and the Latin American organisations in countries.txt, so those sectors and countries have peers")
 	perSite := fs.Duration("timeout", 40*time.Second, "time limit per site")
 	fs.Parse(args)
 
@@ -176,10 +177,19 @@ func runLeaderboard(args []string) int {
 		for _, d := range industrySites {
 			if !seen[d] {
 				domains = append(domains, d)
+				seen[d] = true
 				n++
 			}
 		}
-		source += fmt.Sprintf(" + %d industry sites", n)
+		m := 0
+		for _, d := range countrySites {
+			if !seen[d] {
+				domains = append(domains, d)
+				seen[d] = true
+				m++
+			}
+		}
+		source += fmt.Sprintf(" + %d industry sites + %d Latin American sites", n, m)
 	}
 	checker := NewChecker(true)
 	checker.LimitTargets(20) // gentle: big sites share CDNs

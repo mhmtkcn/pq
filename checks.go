@@ -73,7 +73,8 @@ type Report struct {
 	// The business view: risk in plain language, who you depend on, and
 	// how findings relate to common rules.
 	Summary    ExecSummary      `json:"summary"`
-	Sector     string           `json:"sector,omitempty"` // best guess; see sector.go
+	Sector     string           `json:"sector,omitempty"`  // best guess; see sector.go
+	Country    string           `json:"country,omitempty"` // ISO code, from the domain; see sector.go
 	Suppliers  []Supplier       `json:"suppliers,omitempty"`
 	Compliance []ComplianceItem `json:"compliance,omitempty"`
 	Options    Options          `json:"options"`
@@ -207,6 +208,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	planActions(rep)
 	rep.Deadlines = buildDeadlines(rep, time.Now())
 	rep.Checker = buildInfo()
+	rep.Country = countryOf(domain)
 	rep.Summary = execSummary(rep)
 	rep.Suppliers = suppliers(rep)
 	rep.Compliance = compliance(rep)

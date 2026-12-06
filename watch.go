@@ -383,22 +383,20 @@ type Benchmark struct {
 	SectorName string       `json:"sector_name,omitempty"`
 	WebPQ      int          `json:"web_pq"`
 	Sectors    []SectorStat `json:"sectors"`
+	Region     string       `json:"region,omitempty"` // LATAM or a country code; empty for the whole list
+	RegionName string       `json:"region_name,omitempty"`
+	Regions    []SectorStat `json:"regions"`
 	Source     string       `json:"source"`
 	Generated  string       `json:"generated"`
 }
 
 const sectorMinSites = 8 // fewer than this and the comparison means little
 
-func benchmark(lb *Leaderboard, score int, sector string) Benchmark {
+// benchmark places score among the leaderboard sites: optionally only
+// those in a region (LATAM or a country code), and within that a sector.
+// A filter with fewer than sectorMinSites sites is dropped.
+func benchmark(lb *Leaderboard, score int, sector, region string) Benchmark {
 	b := Benchmark{Score: score, Source: lb.Source, Generated: lb.Generated.Format("2006-01-02")}
-	by := map[string][]LeaderEntry{}
-	for _, e := range lb.Entries {
-		s := e.Sector
-		if s == "" {
-			s = "other"
-		}
-		by[s] = append(by[s], e)
-	}
 	stat := func(es []LeaderEntry) (median, top, webpq int) {
 		scores := make([]int, 0, len(es))
 		pq := 0
@@ -411,13 +409,53 @@ func benchmark(lb *Leaderboard, score int, sector string) Benchmark {
 		sort.Ints(scores)
 		return scores[len(scores)/2], scores[len(scores)*3/4], pq * 100 / len(es)
 	}
+	// regions: Latin America as a whole, then each country with enough sites
+	byCountry := map[string][]LeaderEntry{}
+	var la []LeaderEntry
+	for _, e := range lb.Entries {
+		if e.Country != "" {
+			byCountry[e.Country] = append(byCountry[e.Country], e)
+			if latam[e.Country] {
+				la = append(la, e)
+			}
+		}
+	}
+	if len(la) >= sectorMinSites {
+		m, _, w := stat(la)
+		b.Regions = append(b.Regions, SectorStat{"LATAM", "Latin America", len(la), m, w})
+	}
+	var codes []string
+	for c := range byCountry {
+		codes = append(codes, c)
+	}
+	sort.Strings(codes)
+	for _, c := range codes {
+		if es := byCountry[c]; len(es) >= sectorMinSites {
+			m, _, w := stat(es)
+			b.Regions = append(b.Regions, SectorStat{c, countryNames[c], len(es), m, w})
+		}
+	}
+	pool := lb.Entries
+	region = strings.ToUpper(region)
+	if region == "LATAM" && len(la) >= sectorMinSites {
+		pool, b.Region, b.RegionName = la, "LATAM", "Latin America"
+	} else if es := byCountry[region]; region != "" && len(es) >= sectorMinSites {
+		pool, b.Region, b.RegionName = es, region, countryNames[region]
+	}
+	by := map[string][]LeaderEntry{}
+	for _, e := range pool {
+		s := e.Sector
+		if s == "" {
+			s = "other"
+		}
+		by[s] = append(by[s], e)
+	}
 	for _, sn := range sectorNames {
 		if es := by[sn.ID]; len(es) >= sectorMinSites && sn.ID != "other" {
 			m, _, w := stat(es)
 			b.Sectors = append(b.Sectors, SectorStat{sn.ID, sn.Name, len(es), m, w})
 		}
 	}
-	pool := lb.Entries
 	if es := by[sector]; sector != "" && sector != "other" && len(es) >= sectorMinSites {
 		pool, b.Sector, b.SectorName = es, sector, sectorName(sector)
 	}

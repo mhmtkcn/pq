@@ -48,10 +48,58 @@ func sectorName(id string) string {
 //go:embed sectors.txt
 var sectorSeed string
 
+//go:embed countries.txt
+var countrySeed string
+
+// countrySites lists the organisations in countries.txt; knownCountry maps
+// each to its country.
+var (
+	countrySites []string
+	knownCountry = map[string]string{}
+)
+
+// Countries the website can compare within, by ISO code.
+var countryNames = map[string]string{
+	"BR": "Brazil", "MX": "Mexico", "AR": "Argentina", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "UY": "Uruguay",
+	"EC": "Ecuador", "BO": "Bolivia", "PY": "Paraguay", "VE": "Venezuela", "CR": "Costa Rica", "PA": "Panama", "GT": "Guatemala",
+	"DO": "Dominican Republic", "SV": "El Salvador", "HN": "Honduras", "NI": "Nicaragua", "CU": "Cuba", "PR": "Puerto Rico",
+	"PT": "Portugal", "ES": "Spain",
+}
+
+// latam lists the countries in the Latin America and Caribbean region.
+var latam = map[string]bool{"BR": true, "MX": true, "AR": true, "CL": true, "CO": true, "PE": true, "UY": true, "EC": true, "BO": true,
+	"PY": true, "VE": true, "CR": true, "PA": true, "GT": true, "DO": true, "SV": true, "HN": true, "NI": true, "CU": true, "PR": true}
+
+// countryOf guesses a domain's country from the seed list or its country-code TLD.
+func countryOf(domain string) string {
+	d := strings.ToLower(domain)
+	if c, ok := knownCountry[d]; ok {
+		return c
+	}
+	i := strings.LastIndex(d, ".")
+	if i < 0 {
+		return ""
+	}
+	cc := strings.ToUpper(d[i+1:])
+	if _, ok := countryNames[cc]; ok && len(cc) == 2 {
+		return cc
+	}
+	return ""
+}
+
 // industrySites lists the organisations in sectors.txt, in file order.
 var industrySites []string
 
 func init() {
+	cs := bufio.NewScanner(strings.NewReader(countrySeed))
+	for cs.Scan() {
+		f := strings.Fields(cs.Text())
+		if len(f) != 2 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		knownCountry[f[1]] = f[0]
+		countrySites = append(countrySites, f[1])
+	}
 	sc := bufio.NewScanner(strings.NewReader(sectorSeed))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
