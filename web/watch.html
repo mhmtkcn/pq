@@ -24,8 +24,14 @@
     <p id="p" style="color:var(--muted)"></p>
     <button class="btn primary" id="go" type="button" hidden></button>
   </div>
+
+  <footer>
+    <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pq">Apache 2.0</a>.</span>
+    <span id="ver" class="ver"></span>
+  </footer>
 </div>
 <script>
+fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `Version <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 // The email links open this page; the change happens only on a click, so a
 // mail scanner that opens links doesn't confirm or stop anything.
 const $ = s => document.querySelector(s);
