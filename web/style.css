@@ -331,11 +331,8 @@ form.watch input{flex:1 1 240px;font:15px var(--sans);padding:9px 12px;border:1p
 .lang-menu a:hover,.lang-menu a:focus-visible{background:var(--surface2);outline:none}
 .lang-menu a[aria-current=true]{font-weight:600}
 .lang-menu a[aria-current=true]::after{content:"✓";color:var(--teal);font-weight:700}
-.langfoot{display:inline-flex;align-items:center;gap:10px}
-.langfoot svg{width:14px;height:14px;color:var(--faint)}
-.langfoot b{font-weight:600;color:var(--ink)}
 @media (max-width:760px){.top nav .lang{padding-left:0;border-left:0}.lang-menu{left:0;right:auto}}
-@media print{.lang,.langfoot{display:none!important}}
+@media print{.lang{display:none!important}}
 
 /* quiet links under the form; the explainer lives on /why.html */
 .more{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 26px;margin:40px 0 0;font-size:14.5px}
@@ -350,12 +347,11 @@ form.watch input{flex:1 1 240px;font:15px var(--sans);padding:9px 12px;border:1p
 html{-webkit-text-size-adjust:100%}
 body{overflow-wrap:break-word}
 .top nav{flex-wrap:wrap;row-gap:4px}
-.langfoot{flex-wrap:wrap}
 @media (max-width:980px){
   .top{flex-direction:column;align-items:flex-start;gap:10px;position:relative}
-  .top nav{justify-content:flex-start;gap:2px 18px;width:100%}
+  .top nav{justify-content:flex-start;gap:2px 16px;width:100%}
   .top nav a{padding:7px 0}
-  .top nav .lang{position:absolute;top:20px;right:0;padding-left:0;border-left:0}
+  .top nav .lang{margin-left:auto;padding-left:0;border-left:0} /* last in the menu row, at its right end */
   .lang-menu{right:0;left:auto}
 }
 @media (max-width:560px){
@@ -374,5 +370,4 @@ body{overflow-wrap:break-word}
   .cta{flex-direction:column}
   .cta .btn{width:100%;justify-content:center}
   footer{flex-direction:column;gap:12px;margin-top:48px}
-  .langfoot a,.langfoot b{padding:6px 0}
 }

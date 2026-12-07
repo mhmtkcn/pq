@@ -75,13 +75,6 @@ function picker(){
       else if (e.key === "ArrowUp" && !menu.hidden) { e.preventDefault(); links[(i - 1 + links.length) % links.length].focus(); }
     });
   }
-  const foot = document.querySelector("footer");
-  if (foot && !foot.querySelector(".langfoot")) {
-    const s = document.createElement("span");
-    s.className = "langfoot";
-    s.innerHTML = GLOBE + NAMES.map(([v, n]) => v === lang ? `<b>${n}</b>` : `<a href="${hrefFor(v)}" hreflang="${v}" lang="${v}">${n}</a>`).join("");
-    foot.append(s);
-  }
 }
 const ready = () => { document.title = t(document.title); picker(); translateTree(document.body); };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
