@@ -126,14 +126,14 @@ func clientIP(r *http.Request, trustProxy bool) string {
 		// entries come from the client and can be forged to dodge limits.
 		if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
 			parts := strings.Split(xf, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+			return visitorKey(strings.TrimSpace(parts[len(parts)-1]))
 		}
 	}
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return h
+	return visitorKey(h)
 }
 
 func main() {
@@ -157,6 +157,7 @@ func main() {
 	perHour := flag.Int("hourly", 30, "new checks allowed per client IP per hour")
 	targetHourly := flag.Int("target-hourly", 12, "new checks allowed per target domain (including its subdomains) per hour, from all visitors")
 	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to any one server IP")
+	perVisitor := flag.Int("per-visitor", 2, "checks one visitor may have running at the same time")
 	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
 	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
 	allowPrivate := flag.Bool("allow-private", false, "allow checking private/loopback addresses (testing only)")
@@ -179,9 +180,10 @@ func main() {
 	limHour := newWindowLimiter(*perHour, time.Hour)
 	limTarget := newWindowLimiter(*targetHourly, time.Hour)
 	slots := make(chan struct{}, max(1, *maxConc))
+	inFlight := newRunning(*perVisitor)
 	var pow *powIssuer
 	if *powBits > 0 {
-		pow = newPowIssuer(min(*powBits, 24))
+		pow = newPowIssuer(min(*powBits, powMaxBits))
 	}
 	cors := func(w http.ResponseWriter) {
 		if *corsOrigin != "" {
@@ -203,7 +205,8 @@ func main() {
 		cors(w)
 		out := map[string]any{}
 		if pow != nil {
-			out["challenge"], out["bits"] = pow.issue(), pow.bits
+			bits := pow.bitsFor(limHour.count(clientIP(r, *trustProxy)))
+			out["challenge"], out["bits"] = pow.issue(bits), bits
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -340,8 +343,8 @@ func main() {
 			return
 		}
 		if pow != nil {
-			if err := pow.verify(in.Challenge, in.Nonce); err != nil {
-				watchReply(w, http.StatusPreconditionRequired, map[string]any{"error": "Needs a proof of work first.", "challenge": pow.issue(), "bits": pow.bits})
+			if err := pow.verify(in.Challenge, in.Nonce, pow.bits); err != nil {
+				watchReply(w, http.StatusPreconditionRequired, map[string]any{"error": "Needs a proof of work first.", "challenge": pow.issue(pow.bits), "bits": pow.bits})
 				return
 			}
 		}
@@ -479,25 +482,34 @@ func main() {
 			writeJSON(w, code, out)
 		}
 		ip := clientIP(r, *trustProxy)
-		// 1. A person, not a script: proof of work.
+		// 1. A person, not a script: proof of work, harder the more new
+		// checks this visitor has run in the last hour.
 		if pow != nil {
-			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce")); err != nil {
-				fail(http.StatusPreconditionRequired, "This check needs a quick proof of work first ("+err.Error()+").", map[string]any{"challenge": pow.issue(), "bits": pow.bits})
+			bits := pow.bitsFor(limHour.count(ip))
+			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce"), bits); err != nil {
+				fail(http.StatusPreconditionRequired, "This check needs a quick proof of work first ("+err.Error()+").", map[string]any{"challenge": pow.issue(bits), "bits": bits})
 				return
 			}
 		}
-		// 2. Per visitor.
+		// 2. One visitor, a couple of checks at a time. Asked before the
+		// hourly count, so a check turned away here doesn't use it up.
+		if !inFlight.start(ip) {
+			fail(http.StatusTooManyRequests, "You already have checks running. Wait for one to finish, then start the next.", nil)
+			return
+		}
+		defer inFlight.done(ip)
+		// 3. Per visitor, per minute and per hour.
 		if !limMin.allow(ip) || !limHour.allow(ip) {
 			fail(http.StatusTooManyRequests, "Too many new checks from your address. Saved results still load instantly; new checks open up again in a few minutes.", nil)
 			return
 		}
 		res := reports.do(key, reportTTL, 0, func() (any, bool) {
-			// 3. Per target, from all visitors together: a domain and its
+			// 4. Per target, from all visitors together: a domain and its
 			// subdomains can't be made to absorb more than a few scans an hour.
 			if !limTarget.allow(baseDomain(d)) {
 				return errors.New("This domain has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
 			}
-			// 4. Across the whole checker.
+			// 5. Across the whole checker.
 			select {
 			case slots <- struct{}{}:
 				defer func() { <-slots }()

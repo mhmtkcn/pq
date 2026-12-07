@@ -28,23 +28,23 @@ func solve(t *testing.T, challenge string, bits int) string {
 
 func TestProofOfWork(t *testing.T) {
 	p := newPowIssuer(10)
-	ch := p.issue()
-	if p.verify(ch, "nope") == nil {
+	ch := p.issue(p.bits)
+	if p.verify(ch, "nope", 10) == nil {
 		t.Fatal("accepted a wrong nonce")
 	}
 	n := solve(t, ch, 10)
-	if err := p.verify(ch, n); err != nil {
+	if err := p.verify(ch, n, 10); err != nil {
 		t.Fatalf("rejected a valid proof: %v", err)
 	}
-	if p.verify(ch, n) == nil {
+	if p.verify(ch, n, 10) == nil {
 		t.Fatal("accepted the same proof twice")
 	}
 	other := newPowIssuer(10) // different key: forged challenges fail
-	if err := other.verify(p.issue(), n); err == nil {
+	if err := other.verify(p.issue(p.bits), n, 10); err == nil {
 		t.Fatal("accepted a challenge from another server")
 	}
 	// lowering the difficulty inside the challenge breaks the signature
-	if p.verify("1.1.abcd."+p.sign("1.1.abcd"), "x") == nil {
+	if p.verify("1.1.abcd."+p.sign("1.1.abcd"), "x", 10) == nil {
 		t.Fatal("accepted an expired, too-easy challenge")
 	}
 }
@@ -115,5 +115,64 @@ func TestClientIPBehindProxy(t *testing.T) {
 	}
 	if got := clientIP(r, false); got != "127.0.0.1" {
 		t.Fatalf("clientIP without trust = %q", got)
+	}
+}
+
+// One visitor can't hold more than a couple of running checks, an IPv6
+// visitor is counted by network, and the puzzle gets harder with use.
+func TestPerVisitorLimits(t *testing.T) {
+	run := newRunning(2)
+	if !run.start("a") || !run.start("a") || run.start("a") {
+		t.Fatal("a third running check for one visitor should be refused")
+	}
+	if !run.start("b") {
+		t.Fatal("another visitor is not affected")
+	}
+	run.done("a")
+	if !run.start("a") {
+		t.Fatal("a slot frees up when a check finishes")
+	}
+
+	for in, want := range map[string]string{
+		"203.0.113.7":          "203.0.113.7",
+		"::ffff:203.0.113.7":   "203.0.113.7",
+		"2001:db8:1:2:aaaa::1": "2001:db8:1:2::/64",
+		"2001:db8:1:2:bbbb::9": "2001:db8:1:2::/64",
+		"2001:db8:1:3::1":      "2001:db8:1:3::/64",
+		"fe80::1%eth0":         "fe80::/64",
+		"not an address":       "not an address",
+	} {
+		if got := visitorKey(in); got != want {
+			t.Errorf("visitorKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	p := newPowIssuer(18)
+	for recent, want := range map[int]int{0: 18, 3: 18, 4: 19, 8: 20, 16: 22, 500: 22} {
+		if got := p.bitsFor(recent); got != want {
+			t.Errorf("bitsFor(%d) = %d, want %d", recent, got, want)
+		}
+	}
+	easy := newPowIssuer(4)
+	ch := easy.issue(4)
+	var nonce string
+	for i := 0; ; i++ {
+		nonce = strconv.Itoa(i)
+		if sum := sha256.Sum256([]byte(ch + ":" + nonce)); leadingZeroBits(sum[:]) >= 4 {
+			break
+		}
+	}
+	if err := easy.verify(ch, nonce, 6); err == nil {
+		t.Error("an easy puzzle must not pass once a harder one is required")
+	}
+	if err := easy.verify(ch, nonce, 4); err != nil {
+		t.Errorf("valid proof refused: %v", err)
+	}
+
+	lim := newWindowLimiter(5, time.Hour)
+	lim.allow("x")
+	lim.allow("x")
+	if lim.count("x") != 2 || lim.count("y") != 0 {
+		t.Errorf("count = %d, %d", lim.count("x"), lim.count("y"))
 	}
 }

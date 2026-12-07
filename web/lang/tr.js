@@ -499,5 +499,6 @@ I18N = {
 "Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href=\"https://tranco-list.eu\">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.": "Her hafta, <a href=\"https://tranco-list.eu\">Tranco</a> araştırma sıralamasındaki en popüler sitelerde ve ayrıca dünyanın en büyük bankalarında, kripto hizmetlerinde, ülke hükümetlerinde ve birçok ülkenin tanınmış kuruluşlarında standart kontrolü (web sitesi, e-posta ve DNS) azar azar çalıştırıyoruz. Her kuruluş yalnızca bir kez listelenir. CDN ve API sunucuları gibi web sitesi olmayan adlar dahil edilmez.",
 "Crypto and digital assets": "Kripto ve dijital varlıklar",
 "Top 30 sites, banks, crypto and government": "En çok ziyaret edilen 30 site, bankalar, kripto ve kamu",
-"Why it matters": "Neden önemli"
+"Why it matters": "Neden önemli",
+"You already have checks running. Wait for one to finish, then start the next.": "Devam eden kontrolleriniz var. Yenisini başlatmadan önce birinin bitmesini bekleyin."
 };

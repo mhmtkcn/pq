@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"math/bits"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -113,6 +114,69 @@ func (l *windowLimiter) allow(key string) bool {
 	return true
 }
 
+// count says how many events key has had in the window, without adding one.
+func (l *windowLimiter) count(key string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now, n := time.Now(), 0
+	for _, t := range l.hits[key] {
+		if now.Sub(t) < l.win {
+			n++
+		}
+	}
+	return n
+}
+
+// visitorKey is what the per-visitor limits count by. An IPv6 customer is
+// handed a whole /64 (or more) and can pick any address in it, so those are
+// counted by network; IPv4 is counted by address.
+func visitorKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap().WithZone("")
+	if a.Is4() {
+		return a.String()
+	}
+	p, _ := a.Prefix(64)
+	return p.String()
+}
+
+// running caps how many checks one visitor may have in progress at once, so
+// a handful of browser windows can't hold every slot of the checker.
+type running struct {
+	mu  sync.Mutex
+	n   map[string]int
+	max int
+}
+
+func newRunning(max int) *running { return &running{n: map[string]int{}, max: max} }
+
+func (r *running) start(key string) bool {
+	if r.max <= 0 {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.n[key] >= r.max {
+		return false
+	}
+	r.n[key]++
+	return true
+}
+
+func (r *running) done(key string) {
+	if r.max <= 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.n[key]--; r.n[key] <= 0 {
+		delete(r.n, key)
+	}
+}
+
 // baseDomain approximates the registered domain (example.com from
 // a.b.example.com, example.co.uk from x.example.co.uk), so a per-target
 // budget can't be dodged with made-up subdomains.
@@ -137,7 +201,9 @@ func baseDomain(d string) string {
 // sha256(challenge ":" nonce) starts with `bits` zero bits before a fresh
 // check runs. That costs a person well under a second once, and makes
 // scripted bulk scanning expensive. Nothing is stored until a proof is used,
-// and each challenge works once.
+// and each challenge works once. The puzzle gets harder the more new checks a
+// visitor has run in the last hour (see bitsFor): the first few stay quick,
+// bulk use gets slow.
 type powIssuer struct {
 	key  []byte
 	bits int
@@ -158,10 +224,19 @@ func (p *powIssuer) sign(s string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:16])
 }
 
-func (p *powIssuer) issue() string {
+// powMaxBits keeps the hardest puzzle solvable in a browser.
+const powMaxBits = 24
+
+// bitsFor is the difficulty for a visitor who has run recent new checks in
+// the last hour: one more bit, twice the work, for every four, up to 16x.
+func (p *powIssuer) bitsFor(recent int) int {
+	return min(powMaxBits, p.bits+min(4, recent/4))
+}
+
+func (p *powIssuer) issue(bits int) string {
 	r := make([]byte, 12)
 	rand.Read(r)
-	body := strconv.FormatInt(time.Now().Unix(), 10) + "." + strconv.Itoa(p.bits) + "." + hex.EncodeToString(r)
+	body := strconv.FormatInt(time.Now().Unix(), 10) + "." + strconv.Itoa(bits) + "." + hex.EncodeToString(r)
 	return body + "." + p.sign(body)
 }
 
@@ -177,8 +252,8 @@ func leadingZeroBits(b []byte) int {
 	return n
 }
 
-// verify checks a solved challenge and marks it used.
-func (p *powIssuer) verify(challenge, nonce string) error {
+// verify checks a solved challenge of at least want bits and marks it used.
+func (p *powIssuer) verify(challenge, nonce string, want int) error {
 	parts := strings.Split(challenge, ".")
 	if len(parts) != 4 || len(nonce) == 0 || len(nonce) > 32 {
 		return errors.New("malformed proof")
@@ -193,7 +268,7 @@ func (p *powIssuer) verify(challenge, nonce string) error {
 	}
 	need, _ := strconv.Atoi(parts[1])
 	sum := sha256.Sum256([]byte(challenge + ":" + nonce))
-	if need < p.bits || leadingZeroBits(sum[:]) < need {
+	if need < want || leadingZeroBits(sum[:]) < need {
 		return errors.New("proof of work is not valid")
 	}
 	p.mu.Lock()
