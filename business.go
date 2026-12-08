@@ -106,6 +106,11 @@ func execSummary(r *Report) ExecSummary {
 	default:
 		e.Risk, e.RiskLabel = "low", "Low"
 	}
+	for _, d := range r.Deadlines {
+		if d.ID == "p256ca" { // a dated outage: say it first
+			e.Impact = append(e.Impact, d.Finding)
+		}
+	}
 	if webBad > 0 {
 		e.Impact = append(e.Impact, "Customer traffic to your website can be recorded today and decrypted once quantum computers are strong enough: logins, form data, session cookies.")
 	}
