@@ -74,7 +74,7 @@ func (f *leaderboardFile) loadLocked() (*Leaderboard, time.Time) {
 	}
 	if len(dup) > 0 {
 		lb.Entries = slices.DeleteFunc(lb.Entries, func(e LeaderEntry) bool { return dup[e.Domain] != "" })
-		lb.Tested, lb.WebPQ, lb.MailPQ, lb.MailSites, lb.Overall, lb.Grades = len(lb.Entries), 0, 0, 0, map[string]int{}, map[string]int{}
+		lb.Tested, lb.WebPQ, lb.MailPQ, lb.MailSites, lb.P256CA, lb.Overall, lb.Grades = len(lb.Entries), 0, 0, 0, 0, map[string]int{}, map[string]int{}
 		for _, e := range lb.Entries {
 			lb.count(e)
 		}
@@ -223,6 +223,7 @@ type LeaderEntry struct {
 	TopFix  string `json:"top_fix,omitempty"`
 	Sector  string `json:"sector,omitempty"`
 	Country string `json:"country,omitempty"`
+	P256CA  bool   `json:"p256ca,omitempty"` // Chrome and Edge stop trusting its chain on 15 March 2027
 	// Filled in when the website loads the scan.
 	Region string `json:"region,omitempty"`
 	Top    bool   `json:"top,omitempty"` // one of topSites
@@ -239,6 +240,7 @@ type Leaderboard struct {
 	WebPQ     int            `json:"web_pq"`  // sites whose website uses ML-KEM
 	MailPQ    int            `json:"mail_pq"` // of sites with mail, how many use ML-KEM
 	MailSites int            `json:"mail_sites"`
+	P256CA    int            `json:"p256ca"` // sites whose chain has a P-256 CA key
 	Entries   []LeaderEntry  `json:"entries"`
 	// Filled in when the website loads the scan.
 	Regions   []Place `json:"regions,omitempty"`
@@ -251,6 +253,9 @@ func (lb *Leaderboard) count(e LeaderEntry) {
 	lb.Grades[e.Grade]++
 	if e.Web == StReady {
 		lb.WebPQ++
+	}
+	if e.P256CA {
+		lb.P256CA++
 	}
 	if e.Mail != StNA && e.Mail != StError {
 		lb.MailSites++
@@ -340,6 +345,7 @@ func summarize(rank int, r *Report) LeaderEntry {
 			e.Mail = s.Status
 		}
 	}
+	e.P256CA = p256Warning(r) != ""
 	if len(r.Actions) > 0 {
 		// the short business title, which the website can translate
 		if e.TopFix = r.Actions[0].Title; e.TopFix == "" {

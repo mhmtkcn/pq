@@ -38,6 +38,17 @@ const (
 	srcP256 = "Chrome and Edge announcements, December 2026"
 )
 
+// p256Warning is the finding of the Chrome and Edge P-256 deadline when a
+// report is affected by it, or "".
+func p256Warning(r *Report) string {
+	for _, d := range r.Deadlines {
+		if d.ID == "p256ca" && d.Status == "risk" {
+			return d.Finding
+		}
+	}
+	return ""
+}
+
 func yearsLeft(year int, now time.Time) *int {
 	n := year - now.Year()
 	if n < 0 {

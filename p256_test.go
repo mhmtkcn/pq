@@ -78,3 +78,37 @@ func TestP256CADistrust(t *testing.T) {
 		}
 	}
 }
+
+// A watcher hears once about the Chrome and Edge date, even when the score
+// hasn't moved, and the leaderboard records it.
+func TestP256MailAndLeaderboard(t *testing.T) {
+	risk := Deadline{ID: "p256ca", Status: "risk", Finding: "The certificate on example.com was issued through a certificate authority with a P-256 key. From 15 March 2027, Chrome and Edge plan to show visitors a full-page warning instead of the site."}
+	r := &Report{Domain: "example.com", Overall: StReady, Score: Score{Value: 80, Grade: "B"}, Deadlines: []Deadline{risk}}
+	w := &Watch{Email: "a@example.com", Domain: "example.com", Token: "tok", LastCheck: time.Now().Add(-8 * 24 * time.Hour), LastScore: 80, LastGrade: "B"}
+	for _, lang := range languages {
+		w.Lang = lang
+		subj, body := changeMail(w, r, "https://x")
+		if !strings.Contains(subj, "example.com") || !strings.Contains(subj, "2027") || !strings.Contains(body, "P-256") || strings.Contains(subj+body, "%!") {
+			t.Errorf("%s: %q\n%s", lang, subj, body)
+		}
+		if lang != "en" && strings.Contains(body, "was issued through") {
+			t.Errorf("%s: warning not translated:\n%s", lang, body)
+		}
+	}
+	w.P256Warned = true
+	if subj, _ := changeMail(w, r, "https://x"); subj != "" {
+		t.Errorf("warned twice: %q", subj)
+	}
+	clean := &Report{Domain: "example.com", Overall: StReady, Score: Score{Value: 80, Grade: "B"}}
+	w.P256Warned = false
+	if subj, _ := changeMail(w, clean, "https://x"); subj != "" {
+		t.Errorf("unaffected site got mail: %q", subj)
+	}
+
+	lb := &Leaderboard{Overall: map[string]int{}, Grades: map[string]int{}}
+	lb.count(summarize(1, r))
+	lb.count(summarize(2, clean))
+	if lb.P256CA != 1 {
+		t.Errorf("leaderboard counted %d affected sites, want 1", lb.P256CA)
+	}
+}

@@ -47,6 +47,8 @@ type Watch struct {
 	LastScore int       `json:"last_score"`
 	LastGrade string    `json:"last_grade,omitempty"`
 	Lang      string    `json:"lang,omitempty"` // language of the emails; English when empty
+	// Told once that Chrome and Edge will stop trusting the site's chain.
+	P256Warned bool `json:"p256_warned,omitempty"`
 }
 
 // mailText is the wording of the emails in one language. The formats take
@@ -58,6 +60,7 @@ type mailText struct {
 	up, down       string // domain, score, grade, old score, old grade, date
 	fixFirst       string
 	footer         string // report link, stop link
+	p256Subject    string // domain
 }
 
 var mailTexts = map[string]mailText{
@@ -69,6 +72,7 @@ var mailTexts = map[string]mailText{
 		"%[1]s scored %[2]d/100 (%[3]s) in this week's check, down from %[4]d/100 (%[5]s) on %[6]s.",
 		"What to fix first:",
 		"Full report: %[1]s\n\nStop these emails: %[2]s\n",
+		"%s: Chrome and Edge will block its certificate on 15 March 2027",
 	},
 	"pt": {
 		"Confirme: acompanhar %s na preparação pós-quântica",
@@ -78,6 +82,7 @@ var mailTexts = map[string]mailText{
 		"%[1]s teve %[2]d/100 (%[3]s) na verificação desta semana; em %[6]s eram %[4]d/100 (%[5]s), ou seja, caiu.",
 		"O que corrigir primeiro:",
 		"Relatório completo: %[1]s\n\nParar estes e-mails: %[2]s\n",
+		"%s: o Chrome e o Edge vão bloquear o certificado em 15 de março de 2027",
 	},
 	"es": {
 		"Confirme: seguir %s en su preparación poscuántica",
@@ -87,6 +92,7 @@ var mailTexts = map[string]mailText{
 		"%[1]s obtuvo %[2]d/100 (%[3]s) en la verificación de esta semana; el %[6]s tenía %[4]d/100 (%[5]s), es decir, bajó.",
 		"Qué corregir primero:",
 		"Informe completo: %[1]s\n\nDejar de recibir estos correos: %[2]s\n",
+		"%s: Chrome y Edge bloquearán su certificado el 15 de marzo de 2027",
 	},
 	"tr": {
 		"Onaylayın: %s için kuantum sonrası hazırlık takibi",
@@ -96,6 +102,7 @@ var mailTexts = map[string]mailText{
 		"%[1]s bu haftaki kontrolde %[2]d/100 (%[3]s) aldı; %[6]s tarihinde %[4]d/100 (%[5]s) idi, yani düştü.",
 		"Önce bunları düzeltin:",
 		"Raporun tamamı: %[1]s\n\nBu e-postaları durdurun: %[2]s\n",
+		"%s: Chrome ve Edge 15 Mart 2027'de sertifikasını engelleyecek",
 	},
 	"fr": {
 		"Confirmez : suivre la préparation post-quantique de %s",
@@ -105,6 +112,7 @@ var mailTexts = map[string]mailText{
 		"%[1]s a obtenu %[2]d/100 (%[3]s) lors de la vérification de cette semaine, contre %[4]d/100 (%[5]s) le %[6]s : le score baisse.",
 		"À corriger en priorité :",
 		"Rapport complet : %[1]s\n\nNe plus recevoir ces e-mails : %[2]s\n",
+		"%s : Chrome et Edge bloqueront son certificat le 15 mars 2027",
 	},
 }
 
@@ -359,17 +367,24 @@ func (s *watchStore) due(now time.Time) map[string][]*Watch {
 }
 
 // changeMail is the alert text, or "" when the change is too small to
-// write about. A first result (no score yet) is recorded silently.
+// write about. A first result (no score yet) is recorded silently. A site
+// newly found to be heading for the Chrome and Edge P-256 cut-off gets one
+// email about that even when its score hasn't moved.
 func changeMail(w *Watch, r *Report, public string) (subject, body string) {
 	if w.LastCheck.IsZero() || r.Overall == StError {
 		return "", ""
 	}
 	d := r.Score.Value - w.LastScore
-	if r.Score.Grade == w.LastGrade && d < watchMinChange && -d < watchMinChange {
-		return "", ""
-	}
+	moved := r.Score.Grade != w.LastGrade || d >= watchMinChange || -d >= watchMinChange
 	txt, q := mailIn(w.Lang)
 	r = localize(r, w.Lang)
+	warn := p256Warning(r)
+	if w.P256Warned {
+		warn = ""
+	}
+	if !moved && warn == "" {
+		return "", ""
+	}
 	subjectFmt, lineFmt, date := txt.rose, txt.up, w.LastCheck.Format("2006-01-02")
 	if d < 0 {
 		subjectFmt, lineFmt = txt.dropped, txt.down
@@ -377,10 +392,20 @@ func changeMail(w *Watch, r *Report, public string) (subject, body string) {
 	if w.Lang == "" || w.Lang == "en" {
 		date = w.LastCheck.Format("2 Jan 2006")
 	}
-	subject = fmt.Sprintf(subjectFmt, w.Domain, w.LastScore, r.Score.Value)
 	var b strings.Builder
-	fmt.Fprintf(&b, lineFmt+"\n\n", w.Domain, r.Score.Value, r.Score.Grade, w.LastScore, w.LastGrade, date)
-	b.WriteString(r.Summary.Headline + "\n")
+	if warn != "" {
+		subject = fmt.Sprintf(txt.p256Subject, w.Domain)
+		b.WriteString(warn + "\n")
+	}
+	if moved {
+		if warn != "" {
+			b.WriteString("\n")
+		} else {
+			subject = fmt.Sprintf(subjectFmt, w.Domain, w.LastScore, r.Score.Value)
+		}
+		fmt.Fprintf(&b, lineFmt+"\n\n", w.Domain, r.Score.Value, r.Score.Grade, w.LastScore, w.LastGrade, date)
+		b.WriteString(r.Summary.Headline + "\n")
+	}
 	if len(r.Actions) > 0 {
 		b.WriteString("\n" + txt.fixFirst + "\n")
 		for i, a := range r.Actions {
@@ -419,6 +444,7 @@ func (s *watchStore) run(check func(ctx context.Context, d string) *Report) {
 				}
 				if r.Overall != StError {
 					w.LastScore, w.LastGrade = r.Score.Value, r.Score.Grade
+					w.P256Warned = w.P256Warned || p256Warning(r) != ""
 				}
 				w.LastCheck = time.Now().UTC()
 			}

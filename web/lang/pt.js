@@ -500,5 +500,7 @@ I18N = {
 "Crypto and digital assets": "Cripto e ativos digitais",
 "Top 30 sites, banks, crypto and government": "Os 30 sites mais visitados, bancos, cripto e governo",
 "Why it matters": "Por que importa",
-"You already have checks running. Wait for one to finish, then start the next.": "Você já tem verificações em andamento. Aguarde uma terminar antes de iniciar a próxima."
+"You already have checks running. Wait for one to finish, then start the next.": "Você já tem verificações em andamento. Aguarde uma terminar antes de iniciar a próxima.",
+"of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027": "dos sites precisam trocar a cadeia de certificados antes que o Chrome e o Edge a bloqueiem em 15 de março de 2027",
+"Blocked by Chrome and Edge from 15 March 2027": "Bloqueados pelo Chrome e Edge a partir de 15 de março de 2027"
 };
