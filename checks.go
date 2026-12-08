@@ -473,7 +473,7 @@ func tlsItem(target, host string, p tlsProbe) Item {
 					chain = chains[0] // includes the trusted root
 				}
 			}
-			chainFacts(&it, chain, time.Now())
+			chainFacts(&it, chain, time.Now(), strings.HasSuffix(target, ":443"))
 		}
 	}
 	if p.pq && (p.classic == nil || p.preferred()) {

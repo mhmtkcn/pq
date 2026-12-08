@@ -35,6 +35,7 @@ const (
 	srcCNSA = "NSA CNSA 2.0"
 	srcCAB  = "CA/Browser Forum SC-081"
 	srcRFC  = "RFC 8996"
+	srcP256 = "Chrome and Edge announcements, December 2026"
 )
 
 func yearsLeft(year int, now time.Time) *int {
@@ -49,7 +50,7 @@ func yearsLeft(year int, now time.Time) *int {
 // published transition dates.
 func buildDeadlines(r *Report, now time.Time) []Deadline {
 	var classical, pq, total int
-	var rsaKex, oldTLS, longLife []string
+	var rsaKex, oldTLS, longLife, p256 []string
 	cnsa := 0
 	webEndpoints := 0
 	for _, s := range r.Sections {
@@ -73,6 +74,9 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 			}
 			if f["Old TLS (1.0/1.1)"] == "Accepted" {
 				oldTLS = append(oldTLS, name)
+			}
+			if strings.HasPrefix(f[factP256CA], "Affected") && !contains(p256, name) {
+				p256 = append(p256, name)
 			}
 			if l := f["Certificate lifetime"]; l != "" {
 				var days int
@@ -147,6 +151,18 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 		life.Status, life.Finding = "ok", "Certificates found are 100 days or shorter, so renewal is likely already automated."
 	}
 	out = append(out, life)
+
+	// Shown only to those it affects: for everyone else it is one more row
+	// that says nothing.
+	if len(p256) > 0 {
+		d := Deadline{ID: "p256ca", Title: "Chrome and Edge: certificate authorities with P-256 keys", Status: "risk",
+			Finding:    "The certificate on " + list(p256) + " was issued through a certificate authority with a P-256 key. From 15 March 2027, Chrome and Edge plan to show visitors a full-page warning instead of the site.",
+			Milestones: []Milestone{{"2027-03", "Chrome and Edge stop trusting certificate authorities with P-256 keys", srcP256}}}
+		if !now.Before(p256Distrust) {
+			d.Status = "past"
+		}
+		out = append([]Deadline{d}, out...) // the nearest date, so it goes first
+	}
 
 	if len(oldTLS) > 0 {
 		out = append(out, Deadline{ID: "oldtls", Title: "TLS 1.0 and 1.1", Status: "past",

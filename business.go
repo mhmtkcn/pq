@@ -50,6 +50,8 @@ func ownerEffort(a Action, r *Report) (owner, effort string) {
 		return "DNS administrator", "15 minutes at your DNS host"
 	case "ech":
 		return "Web team or CDN", "A setting at most CDNs; harder on your own servers"
+	case "certp256":
+		return "Web team, or your CDN or certificate provider", "One certificate reissue; a setting at most CDNs"
 	case "certlife", "certchain":
 		return "Web or infrastructure team", "An hour to automate renewals"
 	}

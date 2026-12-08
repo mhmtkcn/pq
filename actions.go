@@ -58,6 +58,8 @@ func fixKind(section string, it Item, fix string) string {
 		return "rsakex"
 	case strings.HasPrefix(fix, "Automate certificate renewal"):
 		return "certlife"
+	case strings.HasPrefix(fix, fixP256CA):
+		return "certp256"
 	case strings.HasPrefix(fix, "Replace the weak certificate"):
 		return "certchain"
 	case strings.HasPrefix(fix, "Enable X25519MLKEM768 for HTTP/3"):
@@ -179,6 +181,10 @@ func planActions(r *Report) {
 	rank := map[string]int{"kexweb": 0, "kexmail": 1, "quic": 2, "mtasts": 3, "kexother": 4, "rsakex": 5, "oldtls": 6, "hsts": 7, "dnssec": 8, "caa": 9, "httpsrr": 10, "ech": 11, "dnssecfix": 12, "kexthird": 13, "certchain": 14, "certlife": 15}
 	sort.SliceStable(r.Actions, func(i, j int) bool {
 		a, b := r.Actions[i], r.Actions[j]
+		// A dated outage comes before anything measured in points.
+		if x, y := a.Kind == "certp256", b.Kind == "certp256"; x != y {
+			return x
+		}
 		if a.Points != b.Points {
 			return a.Points > b.Points
 		}

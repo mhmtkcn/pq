@@ -46,7 +46,7 @@ func cert(t *testing.T, days int) *x509.Certificate {
 
 func TestChainFacts(t *testing.T) {
 	it := Item{Facts: map[string]string{}}
-	chainFacts(&it, []*x509.Certificate{cert(t, 90)}, time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
+	chainFacts(&it, []*x509.Certificate{cert(t, 90)}, time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC), true)
 	if it.Facts["Certificate lifetime"] != "90 days" || len(it.Fix) != 0 {
 		t.Fatalf("90-day cert: %v %v", it.Facts, it.Fix)
 	}
@@ -54,7 +54,7 @@ func TestChainFacts(t *testing.T) {
 		t.Fatalf("facts: %v", it.Facts)
 	}
 	it = Item{Facts: map[string]string{}}
-	chainFacts(&it, []*x509.Certificate{cert(t, 200)}, time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
+	chainFacts(&it, []*x509.Certificate{cert(t, 200)}, time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC), true)
 	if !strings.Contains(it.Facts["Certificate lifetime"], "capped at 100 days from Mar 2027") || len(it.Fix) != 1 {
 		t.Fatalf("200-day cert: %v %v", it.Facts, it.Fix)
 	}
