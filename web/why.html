@@ -59,6 +59,7 @@
         <div class="chk"><div class="e">🌐</div><h4>Website key exchange</h4><p>We connect like Chrome or Safari and see whether the server picks hybrid X25519 + ML-KEM-768. A second connection offers only ML-KEM, to tell "supported" apart from "preferred".</p></div>
         <div class="chk"><div class="e">🧭</div><h4>Every server, IPv4 and IPv6</h4><p>Load balancers and anycast hide many machines behind one name. We test each address, so one server that was never upgraded can't hide.</p></div>
         <div class="chk"><div class="e">🔑</div><h4>RSA key exchange</h4><p>Old TLS 1.2 suites that encrypt the session to the certificate's RSA key have no forward secrecy. Break that one key and every recorded session opens.</p></div>
+        <div class="chk"><div class="e">♻️</div><h4>Key reuse</h4><p>We connect several times and compare the server's key-exchange keys. A server that hands out the same one is caching it, so recovering that key opens every session that used it.</p></div>
         <div class="chk"><div class="e">🗂️</div><h4>Subdomains</h4><p>Login, API, VPN and mail names from public certificate logs. That's where the sensitive traffic usually is.</p></div>
         <div class="chk"><div class="e">📨</div><h4>Email</h4><p>STARTTLS on each MX host, plus MTA-STS and DANE, without which an attacker can strip encryption entirely.</p></div>
         <div class="chk"><div class="e">🧩</div><h4>Third parties</h4><p>Scripts, fonts and analytics your homepage pulls in run in the visitor's browser over their own TLS connections. We test those too.</p></div>

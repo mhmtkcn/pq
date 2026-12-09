@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -28,6 +29,11 @@ func ownerEffort(a Action, r *Report) (owner, effort string) {
 		return Item{}
 	}()
 	switch a.Kind {
+	case "keyreuse":
+		if cdn := item.Facts["TLS handled by"]; cdn != "" {
+			return "Vendor: " + cdn, "A setting or a support ticket"
+		}
+		return "Web or infrastructure team", "Half a day to a sprint (TLS library upgrade)"
 	case "kexweb", "quic":
 		if cdn := item.Facts["TLS handled by"]; cdn != "" {
 			return "Vendor: " + cdn, "A setting or a support ticket"
@@ -57,6 +63,8 @@ func ownerEffort(a Action, r *Report) (owner, effort string) {
 	}
 	return "IT team", ""
 }
+
+const impactKeyReuse = "Your website reuses the same encryption key across many connections. Whoever recovers that one key can decrypt many recorded sessions at once, not just one."
 
 // ExecSummary is the plain-language view of a report.
 type ExecSummary struct {
@@ -113,6 +121,12 @@ func execSummary(r *Report) ExecSummary {
 	}
 	if webBad > 0 {
 		e.Impact = append(e.Impact, "Customer traffic to your website can be recorded today and decrypted once quantum computers are strong enough: logins, form data, session cookies.")
+	}
+	for _, s := range []string{"web", "subdomains"} {
+		if reused := sectionItems(r, s); slices.ContainsFunc(reused, func(it Item) bool { return strings.HasPrefix(it.Facts[factKeyReuse], "Found") }) {
+			e.Impact = append(e.Impact, impactKeyReuse)
+			break
+		}
 	}
 	if mailBad > 0 {
 		e.Impact = append(e.Impact, "Email arriving at your company is protected with classical encryption only, so contracts, invoices and password resets sent to you could be read later.")

@@ -63,6 +63,12 @@ func ext(typ uint16, body []byte) []byte { return append(u16(nil, typ), withLen1
 // clientHello builds a TLS 1.3 ClientHello offering only the given groups and
 // an empty key_share, so a server that accepts one must send HelloRetryRequest.
 func clientHello(serverName string, groups ...uint16) []byte {
+	return clientHelloShare(serverName, groups, nil)
+}
+
+// clientHelloShare is clientHello with the given key_share entries (group,
+// length and key, as they appear on the wire); nil sends none.
+func clientHelloShare(serverName string, groups []uint16, shares []byte) []byte {
 	random := make([]byte, 32)
 	sid := make([]byte, 32)
 	rand.Read(random)
@@ -85,7 +91,7 @@ func clientHello(serverName string, groups ...uint16) []byte {
 	exts = append(exts, ext(13, withLen16(sa))...)                     // signature_algorithms
 	exts = append(exts, ext(43, []byte{2, 0x03, 0x04})...)             // supported_versions: TLS 1.3
 	exts = append(exts, ext(45, []byte{1, 1})...)                      // psk_key_exchange_modes: psk_dhe_ke
-	exts = append(exts, ext(51, withLen16(nil))...)                    // key_share: none
+	exts = append(exts, ext(51, withLen16(shares))...)                 // key_share
 	exts = append(exts, ext(16, withLen16([]byte("\x08http/1.1")))...) // ALPN, some servers insist
 
 	var body []byte

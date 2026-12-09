@@ -208,6 +208,9 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 		if strings.HasPrefix(it.Facts["RSA key exchange (TLS 1.2)"], "Accepted") {
 			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" still allows RSA key exchange. Older clients that use it have no forward secrecy, so breaking the certificate key later decrypts every recorded session.")
 		}
+		if strings.HasPrefix(it.Facts[factKeyReuse], "Found") {
+			rep.Warnings = append(rep.Warnings, "Website: "+strings.TrimSuffix(it.Target, ":443")+" reuses its key-exchange key between connections, so recovering that one key decrypts every recorded session that used it.")
+		}
 	}
 	rep.Score = ComputeScore(rep)
 	planActions(rep)

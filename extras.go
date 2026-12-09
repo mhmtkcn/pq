@@ -154,7 +154,9 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	var cnsaHybrid, cnsaPure, legacy, rsaOK bool
 	var rsaSuite string
 	var spread addrResult
-	wg.Add(6)
+	var reuse13, reuse12 reuseRun
+	wg.Add(7)
+	go func() { defer wg.Done(); reuse13, reuse12 = c.keyReuse(ctx, host, "443") }()
 	go func() { defer wg.Done(); rsaOK, rsaSuite = c.rsaKex(ctx, host, "443") }()
 	go func() { defer wg.Done(); spread = c.addressSpread(ctx, host, "443") }()
 	go func() { defer wg.Done(); info = c.httpFacts(ctx, host) }()
@@ -188,6 +190,11 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	} else {
 		it.Facts["RSA key exchange (TLS 1.2)"] = "Refused"
 	}
+	reuseFix := ""
+	if fact, fix, _, ok := reuseFact(reuse13, reuse12); ok {
+		it.Facts[factKeyReuse] = fact
+		reuseFix = fix
+	}
 	if spread.tested > 1 {
 		it.Facts["Servers behind this name"] = spread.fact()
 		if len(spread.classical) > 0 && spread.pq > 0 {
@@ -219,6 +226,9 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	webFix(it, info, low, p.preferred(), p.pq)
 	if rsaOK {
 		it.Fix = append(it.Fix, "Remove the TLS 1.2 cipher suites that use RSA key exchange (`TLS_RSA_WITH_*`; in OpenSSL syntax add `!kRSA`). Sessions that use them can all be decrypted by whoever later breaks the certificate's RSA key, and a quantum computer can.")
+	}
+	if reuseFix != "" {
+		it.Fix = append(it.Fix, reuseFix)
 	}
 	// fixes for missing HSTS/old TLS come first only when key exchange is fine
 	if p.pq && p.preferred() {

@@ -58,6 +58,8 @@ func fixKind(section string, it Item, fix string) string {
 		return "rsakex"
 	case strings.HasPrefix(fix, "Automate certificate renewal"):
 		return "certlife"
+	case strings.HasPrefix(fix, fixKeyReuse):
+		return "keyreuse"
 	case strings.HasPrefix(fix, fixP256CA):
 		return "certp256"
 	case strings.HasPrefix(fix, "Replace the weak certificate"):
