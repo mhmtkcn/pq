@@ -1,0 +1,41 @@
+# Example systemd unit for running PQ Ready behind a reverse proxy, as on
+# pq.akcin.net. It runs as its own user with no login, can only write its
+# data folder, and the binary is root-owned so the service cannot change it.
+# Install: useradd --system --no-create-home --shell /usr/sbin/nologin pqready
+#          install -m 0755 pq /usr/local/bin/pq
+
+[Unit]
+Description=PQ Ready - post-quantum readiness checker (github.com/mhmtkcn/pq)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pqready
+Group=pqready
+ExecStart=/usr/local/bin/pq serve -listen 127.0.0.1:8080 -trust-proxy -public-url https://pq.akcin.net -data /var/lib/pqready
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0027
+StateDirectory=pqready
+
+[Install]
+WantedBy=multi-user.target

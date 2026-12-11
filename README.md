@@ -197,6 +197,10 @@ browsers, sends HSTS, and picks up renewed certificates without a restart:
   -tls-key  /etc/letsencrypt/live/example.com/privkey.pem
 ```
 
+To run it behind a reverse proxy instead, [deploy/pq-ready.service](deploy/pq-ready.service)
+is a locked-down systemd unit: its own user, read-only system, no extra
+privileges, and write access to its data folder only.
+
 Then check your own deployment with the tool itself:
 `./pq check example.com`. A tool that grades post-quantum readiness
 should pass its own test.
