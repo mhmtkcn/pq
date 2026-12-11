@@ -19,8 +19,8 @@ type BuildInfo struct {
 	Version  string `json:"version"`
 	Commit   string `json:"commit,omitempty"`
 	Time     string `json:"time,omitempty"`
-	Modified bool   `json:"modified,omitempty"`
-	Go       string `json:"go"`
+	Modified bool   `json:"-"` // local only: the Go toolchain and build state are
+	Go       string `json:"-"` // not published, so they can't help map known CVEs
 	Source   string `json:"source"`
 }
 

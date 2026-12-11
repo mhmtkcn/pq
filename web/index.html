@@ -476,7 +476,7 @@ fetch("/api/stats").then(r => r.json()).then(st => {
 // version and commit of the running checker, in the footer
 fetch("/api/version").then(r => r.json()).then(v => {
   const c = (v.commit || "").slice(0, 7);
-  $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${c ? ` · ${esc(c)}` : ""}</a>${v.time ? ` · ${esc(v.time)}` : ""}${v.modified ? " · local changes" : ""}`;
+  $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${c ? ` · ${esc(c)}` : ""}</a>${v.time ? ` · ${esc(v.time)}` : ""}`;
 }).catch(() => {});
 
 function boardNote(t){ const p = $("#board .board p"); if (p) p.textContent = t; }
