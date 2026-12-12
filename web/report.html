@@ -52,7 +52,7 @@ h2.s{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--br
 <p class="ver pagever" id="ver"></p>
 <script src="/pow.js"></script>
 <script>
-fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `Version <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `${window.t("Version")} <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const txt = s => esc(String(s ?? "").replace(/`/g, ""));

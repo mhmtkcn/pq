@@ -149,7 +149,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   $("#more").addEventListener("click", () => { shown += 200; rows(); });
   rows();
 }).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(e.message || t("Couldn't load the leaderboard."))}</p>`; });
-fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `${window.t("Version")} <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 </script>
 </body>
 </html>

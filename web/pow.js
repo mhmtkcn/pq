@@ -39,7 +39,10 @@ async function solvePow(challenge, bits){
 async function pqCheck(q, onNote){
   let res = await fetch("/api/check?" + q);
   let j = await res.json();
-  if (res.status === 428 && j.challenge) {
+  // The puzzle gets harder as a visitor runs more checks, so an answer can
+  // fall short if another check started meanwhile. The server then sends a
+  // fresh puzzle: solve that one, up to three times.
+  for (let i = 0; i < 3 && res.status === 428 && j.challenge; i++) {
     onNote && onNote("Running a short calculation to limit automated requests…");
     q.set("challenge", j.challenge);
     q.set("nonce", await solvePow(j.challenge, j.bits));

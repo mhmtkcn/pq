@@ -88,7 +88,7 @@
   </footer>
 </div>
 <script>
-fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `Version <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `${window.t("Version")} <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 </script>
 </body>
 </html>

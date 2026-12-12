@@ -119,7 +119,7 @@ async function compare(list){
 $("#f").addEventListener("submit", e => { e.preventDefault(); compare([0, 1, 2, 3].map(i => $("#d" + i).value)); });
 const pre = new URLSearchParams(location.search).get("d");
 if (pre) compare(pre.split(","));
-fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
+fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `${window.t("Version")} <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 </script>
 </body>
 </html>

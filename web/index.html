@@ -479,7 +479,7 @@ fetch("/api/stats").then(r => r.json()).then(st => {
 // version and commit of the running checker, in the footer
 fetch("/api/version").then(r => r.json()).then(v => {
   const c = (v.commit || "").slice(0, 7);
-  $("#ver").innerHTML = `Version <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${c ? ` · ${esc(c)}` : ""}</a>${v.time ? ` · ${esc(v.time)}` : ""}`;
+  $("#ver").innerHTML = `${window.t("Version")} <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${c ? ` · ${esc(c)}` : ""}</a>${v.time ? ` · ${esc(v.time)}` : ""}`;
 }).catch(() => {});
 
 function boardNote(t){ const p = $("#board .board p"); if (p) p.textContent = t; }
@@ -547,8 +547,11 @@ async function run(domain){
     let j = await res.json();
     // New (not saved) checks need proof that a person asked: a small
     // proof-of-work puzzle the browser solves.
-    if (res.status === 428) {
-      if (j.challenge) { boardNote(t("Running a short calculation to limit automated requests…")); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits)); }
+    // It gets harder as a visitor runs more checks, so an answer can fall
+    // short if another check started meanwhile; the server then sends a
+    // fresh puzzle, which we solve (up to three times).
+    for (let i = 0; i < 3 && res.status === 428 && j.challenge; i++) {
+      boardNote(t("Running a short calculation to limit automated requests…")); q.set("challenge", j.challenge); q.set("nonce", await solvePow(j.challenge, j.bits));
       boardNote(t("All of these run in parallel. Most assessments finish in 10 to 30 seconds."));
       res = await fetch("/api/check?" + q);
       j = await res.json();

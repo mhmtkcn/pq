@@ -117,3 +117,16 @@ func TestInvitationBudgetRecoversBeforeTokenExpiry(t *testing.T) {
 		t.Fatal("sent duplicate")
 	}
 }
+
+func TestReservedNamesRejected(t *testing.T) {
+	for _, d := range []string{"internal.local", "printer.lan", "app.internal", "x.test", "foo.onion", "router.home.arpa", "a.localhost", "site.example"} {
+		if got, ok := normalizeDomain(d); ok {
+			t.Errorf("normalizeDomain(%q) = %q, want rejected", d, got)
+		}
+	}
+	for _, d := range []string{"example.com", "local.gov", "test.com.br", "internal.org", "home.co.uk"} {
+		if _, ok := normalizeDomain(d); !ok {
+			t.Errorf("normalizeDomain(%q) rejected, want accepted", d)
+		}
+	}
+}

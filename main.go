@@ -57,10 +57,24 @@ func normalizeHost(in string) (string, bool) {
 		d = d[:i]
 	}
 	d = strings.TrimSuffix(d, ".")
-	if len(d) > 253 || !domainRe.MatchString(d) {
+	if len(d) > 253 || !domainRe.MatchString(d) || reservedName(d) {
 		return "", false
 	}
 	return d, true
+}
+
+// reservedTLDs never resolve on the public internet: special-use names
+// (RFC 6761, 6762, 7686, 9476, 8375), names ICANN keeps for private
+// networks (.internal) and endings commonly used inside companies. Checking
+// one would only waste a scan on a DNS lookup that can't succeed.
+var reservedTLDs = map[string]bool{
+	"local": true, "localhost": true, "internal": true, "test": true, "invalid": true,
+	"example": true, "onion": true, "alt": true, "arpa": true,
+	"lan": true, "home": true, "corp": true, "intranet": true, "private": true,
+}
+
+func reservedName(d string) bool {
+	return reservedTLDs[d[strings.LastIndexByte(d, '.')+1:]]
 }
 
 // writeJSON sends v as the JSON reply with the given status.
