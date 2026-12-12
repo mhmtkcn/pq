@@ -198,7 +198,7 @@ func planActions(r *Report) {
 			n++
 		}
 	}
-	if n > 0 {
+	if n > 0 && !r.Score.Incomplete {
 		p := ComputeScore(all)
 		r.Projected = &Projection{Value: p.Value, Grade: p.Grade, Fixes: n}
 	}
@@ -246,7 +246,7 @@ func snippetsFor(kind string, r *Report) []Snippet {
 		}
 	case "kexmail":
 		return []Snippet{
-			{"Postfix", "# main.cf (Postfix 3.11+ with OpenSSL 3.5+)\nsmtpd_tls_mandatory_protocols = >=TLSv1.2\ntls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1"},
+			{"Postfix", "# main.cf (verify Postfix and OpenSSL 3.5+ group support first)\nsmtpd_tls_mandatory_protocols = >=TLSv1.2\ntls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1"},
 			{"Exim", "# Exim built with OpenSSL 3.5+\ntls_eccurve = X25519MLKEM768:X25519:prime256v1"},
 			{"Hosted mail", "Google Workspace, Microsoft 365 and other hosted providers run these servers.\nThere's nothing to configure on your side; ask the provider for their ML-KEM timeline."},
 		}

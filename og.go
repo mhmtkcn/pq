@@ -134,7 +134,7 @@ func ogImage(r *Report, host string) []byte {
 	fillRect(img, 70, 62, 118, 110, ogBlue)
 	drawText(img, "PQ READY", 136, 66, 6, ogInk)
 
-	if r == nil {
+	if r == nil || r.Score.Incomplete {
 		drawText(img, "IS YOUR BUSINESS", 70, 220, 12, ogInk)
 		drawText(img, "QUANTUM-READY?", 70, 330, 12, ogInk)
 		drawText(img, "Free 30-second quantum risk assessment", 70, 470, 4, ogMuted)

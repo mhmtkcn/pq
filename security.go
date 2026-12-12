@@ -303,6 +303,6 @@ func (p *powIssuer) verify(challenge, nonce string, want int) error {
 
 // ---------------- wiring into the checker's dialer ----------------
 
-// LimitTargets caps connections per destination IP per minute for every
+// LimitTargets caps connections per IPv4 address or IPv6 /64 per minute for every
 // probe this checker makes (0 = no limit, the default for the CLI).
 func (c *Checker) LimitTargets(perMinute int) { c.dest = newDestLimiter(perMinute) }

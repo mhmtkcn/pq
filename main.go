@@ -314,8 +314,10 @@ func main() {
 			return &Report{Domain: d, Overall: StError}
 		}
 		rep := checker.Check(ctx, d, Options{Subdomains: true})
-		cch.put(d, rep, 24*time.Hour)
-		if rep.Overall != StError {
+		if rep.cacheable() {
+			cch.put(d, rep, 24*time.Hour)
+		}
+		if rep.Overall != StError && rep.cacheable() {
 			hist.add(d, rep)
 		}
 		return rep
@@ -405,12 +407,20 @@ func main() {
 			img, u = b+"/og/"+rep.Domain+".png", b+"/?r="+r.URL.Query().Get("r")
 			title = fmt.Sprintf("%s: %d/100 (%s) on %s · PQ Ready", rep.Domain, rep.Score.Value, rep.Score.Grade, rep.CheckedAt.Format("2 Jan 2006"))
 			desc = rep.Headline
+			if rep.Score.Incomplete {
+				title = rep.Domain + " · Incomplete assessment"
+				img = b + "/og/site.png"
+			}
 		} else if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
 			img, u = b+"/og/"+d+".png", b+"/?d="+d
 			title = d + " · PQ Ready"
 			if rep := lastReport(d); rep != nil {
 				title = fmt.Sprintf("%s: %d/100 (%s) · PQ Ready", d, rep.Score.Value, rep.Score.Grade)
 				desc = rep.Headline
+				if rep.Score.Incomplete {
+					title = rep.Domain + " · Incomplete assessment"
+					img = b + "/og/site.png"
+				}
 			}
 		}
 		esc := html.EscapeString
@@ -523,12 +533,14 @@ func main() {
 			rep := checker.Check(ctx, d, opt)
 			counter.add(d)
 			if opt == (Options{Subdomains: true}) {
-				cch.put(d, rep, 24*time.Hour) // what the badge shows
-				if rep.Overall != StError {
+				if rep.cacheable() {
+					cch.put(d, rep, 24*time.Hour)
+				} // what the badge shows
+				if rep.Overall != StError && rep.cacheable() {
 					hist.add(d, rep) // the trend compares like with like
 				}
 			}
-			return rep, true
+			return rep, rep.cacheable()
 		})
 		rep, ok := res.(*Report)
 		if !ok {
@@ -666,12 +678,16 @@ func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) 
 		at = time.Now()
 	}
 	age := time.Since(at)
+	refresh := int(max(0, (reportTTL - age).Seconds()))
+	if !cached && !rep.cacheable() {
+		refresh = 0
+	}
 	json.NewEncoder(w).Encode(struct {
 		*Report
 		Cached     bool `json:"cached"`
 		AgeSeconds int  `json:"age_seconds"`
 		RefreshIn  int  `json:"refresh_in_seconds"`
-	}{rep, cached, int(age.Seconds()), int(max(0, (reportTTL - age).Seconds()))})
+	}{rep, cached, int(age.Seconds()), refresh})
 }
 
 func securityHeaders(h http.Handler, https bool) http.Handler {

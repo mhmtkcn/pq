@@ -160,8 +160,15 @@ func sortedFacts(f map[string]string) []string {
 	return keys
 }
 
+func (s Score) display() string {
+	if s.Incomplete {
+		return "Incomplete"
+	}
+	return fmt.Sprintf("%d/100 (%s)", s.Value, s.Grade)
+}
+
 func writeText(w io.Writer, r *Report) {
-	fmt.Fprintf(w, "\n%s  %s — %s — score %d/100 (%s)\n   %s\n", icon[r.Overall], r.Domain, words[r.Overall], r.Score.Value, r.Score.Grade, r.Headline)
+	fmt.Fprintf(w, "\n%s  %s — %s — score %s\n   %s\n", icon[r.Overall], r.Domain, words[r.Overall], r.Score.display(), r.Headline)
 	for _, wn := range r.Warnings {
 		fmt.Fprintf(w, "   ⚠️  %s\n", wn)
 	}
@@ -230,7 +237,7 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 	}
 	fmt.Fprintf(w, "| %s |\n|%s\n", strings.Join(head, " | "), strings.Repeat("---|", len(head)))
 	for _, r := range reports {
-		cells := []string{r.Domain, fmt.Sprintf("%d (%s)", r.Score.Value, r.Score.Grade), icon[r.Overall] + " " + words[r.Overall]}
+		cells := []string{r.Domain, r.Score.display(), icon[r.Overall] + " " + words[r.Overall]}
 		for _, c := range cols {
 			st := StNA
 			for _, s := range r.Sections {
@@ -243,7 +250,7 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 		fmt.Fprintf(w, "| %s |\n", strings.Join(cells, " | "))
 	}
 	for _, r := range reports {
-		fmt.Fprintf(w, "\n### %s — %d/100 (%s)\n\n%s\n", r.Domain, r.Score.Value, r.Score.Grade, r.Headline)
+		fmt.Fprintf(w, "\n### %s — %s\n\n%s\n", r.Domain, r.Score.display(), r.Headline)
 		if len(r.Score.Breakdown) > 0 {
 			fmt.Fprintf(w, "\n| Score part | Points | Note |\n|---|---|---|\n")
 			for _, p := range r.Score.Breakdown {
@@ -297,7 +304,11 @@ func writeCSV(w io.Writer, reports []*Report) {
 	for _, r := range reports {
 		for _, s := range r.Sections {
 			for _, it := range s.Items {
-				cw.Write([]string{r.Domain, strconv.Itoa(r.Score.Value), r.Score.Grade, r.Overall, s.ID, it.Target, it.Status, it.Facts["Key exchange"], it.Summary, strings.Join(it.Fix, " | ")})
+				value := strconv.Itoa(r.Score.Value)
+				if r.Score.Incomplete {
+					value = ""
+				}
+				cw.Write([]string{r.Domain, value, r.Score.Grade, r.Overall, s.ID, it.Target, it.Status, it.Facts["Key exchange"], it.Summary, strings.Join(it.Fix, " | ")})
 			}
 		}
 	}

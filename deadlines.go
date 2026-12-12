@@ -38,6 +38,8 @@ const (
 	srcP256 = "Chrome and Edge announcements, December 2026"
 )
 
+const p256Sample = "A locally verified path for %s includes a P-256 CA. Check the Chrome Root Store path before 15 March 2027. Browser impact is unconfirmed."
+
 // p256Warning is the finding of the Chrome and Edge P-256 deadline when a
 // report is affected by it, or "".
 func p256Warning(r *Report) string {
@@ -86,7 +88,7 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 			if f["Old TLS (1.0/1.1)"] == "Accepted" {
 				oldTLS = append(oldTLS, name)
 			}
-			if strings.HasPrefix(f[factP256CA], "Affected") && !contains(p256, name) {
+			if strings.HasPrefix(f[factP256CA], "P-256 CA observed:") && !contains(p256, name) {
 				p256 = append(p256, name)
 			}
 			if l := f["Certificate lifetime"]; l != "" {
@@ -113,7 +115,7 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 	var out []Deadline
 
 	kex := Deadline{ID: "kex", Title: "Classical key exchange (ECDH, RSA)", Milestones: []Milestone{
-		{"2030", "Quantum-vulnerable key establishment deprecated", srcNIST},
+		{"2030", "Covered quantum-vulnerable key establishment deprecated under NIST guidance", srcNIST},
 		{"2030", "High-risk systems in the EU moved to post-quantum", srcEU},
 		{"2035", "Disallowed for US federal use", srcNIST},
 	}}
@@ -132,7 +134,9 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 	rk := Deadline{ID: "rsakex", Title: "RSA key exchange (no forward secrecy)", Milestones: []Milestone{
 		{"2030", "RSA deprecated", srcNIST}, {"2035", "RSA disallowed", srcNIST},
 	}}
-	if len(rsaKex) > 0 {
+	if len(rsaKex) == 0 && (r.Score.Incomplete || webEndpoints == 0) {
+		rk.Status, rk.Finding = "waiting", "RSA key exchange could not be ruled out."
+	} else if len(rsaKex) > 0 {
 		rk.Status = "risk"
 		rk.Finding = "Allowed on " + list(rsaKex) + ". Breaking the one certificate key later opens every recorded session that used it."
 		rk.YearsLeft = yearsLeft(2030, now)
@@ -159,7 +163,11 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 		life.Finding = "Certificates over 100 days on " + list(longLife) + ". Automate renewal before March 2027."
 		life.YearsLeft = yearsLeft(2027, now)
 	} else {
-		life.Status, life.Finding = "ok", "Certificates found are 100 days or shorter, so renewal is likely already automated."
+		if r.Score.Incomplete || webEndpoints == 0 {
+			life.Status, life.Finding = "waiting", "Certificate lifetime coverage is incomplete."
+		} else {
+			life.Status, life.Finding = "ok", "Certificates found are 100 days or shorter, so renewal is likely already automated."
+		}
 	}
 	out = append(out, life)
 
@@ -167,7 +175,7 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 	// that says nothing.
 	if len(p256) > 0 {
 		d := Deadline{ID: "p256ca", Title: "Chrome and Edge: certificate authorities with P-256 keys", Status: "risk",
-			Finding:    "The certificate on " + list(p256) + " was issued through a certificate authority with a P-256 key. From 15 March 2027, Chrome and Edge plan to show visitors a full-page warning instead of the site.",
+			Finding:    fmt.Sprintf(p256Sample, list(p256)),
 			Milestones: []Milestone{{"2027-03", "Chrome and Edge stop trusting certificate authorities with P-256 keys", srcP256}}}
 		if !now.Before(p256Distrust) {
 			d.Status = "past"
@@ -186,13 +194,8 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 			{"2025", "Web servers and cloud services support and prefer ML-KEM-1024", srcCNSA},
 			{"2033", "ML-KEM-1024 only", srcCNSA},
 		}}
-		if cnsa > 0 {
-			c.Status, c.Finding = "ok", "The website accepts ML-KEM-1024. Only matters if you sell to US national security systems."
-		} else {
-			c.Status = "risk"
-			c.Finding = "The website doesn't accept ML-KEM-1024. Only matters if you sell to US national security systems."
-			c.YearsLeft = yearsLeft(2033, now)
-		}
+		c.Status = "waiting"
+		c.Finding = fmt.Sprintf("ML-KEM-1024 group acceptance observed on %d of %d web endpoints. Preference and profile compliance were not tested.", cnsa, webEndpoints)
 		out = append(out, c)
 	}
 	return out

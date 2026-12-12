@@ -21,11 +21,11 @@ certificate authorities issue post-quantum certificates).
 |---|---|---|
 | Website | TLS to `domain:443` and `www.domain:443` like a browser (post-quantum and classical offered together), plus one handshake offering **only** `X25519MLKEM768`. Supported but not chosen = partly ready | Yes |
 | Website extras | ML-KEM-1024 for CNSA 2.0 (pure and P-384 hybrid), TLS 1.0/1.1, HSTS, server software and CDN | Shown, with fixes |
-| Every server behind the name | Each A/AAAA address (IPv4 and IPv6, up to 8) is offered only `X25519MLKEM768`, so a load-balancer node that was never upgraded can't hide behind a good one | Yes (downgrades Ready to Partly ready) |
+| Sampled addresses | Each A/AAAA address (IPv4 and IPv6, up to 8) is offered only `X25519MLKEM768`. A test cannot identify all backends behind a load balancer | Yes (downgrades Ready to Partly ready) |
 | RSA key exchange | TLS 1.2 `TLS_RSA_WITH_*` suites have no forward secrecy: whoever later breaks the certificate's RSA key decrypts every recorded session | Warning, with fix |
 | Key reuse between connections | Four TLS 1.3 (X25519) and four TLS 1.2 (ECDHE) handshakes to one address; any repeated server key means it is cached, so one recovered key decrypts every session that used it. A repeat is proof; no repeat is not, since some servers rotate the cached key | Warning, with fix |
 | HTTP/3 (QUIC) | A real QUIC v1 handshake to the port in `Alt-Svc`, built in-house (RFC 9001 Initial packets, Go's TLS for the ClientHello), reading which group the server picks. CDNs often run a different TLS stack for QUIC | Yes (classical over QUIC downgrades Ready to Partly ready) |
-| Certificate chain | Every certificate up to the trusted root: key types, weak links (RSA under 2048 bits, SHA-1), ML-DSA/SLH-DSA/composite signatures, and lifetime against the CA/Browser Forum limits (100 days from March 2027, 47 days from March 2029) | Shown, with fixes |
+| Certificate chain | One local verification path or, on failure, the certificates sent by the server: key types, weak links (RSA under 2048 bits, SHA-1), ML-DSA/SLH-DSA/composite signatures, and lifetime against the CA/Browser Forum limits (100 days from March 2027, 47 days from March 2029) | Shown, with fixes |
 | Third parties | Outside hosts the homepage HTML loads (scripts first, then frames, styles, images), up to 8, same post-quantum test | No (other companies run them) |
 | Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first. Names that no longer resolve or don't answer on 443 are shown as "Not reachable — skipped" and left out of the score | Yes (on by default) |
 | Email | STARTTLS on port 25 for up to 3 MX hosts, same tests | Yes |
@@ -101,9 +101,55 @@ certificate lifetime limits, and RFC 8996 for TLS 1.0/1.1.
 of Materials in CycloneDX 1.6: every algorithm, protocol and certificate
 found, with NIST quantum security levels.
 
-Parts that don't apply (no mail, no subdomains, probes not run, or
-couldn't be checked) are left out, and the score is scaled to 100 over
-the rest. Grades: A+ 95+, A 85+, B 70+, C 50+, D 30+, F below.
+### Interpreting a score
+
+Missing services are excluded. For each applicable web name the checker counts
+five observations (key exchange, TLS version, legacy TLS, RSA key exchange and
+HSTS). An unreachable web name leaves five unknown. Only a server refusal
+earns refusal points. An unreadable response leaves HSTS unverified.
+An active HSTS policy needs a positive max-age ([RFC 6797](https://www.rfc-editor.org/rfc/rfc6797)).
+
+The JSON fields `score.web_checks` and `score.web_unknown` describe this web
+sample. If web evidence is missing or nothing can be scored,
+`score.incomplete` is true and `score.grade` is `Incomplete`. The numeric
+value is a provisional calculation for API compatibility. Exclude these
+results from comparisons. They do not update scores in history, public
+badges, rankings or weekly change alerts. A badge may retain an earlier
+verified result until expiry.
+
+For complete reports the available weights are scaled to 100. Grades are
+A+ from 95, A from 85, B from 70, C from 50, D from 30 and F below 30.
+
+### Evidence and scope
+
+- [RFC 8461 §§3–4](https://www.rfc-editor.org/rfc/rfc8461#section-3) defines
+  MTA-STS. The checker requires a verified HTTPS 200 response without
+  redirects, validates the core policy fields and compares MX patterns
+  with all listed MX names. A wildcard matches one label.
+- [RFC 7672 §2](https://www.rfc-editor.org/rfc/rfc7672#section-2) describes
+  SMTP DANE. The publication check samples up to three MX hosts. It
+  requires resolver-validated TLSA evidence across the full MX set for
+  full publication credit. More than three hosts cannot earn full credit
+  from this sample alone. The check does not authenticate the MX RRset
+  or match TLSA data to the SMTP certificate. An enforcing MTA-STS
+  policy can independently qualify for policy credit.
+- [NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547) describes transition
+  timelines for covered algorithms. Check federal and sector-specific
+  requirements separately. Framework rows provide context for a sample
+  of public services. They cannot establish organizational compliance.
+- The [CNSA 2.0 TLS profile draft](https://datatracker.ietf.org/doc/html/draft-becker-cnsa2-tls-profile-07)
+  distinguishes algorithm selection from support. Observing a pure or
+  hybrid ML-KEM-1024 group alone establishes neither preference nor
+  profile conformance.
+- [Chrome's announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
+  concerns publicly trusted CA paths. The checker inspects the paths
+  returned by Go using local trust roots. Browser path selection may differ.
+- Microsoft documents [KB5099536](https://support.microsoft.com/en-au/servicing/os/windows-server/2026/07/july-14-2026-kb5099536-os-build-26100-33158)
+  and [Schannel group configuration](https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/browsers-and-post-quantum-cryptography/4579454).
+  Confirm the application actually uses Schannel.
+- [Postfix 3.10 release notes](https://www.postfix.org/announcements/postfix-3.10.0.html)
+  describe delegating group selection to [OpenSSL 3.5](https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/).
+  Inspect the linked library and distribution defaults before making changes.
 
 ML-KEM-1024 is tested with a hand-built TLS 1.3 ClientHello that offers one
 group and no key share: a server that supports it must answer with a
@@ -128,7 +174,7 @@ Every report also carries a plain-language layer, shown on the website as **Exec
 - **Regulations and frameworks**: findings related to NIST IR 8547, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
 - **Benchmark** against the weekly leaderboard by industry, region and country: `GET /api/benchmark?score=N&sector=finance&region=BR`. `region` is a region (`NA`, `LATAM`, `EU`, `APAC`, `MEA`) or a country code; a country with fewer than 8 sites falls back to its region, and any other filter that small is dropped. Countries come from the domain (`.de`, `.co.uk`, `.gov`…) or from `countries.txt`, a list of well-known organisations per country that the weekly scan adds to the popular sites. The leaderboard page has the same breakdown by region and country. The scan also covers organisations picked by hand (`sectors.txt`): the world's largest banks, crypto services, national governments, insurers and hospitals. Each entry carries a best-guess `sector` and `country`, each business is listed once (`google.de`, `cloudflare.net` and `cloudflare-dns.com` fold into their `.com`), and the leaderboard table opens on the world's 30 most visited sites and apps (a hand-picked list, shown whatever they score) plus every bank, crypto service and government.
 - **Data-lifetime calculator** (Mosca's rule) and a printable **one-page report** at `/report.html?domain=…`.
-- Websites whose certificate chain goes through a certificate authority with an ECDSA P-256 key get a dated warning as the first action and first deadline: Chrome and Edge have announced they stop trusting such chains on 15 March 2027.
+- A P-256 CA on a locally verified path prompts a review against the browser trust store.
 - `/about.html` explains the method, score and terms; jargon on the results page has hover definitions.
 
 In JSON these are `summary`, `suppliers`, `compliance`, and `title`/`owner`/`effort` on each action.
@@ -150,7 +196,7 @@ PQ_SMTP_PASSWORD=… pq serve -data /var/lib/pq -public-url https://pq.example.c
   -smtp-host smtp.example.com:587 -smtp-user alerts@example.com -smtp-from "PQ Ready <alerts@example.com>"
 ```
 
-Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five domains per address, and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
+Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five confirmed domains per address with a separate bounded invitation queue, and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
 
 ## Run it as a script
 
@@ -275,20 +321,20 @@ are always free; the limits below apply only to new scans.
 
 - **Shared results.** A finished check is reused by every visitor for
   5 minutes, and identical checks running at the same time share one scan.
-- **Per target server.** Every outbound connection goes through one
-  limiter: at most `-target-rate` (default 40) connections a minute to any
-  single IP address, whatever names point at it and however many checks
-  run. Probes over the limit are skipped and reported as skipped.
-- **Per target domain.** At most `-target-hourly` (default 12) new checks
-  an hour per registered domain, subdomains included, from all visitors.
+- **Per destination.** The guarded dialer shares a token bucket across
+  one IPv4 address or IPv6 /64. Its burst and refill rate are controlled
+  by `-target-rate` (default 40 tokens, refilling at 40 per minute).
+- **Per domain.** The primary name and optional NTS and resolver targets
+  consume one reservation per distinct registered domain per new check
+  (`-target-hourly`, default 12 per hour). The Public Suffix List supplies
+  the boundary. Reservations are all-or-nothing.
 - **Per visitor.** `-rate` (default 4) new checks a minute and `-hourly`
   (default 30) an hour per client IP.
 - **Whole checker.** At most `-max-concurrent` (default 6) scans at once;
   others wait up to 20 seconds, then get "busy".
-- **CAPTCHA.** New checks need proof that a person asked. By default
-  that's a proof-of-work puzzle (`-pow-bits`, default 18): the page solves
-  it in well under a second, it needs no third-party service and tracks
-  nobody, and each puzzle works once.
+- **Proof of work.** A single-use puzzle (`-pow-bits`, default 18)
+  adds computation per request. Automation can solve it too. Keep
+  visitor and target limits enabled.
 - Private and reserved addresses are never contacted, nothing logs in or
   sends mail, and network errors are retried at most once.
 

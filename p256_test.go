@@ -32,7 +32,7 @@ func TestP256CADistrust(t *testing.T) {
 
 	ok := Item{Facts: map[string]string{}}
 	chainFacts(&ok, []*x509.Certificate{leaf, certWithKey(t, "E7", elliptic.P384()), certWithKey(t, "Root X2", elliptic.P384())}, now, true)
-	if !strings.HasPrefix(ok.Facts[factP256CA], "Not affected") {
+	if !strings.HasPrefix(ok.Facts[factP256CA], "No P-256 CA observed") {
 		t.Errorf("P-256 leaf under P-384 CAs: %q", ok.Facts[factP256CA])
 	}
 	for _, f := range ok.Fix {
@@ -43,7 +43,7 @@ func TestP256CADistrust(t *testing.T) {
 
 	bad := Item{Target: "example.com:443", Status: StReady, Facts: map[string]string{}}
 	chainFacts(&bad, []*x509.Certificate{leaf, certWithKey(t, "WE1", elliptic.P256()), certWithKey(t, "Root R4", elliptic.P384())}, now, true)
-	if f := bad.Facts[factP256CA]; !strings.Contains(f, "Affected: WE1") || !strings.Contains(f, "in 97 days") {
+	if f := bad.Facts[factP256CA]; !strings.Contains(f, "P-256 CA observed: WE1") || !strings.Contains(f, "in 97 days") {
 		t.Errorf("fact = %q", f)
 	}
 	if len(bad.Fix) == 0 || fixKind("web", bad, bad.Fix[len(bad.Fix)-1]) != "certp256" {

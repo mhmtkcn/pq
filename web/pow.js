@@ -40,7 +40,7 @@ async function pqCheck(q, onNote){
   let res = await fetch("/api/check?" + q);
   let j = await res.json();
   if (res.status === 428 && j.challenge) {
-    onNote && onNote("Solving a small puzzle so we know you're not a bot…");
+    onNote && onNote("Running a short calculation to limit automated requests…");
     q.set("challenge", j.challenge);
     q.set("nonce", await solvePow(j.challenge, j.bits));
     res = await fetch("/api/check?" + q);

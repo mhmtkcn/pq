@@ -45,7 +45,7 @@ func TestRSAKex(t *testing.T) {
 	c := NewChecker(false)
 	ctx := context.Background()
 	host, port := startTLS(t, nil, tls.VersionTLS12)
-	if ok, _ := c.rsaKex(ctx, host, port); ok {
+	if _, err := c.rsaKex(ctx, host, port); err == nil {
 		t.Fatalf("default Go server should refuse RSA key exchange")
 	}
 }

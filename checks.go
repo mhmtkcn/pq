@@ -213,6 +213,10 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 		}
 	}
 	rep.Score = ComputeScore(rep)
+	if rep.Score.Incomplete {
+		rep.Overall = StError
+		rep.Headline = "Incomplete assessment. Missing evidence prevents a reliable grade."
+	}
 	planActions(rep)
 	rep.Deadlines = buildDeadlines(rep, time.Now())
 	rep.Checker = buildInfo()
@@ -221,6 +225,26 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	rep.Suppliers = suppliers(rep)
 	rep.Compliance = compliance(rep)
 	return rep
+}
+
+func (r *Report) cacheable() bool {
+	if r.Score.Incomplete || r.Overall == StError {
+		return false
+	}
+	for _, s := range r.Sections {
+		if !s.Counted {
+			continue
+		}
+		if s.Status == StError {
+			return false
+		}
+		for _, it := range s.Items {
+			if it.Status == StError || it.Facts["TLS preference"] == "Unverified" {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // verdict is driven by key exchange on web and mail, because that is the part
@@ -246,7 +270,7 @@ func verdict(sections ...Section) (string, string) {
 	case tested == 0:
 		return StError, "We couldn't reach any service on this domain that uses TLS."
 	case notReady == 0:
-		return StReady, "Traffic to this domain is protected with post-quantum key exchange."
+		return StReady, "The sampled services used post-quantum key exchange."
 	case ready == 0:
 		return StNotReady, "Traffic to this domain uses classical key exchange only. It could be recorded today and decrypted later."
 	default:
@@ -307,6 +331,12 @@ func (p tlsProbe) preferred() bool {
 	return p.classic != nil && p.classic.CurveID == tls.X25519MLKEM768
 }
 
+func (p tlsProbe) supported() bool { return p.pq || p.preferred() }
+
+func (p tlsProbe) cacheable() bool {
+	return p.classErr == nil && (p.supported() || refusedByServer(p.pqErr))
+}
+
 // handshake opens a fresh connection (plain TLS, or SMTP STARTTLS) and
 // performs a TLS handshake with the given config.
 func (c *Checker) handshake(ctx context.Context, host, port string, starttls bool, cfg *tls.Config) (*tls.ConnectionState, error) {
@@ -353,14 +383,14 @@ func (c *Checker) probe(ctx context.Context, host, port string, starttls bool) t
 	key := fmt.Sprintf("probe|%s|%s|%v", host, port, starttls)
 	return c.cache.do(key, endpointTTL, 0, func() (any, bool) {
 		p := c.probeOnce(ctx, host, port, starttls)
-		if !p.pq && p.classErr != nil && transient(p.classErr) && ctx.Err() == nil {
+		if !p.supported() && (transient(p.classErr) || transient(p.pqErr)) && ctx.Err() == nil {
 			select {
 			case <-time.After(time.Second):
 				p = c.probeOnce(ctx, host, port, starttls)
 			case <-ctx.Done():
 			}
 		}
-		return p, p.pq || p.classErr == nil
+		return p, p.cacheable()
 	}).(tlsProbe)
 }
 
@@ -446,7 +476,12 @@ func friendlyErr(err error) string {
 // tlsItem turns a probe into a report line.
 func tlsItem(target, host string, p tlsProbe) Item {
 	it := Item{Target: target, Facts: map[string]string{}}
-	if p.classErr != nil && !p.pq {
+	if !p.supported() && p.classErr == nil && p.pqErr != nil && !refusedByServer(p.pqErr) {
+		it.Status = StError
+		it.Summary = "The hybrid handshake was inconclusive. No conclusion about ML-KEM support."
+		return it
+	}
+	if p.classErr != nil && !p.supported() {
 		it.Status = StError
 		it.Summary = friendlyErr(p.classErr)
 		if errors.Is(p.classErr, errNoStartTLS) {
@@ -467,24 +502,34 @@ func tlsItem(target, host string, p tlsProbe) Item {
 			for _, ic := range st.PeerCertificates[1:] {
 				inter.AddCert(ic)
 			}
-			chain := st.PeerCertificates
-			if chains, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter}); err != nil {
-				it.Facts["Certificate valid"] = "No — " + err.Error()
+			chains, err := leaf.Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter})
+			browser := strings.HasSuffix(target, ":443")
+			if err != nil || len(chains) == 0 {
+				it.Facts["Certificate valid"] = "Unverified"
+				if err != nil {
+					it.Facts["Certificate valid"] = "No — " + err.Error()
+				}
+				chainFacts(&it, st.PeerCertificates, time.Now(), false)
+				if browser {
+					it.Facts[factP256CA] = "Unverified: server-supplied certificates only"
+				}
 			} else {
 				it.Facts["Certificate valid"] = "Yes"
-				if len(chains) > 0 {
-					chain = chains[0] // includes the trusted root
+				chainFacts(&it, chains[0], time.Now(), false)
+				if browser {
+					browserChainFacts(&it, chains, time.Now())
 				}
 			}
-			chainFacts(&it, chain, time.Now(), strings.HasSuffix(target, ":443"))
 		}
 	}
-	if p.pq && (p.classic == nil || p.preferred()) {
+	if p.supported() && (p.classic == nil || p.preferred()) {
 		it.Status = StReady
 		it.Facts["Key exchange"] = "X25519MLKEM768 (hybrid post-quantum)"
 		it.Summary = "Uses hybrid post-quantum key exchange (X25519 + ML-KEM-768), and prefers it when a browser offers both."
 		if p.classic == nil {
-			it.Summary = "Accepts hybrid post-quantum key exchange (X25519 + ML-KEM-768)."
+			it.Status = StPartial
+			it.Facts["TLS preference"] = "Unverified"
+			it.Summary = "Hybrid key exchange succeeded. Preference could not be verified."
 		}
 	} else if p.pq {
 		it.Status = StPartial
@@ -542,7 +587,7 @@ func (c *Checker) checkWeb(ctx context.Context, domain string) Section {
 				if it.Status != StError {
 					c.webExtras(ctx, &it, h, p)
 				}
-				return it, it.Status != StError
+				return it, p.cacheable() && it.Status != StError && webUnknown(it) == 0
 			}).(Item)
 			items[i] = copyItem(v)
 		}(i, h)
@@ -604,8 +649,8 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 			it := tlsItem(host+":25", host, p)
 			it.Summary = strings.Replace(it.Summary, "a browser offers", "a sending server offers", 1)
 			it.Summary = strings.Replace(it.Summary, "so most visitors don't get it", "so most incoming mail doesn't get it", 1)
-			if it.Status != StError {
-				mailFix(&it, host, p.banner, p.pq, p.preferred())
+			if it.Status != StError && p.classErr == nil {
+				mailFix(&it, host, p.banner, p.supported(), p.preferred())
 			}
 			if bp := bannerProduct(p.banner); bp != "" && mailProvider(host) == "" {
 				it.Facts["Server"] = bp

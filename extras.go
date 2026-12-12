@@ -134,7 +134,7 @@ func mailFix(it *Item, mxHost, banner string, supported, preferred bool) {
 	}
 	switch bannerProduct(banner) {
 	case "Postfix":
-		it.Fix = append(it.Fix, "Postfix: 3.11 or later with OpenSSL 3.5 or later supports post-quantum key exchange. Check that X25519MLKEM768 is included in `tls_eecdh_auto_curves`.")
+		it.Fix = append(it.Fix, "Postfix: verify the linked OpenSSL version and group configuration. Postfix 3.10 added support for delegating group selection to OpenSSL 3.5. Check that X25519MLKEM768 is included in `tls_eecdh_auto_curves`.")
 	case "Exim":
 		it.Fix = append(it.Fix, "Exim: build it with OpenSSL 3.5 or later and list X25519MLKEM768 first in `tls_eccurve`.")
 	case "Microsoft Exchange":
@@ -146,26 +146,38 @@ func mailFix(it *Item, mxHost, banner string, supported, preferred bool) {
 
 // ---------------- extra facts for a web endpoint ----------------
 
+func handshakeFinding(err error) string {
+	switch {
+	case err == nil:
+		return "Accepted"
+	case refusedByServer(err):
+		return "Refused"
+	default:
+		return "Unverified"
+	}
+}
+
 // webExtras adds the facts beyond key exchange: CNSA 2.0 grade, old TLS
 // versions, HSTS and server software, plus the fix steps.
 func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsProbe) {
 	var wg sync.WaitGroup
 	var info *httpInfo
-	var cnsaHybrid, cnsaPure, legacy, rsaOK bool
+	var cnsaHybrid, cnsaPure bool
+	var legacyErr, rsaErr error
 	var rsaSuite string
 	var spread addrResult
 	var reuse13, reuse12 reuseRun
 	wg.Add(7)
 	go func() { defer wg.Done(); reuse13, reuse12 = c.keyReuse(ctx, host, "443") }()
-	go func() { defer wg.Done(); rsaOK, rsaSuite = c.rsaKex(ctx, host, "443") }()
+	go func() { defer wg.Done(); rsaSuite, rsaErr = c.rsaKex(ctx, host, "443") }()
 	go func() { defer wg.Done(); spread = c.addressSpread(ctx, host, "443") }()
 	go func() { defer wg.Done(); info = c.httpFacts(ctx, host) }()
 	go func() { defer wg.Done(); cnsaHybrid, _ = c.groupAccepted(ctx, host, "443", grpSecP384r1MLKEM1024, nil) }()
 	go func() { defer wg.Done(); cnsaPure, _ = c.groupAccepted(ctx, host, "443", grpMLKEM1024, nil) }()
 	go func() {
 		defer wg.Done()
-		_, err := c.handshake(ctx, host, "443", false, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11, InsecureSkipVerify: true})
-		legacy = err == nil
+		_, legacyErr = c.handshake(ctx, host, "443", false, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11, InsecureSkipVerify: true})
+
 	}()
 	wg.Wait()
 
@@ -177,18 +189,15 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	case cnsaHybrid:
 		it.Facts["CNSA 2.0 (ML-KEM-1024)"] = "Accepted: SecP384r1MLKEM1024 (hybrid)"
 	default:
-		it.Facts["CNSA 2.0 (ML-KEM-1024)"] = "Not accepted"
+		it.Facts["CNSA 2.0 (ML-KEM-1024)"] = "No acceptance observed"
 	}
-	if legacy {
-		it.Facts["Old TLS (1.0/1.1)"] = "Accepted"
+	it.Facts["Old TLS (1.0/1.1)"] = handshakeFinding(legacyErr)
+	it.Facts["RSA key exchange (TLS 1.2)"] = handshakeFinding(rsaErr)
+	if legacyErr == nil {
 		it.Fix = append(it.Fix, "Turn off TLS 1.0 and 1.1. They can't do post-quantum key exchange and are deprecated (RFC 8996).")
-	} else {
-		it.Facts["Old TLS (1.0/1.1)"] = "Refused"
 	}
-	if rsaOK {
+	if rsaErr == nil {
 		it.Facts["RSA key exchange (TLS 1.2)"] = "Accepted (" + rsaSuite + "): no forward secrecy"
-	} else {
-		it.Facts["RSA key exchange (TLS 1.2)"] = "Refused"
 	}
 	reuseFix := ""
 	if fact, fix, _, ok := reuseFact(reuse13, reuse12); ok {
@@ -198,18 +207,23 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	if spread.tested > 1 {
 		it.Facts["Servers behind this name"] = spread.fact()
 		if len(spread.classical) > 0 && spread.pq > 0 {
-			if it.Status == StReady {
+			if it.Status == StReady || it.Status == StNotReady {
 				it.Status = StPartial
 			}
-			it.Summary += fmt.Sprintf(" But %d of the %d servers behind this name refused ML-KEM, so some visitors get classical key exchange.", len(spread.classical), spread.tested)
+			it.Summary = fmt.Sprintf("Mixed results across addresses. %d of %d tested servers refused ML-KEM.", len(spread.classical), spread.tested)
 			it.Fix = append([]string{"Upgrade every server behind this name. These addresses refused X25519MLKEM768: " + strings.Join(spread.classical, ", ") + "."}, it.Fix...)
 		}
 	}
 	if port, ok := h3Port(info); ok {
 		c.quicFacts(ctx, it, host, port, p)
 	}
-	if info != nil {
+	if info == nil {
+		it.Facts["HSTS"] = "Unverified"
+	} else {
 		if info.hsts != "" {
+			if !hstsEnabled(info.hsts) {
+				it.Fix = append(it.Fix, "Send a Strict-Transport-Security header with a positive max-age.")
+			}
 			it.Facts["HSTS"] = info.hsts
 		} else {
 			it.Facts["HSTS"] = "Not set"
@@ -223,16 +237,14 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 		}
 	}
 	low := p.classic != nil && p.classic.Version < tls.VersionTLS13
-	webFix(it, info, low, p.preferred(), p.pq)
-	if rsaOK {
+	if p.classErr == nil && !(it.Status == StPartial && !p.supported()) {
+		webFix(it, info, low, p.preferred(), p.supported())
+	}
+	if rsaErr == nil {
 		it.Fix = append(it.Fix, "Remove the TLS 1.2 cipher suites that use RSA key exchange (`TLS_RSA_WITH_*`; in OpenSSL syntax add `!kRSA`). Sessions that use them can all be decrypted by whoever later breaks the certificate's RSA key, and a quantum computer can.")
 	}
 	if reuseFix != "" {
 		it.Fix = append(it.Fix, reuseFix)
-	}
-	// fixes for missing HSTS/old TLS come first only when key exchange is fine
-	if p.pq && p.preferred() {
-		return
 	}
 }
 
@@ -446,8 +458,8 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 				items[i] = Item{Target: n + ":443", Status: StSkipped, Summary: "Not reachable — skipped. It resolves but doesn't answer on port 443, so it isn't scored."}
 				return
 			}
-			if it.Status != StError {
-				webFix(&it, nil, p.classic != nil && p.classic.Version < tls.VersionTLS13, p.preferred(), p.pq)
+			if it.Status != StError && p.classErr == nil {
+				webFix(&it, nil, p.classic != nil && p.classic.Version < tls.VersionTLS13, p.preferred(), p.supported())
 			}
 			items[i] = it
 		}(i, n)
@@ -609,8 +621,8 @@ func (c *Checker) checkMailClients(ctx context.Context, domain string, mxHosts [
 			p := c.probe(ctx, e.host, e.port, e.starttls)
 			it := tlsItem(e.host+":"+e.port+" ("+e.label+")", e.host, p)
 			it.Summary = strings.Replace(it.Summary, "a browser offers", "an email app offers", 1)
-			if it.Status != StError {
-				mailFix(&it, e.host, "", p.pq, p.preferred())
+			if it.Status != StError && p.classErr == nil {
+				mailFix(&it, e.host, "", p.supported(), p.preferred())
 			}
 			items[i] = it
 		}(i, e)

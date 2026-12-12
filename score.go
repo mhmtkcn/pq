@@ -26,10 +26,13 @@ type ScorePart struct {
 // scaled to 100 over what remains, so a domain isn't punished for not
 // running a service.
 type Score struct {
-	Value     int         `json:"value"`
-	Grade     string      `json:"grade"`
-	Breakdown []ScorePart `json:"breakdown"`
-	raw       float64     // unrounded value, for working out what a fix is worth
+	Incomplete bool        `json:"incomplete"`
+	WebChecks  int         `json:"web_checks"`
+	WebUnknown int         `json:"web_unknown"`
+	Value      int         `json:"value"`
+	Grade      string      `json:"grade"`
+	Breakdown  []ScorePart `json:"breakdown"`
+	raw        float64     // unrounded value, for working out what a fix is worth
 }
 
 const (
@@ -89,6 +92,47 @@ func plural(n int, one, many string) string {
 
 func round1(f float64) float64 { return math.Round(f*10) / 10 }
 
+// A web endpoint contributes five observations: exchange, TLS version,
+// old TLS, RSA key exchange and HSTS. Absence of a service is not a failure.
+func webUnknown(it Item) int {
+	if it.Status == StNA || it.Status == StSkipped {
+		return 0
+	}
+	if _, ok := statusValue(it.Status); !ok {
+		return 5
+	}
+	unknown := 0
+	for _, key := range []string{"TLS version", "Old TLS (1.0/1.1)", "RSA key exchange (TLS 1.2)", "HSTS"} {
+		if v := it.Facts[key]; v == "" || v == "Unverified" {
+			unknown++
+		}
+	}
+	return unknown
+}
+
+func hstsEnabled(header string) bool {
+	enabled := false
+	for _, part := range strings.Split(header, ";") {
+		k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !strings.EqualFold(strings.TrimSpace(k), "max-age") {
+			continue
+		}
+		if !ok || enabled {
+			return false
+		}
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+			v = v[1 : len(v)-1]
+		}
+		age, err := strconv.ParseUint(v, 10, 64)
+		if err != nil || age == 0 {
+			return false
+		}
+		enabled = true
+	}
+	return enabled
+}
+
 // tlsHygiene scores one website endpoint's TLS floor, 0..1.
 func tlsHygiene(it Item) (float64, []string) {
 	f := it.Facts
@@ -116,7 +160,9 @@ func tlsHygiene(it Item) (float64, []string) {
 	default:
 		miss = append(miss, "RSA key exchange not verified")
 	}
-	if h := f["HSTS"]; h != "" && h != "Not set" {
+	if h := f["HSTS"]; h == "" || h == "Unverified" {
+		miss = append(miss, "HSTS not verified")
+	} else if hstsEnabled(h) {
 		got += 2
 	} else {
 		miss = append(miss, "no HSTS")
@@ -179,7 +225,7 @@ func ComputeScore(r *Report) Score {
 					if v, ok := statusValue(it.Status); ok {
 						note := "MTA-STS enforce or DANE"
 						if it.Status != StReady {
-							note = "Encryption can be stripped: no MTA-STS enforce or DANE"
+							note = "Full mail policy coverage not established"
 						}
 						add("mailpolicy", "Email downgrade protection", v, wMailPolicy, note)
 					}
@@ -227,7 +273,18 @@ func ComputeScore(r *Report) Score {
 		sc.raw = 100 * got / max
 		sc.Value = int(math.Round(sc.raw))
 	}
-	sc.Grade = gradeFor(sc.Value)
+	for _, it := range sectionItems(r, "web") {
+		if it.Status != StNA && it.Status != StSkipped {
+			sc.WebChecks += 5
+			sc.WebUnknown += webUnknown(it)
+		}
+	}
+	sc.Incomplete = sc.WebUnknown > 0 || max == 0
+	if sc.Incomplete {
+		sc.Grade = "Incomplete"
+	} else {
+		sc.Grade = gradeFor(sc.Value)
+	}
 	return sc
 }
 

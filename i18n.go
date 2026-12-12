@@ -24,6 +24,13 @@ var languages = []string{"en", "pt", "es", "tr", "fr"}
 type tr struct{ en, pt, es, tk, fr string }
 
 var catalog = []tr{
+	{"Review public CA paths for P-256 (15 March 2027)", "Revisar cadeias públicas com AC P-256 (15 de março de 2027)", "Revisar cadenas públicas con AC P-256 (15 de marzo de 2027)", "P-256 kullanan genel sertifika zincirlerini inceleyin (15 Mart 2027)", "Vérifier les chaînes publiques avec une AC P-256 (15 mars 2027)"},
+	{p256Sample, "Uma cadeia local de %s inclui uma AC P-256. Verifique a cadeia do Chrome Root Store antes de 15 de março de 2027. Impacto no navegador não confirmado.", "Una cadena local de %s incluye una AC P-256. Revise la cadena de Chrome Root Store antes del 15 de marzo de 2027. El impacto en el navegador no está confirmado.", "%s için yerel bir zincirde P-256 sertifika yetkilisi var. 15 Mart 2027 öncesinde Chrome Root Store zincirini kontrol edin. Tarayıcıya etkisi belirsiz.", "Un chemin local pour %s inclut une AC P-256. Vérifiez le chemin du Chrome Root Store avant le 15 mars 2027. Impact sur le navigateur non confirmé."},
+	{"The sampled services used post-quantum key exchange.", "Os serviços testados usaram troca de chaves pós-quântica.", "Los servicios evaluados usaron intercambio de claves poscuántico.", "Örneklenen hizmetler kuantum sonrası anahtar değişimi kullandı.", "Les services testés ont utilisé un échange de clés post-quantique."},
+	{"Incomplete assessment. Missing evidence prevents a reliable grade.", "Avaliação incompleta. Faltam dados para uma nota confiável.", "Evaluación incompleta. Faltan datos para una calificación fiable.", "Değerlendirme eksik. Güvenilir bir not için yeterli veri yok.", "Évaluation incomplète. Les données ne suffisent pas pour attribuer une note fiable."},
+	{"Unverified", "Não verificado", "Sin verificar", "Doğrulanmadı", "Non vérifié"},
+	{"The tested web connections used post-quantum key exchange.", "As conexões web testadas usaram troca de chaves pós-quântica.", "Las conexiones web evaluadas usaron intercambio de claves poscuántico.", "Test edilen web bağlantıları kuantum sonrası anahtar değişimi kullandı.", "Les connexions web testées ont utilisé un échange de clés post-quantique."},
+	{"The sampled mail connections used post-quantum key exchange.", "As conexões de e-mail testadas usaram troca de chaves pós-quântica.", "Las conexiones de correo evaluadas usaron intercambio de claves poscuántico.", "Test edilen e-posta bağlantıları kuantum sonrası anahtar değişimi kullandı.", "Les connexions de messagerie testées ont utilisé un échange de clés post-quantique."},
 	// overall headlines
 	{"We couldn't reach any service on this domain that uses TLS.", "Não conseguimos acessar nenhum serviço deste domínio que use TLS.", "No pudimos acceder a ningún servicio de este dominio que use TLS.", "Bu alan adında TLS kullanan hiçbir hizmete ulaşamadık.", "Nous n'avons pu joindre aucun service utilisant TLS sur ce domaine."},
 	{"Traffic to this domain is protected with post-quantum key exchange.", "O tráfego deste domínio está protegido com troca de chaves pós-quântica.", "El tráfico de este dominio está protegido con intercambio de claves poscuántico.", "Bu alan adına giden trafik kuantuma dayanıklı anahtar değişimiyle korunuyor.", "Le trafic vers ce domaine est protégé par un échange de clés post-quantique."},
@@ -305,7 +312,7 @@ var actionTitles = map[string]string{
 	"keyreuse":  "Stop reusing encryption keys between connections",
 	"certlife":  "Automate certificate renewal",
 	"certchain": "Fix the certificate chain",
-	"certp256":  "Switch certificate chain before Chrome and Edge block it (15 March 2027)",
+	"certp256":  "Review public CA paths for P-256 (15 March 2027)",
 	"quic":      "Turn on post-quantum encryption for HTTP/3",
 	"mtasts":    "Stop attackers stripping email encryption (MTA-STS)",
 	"dnssec":    "Sign your DNS (DNSSEC)",

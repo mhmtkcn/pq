@@ -83,15 +83,40 @@ var lifetimeSteps = []struct {
 	{time.Date(2029, 3, 15, 0, 0, 0, 0, time.UTC), 47},
 }
 
-// Chrome and Edge announced in December 2026 that they will stop trusting
-// any chain in which a certificate authority's key is ECDSA P-256. The
-// site's own key doesn't matter, only the CAs above it.
+// A local verification path is evidence about CA keys, not a browser trust verdict.
 var p256Distrust = time.Date(2027, 3, 15, 0, 0, 0, 0, time.UTC)
 
 const (
 	factP256CA = "Chrome and Edge P-256 CA cut-off"
-	fixP256CA  = "Move to a certificate chain without ECDSA P-256 CA keys before 15 March 2027"
+	fixP256CA  = "Check public browser paths for ECDSA P-256 CA keys before 15 March 2027"
 )
+
+func browserChainFacts(it *Item, chains [][]*x509.Certificate, now time.Time) {
+	affected := 0
+	var names []string
+	for _, chain := range chains {
+		cas := p256CAs(chain)
+		if len(cas) > 0 {
+			affected++
+		}
+		for _, name := range cas {
+			if !contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	it.Facts["Trust path scope"] = fmt.Sprintf("Go verified %d path(s) using local trust roots. A browser may build a different path.", len(chains))
+	if affected == 0 {
+		it.Facts[factP256CA] = "No P-256 CA observed on locally verified paths"
+		return
+	}
+	when := "since 15 Mar 2027"
+	if now.Before(p256Distrust) {
+		when = fmt.Sprintf("in %d days", int(p256Distrust.Sub(now).Hours()/24)+1)
+	}
+	it.Facts[factP256CA] = fmt.Sprintf("P-256 CA observed: %s (%d of %d local paths). Chrome public trust change %s.", strings.Join(names, ", "), affected, len(chains), when)
+	it.Fix = append(it.Fix, fixP256CA+". Verify the chain against the Chrome Root Store with your CA or CDN. Private trust anchors and the leaf key are outside this check.")
+}
 
 // p256CAs names the certificate authorities in a chain (everything above
 // the leaf) whose key is ECDSA P-256.
@@ -144,18 +169,8 @@ func chainFacts(it *Item, chain []*x509.Certificate, now time.Time, browser bool
 		it.Facts["Weak link in chain"] = strings.Join(weak, "; ")
 		it.Fix = append(it.Fix, "Replace the weak certificate in the chain ("+strings.Join(weak, "; ")+"). Ask your CA for a chain with RSA 2048+ or ECDSA keys and SHA-256 signatures.")
 	}
-	if cas := p256CAs(chain); !browser {
-		// mail servers and other services aren't judged by browsers
-	} else if len(cas) > 0 {
-		names := strings.Join(cas, ", ")
-		when := "have stopped trusting this chain (since 15 Mar 2027)"
-		if d := int(p256Distrust.Sub(now).Hours()/24) + 1; now.Before(p256Distrust) {
-			when = fmt.Sprintf("plan to stop trusting this chain on 15 Mar 2027, in %d days", d)
-		}
-		it.Facts[factP256CA] = "Affected: " + names + " (ECDSA P-256). Chrome and Edge " + when
-		it.Fix = append(it.Fix, fixP256CA+" ("+names+"). Chrome and Edge have announced they will stop trusting any chain in which a certificate authority's key is ECDSA P-256; visitors would get a full-page warning. Your own certificate's key is not the problem. Ask your CA or CDN for a certificate issued through an RSA or P-384 intermediate, then run this check again.")
-	} else {
-		it.Facts[factP256CA] = "Not affected: no certificate authority in the chain has an ECDSA P-256 key"
+	if browser {
+		browserChainFacts(it, [][]*x509.Certificate{chain}, now)
 	}
 	leaf := chain[0]
 	days := int(leaf.NotAfter.Sub(leaf.NotBefore).Hours()/24 + 0.5)
