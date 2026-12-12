@@ -2,7 +2,7 @@
 
 Type in a domain and find out whether its website, email and DNS are ready for
 post-quantum cryptography. Works as a website or as a command-line script.
-One Go binary, no dependencies outside the standard library.
+One Go binary. The only external Go package is golang.org/x/net/publicsuffix for registered-domain limits.
 
 **Try it:** https://pq.akcin.net
 

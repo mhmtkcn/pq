@@ -29,11 +29,13 @@ import (
 )
 
 const (
-	watchPerEmail  = 5
-	watchMax       = 2000
-	watchEvery     = 7 * 24 * time.Hour
-	watchUnconfirm = 48 * time.Hour // unconfirmed requests expire
-	watchMinChange = 3              // points; a grade change always counts
+	watchPerEmail        = 5
+	watchMax             = 2000
+	watchPendingMax      = 1000
+	watchPendingPerEmail = 8
+	watchEvery           = 7 * 24 * time.Hour
+	watchUnconfirm       = 48 * time.Hour // unconfirmed requests expire
+	watchMinChange       = 3              // points; a grade change always counts
 )
 
 // Watch is one person watching one domain.
@@ -214,11 +216,12 @@ func qp(s string) string {
 }
 
 type watchStore struct {
-	mu     sync.Mutex
-	path   string
-	List   []*Watch `json:"watches"`
-	mailer *Mailer
-	public string // https://pq.example.com
+	sending chan struct{}
+	mu      sync.Mutex
+	path    string
+	List    []*Watch `json:"watches"`
+	mailer  *Mailer
+	public  string // https://pq.example.com
 }
 
 func openWatches(dir string, m *Mailer, public string) *watchStore {
@@ -272,40 +275,60 @@ func (s *watchStore) request(email, domain, lang string) error {
 		}
 	}
 	s.List = kept
-	n := 0
-	var existing *Watch
+	pending, pendingHere := 0, 0
 	for _, w := range s.List {
-		if w.Email == email {
-			n++
-			if w.Domain == domain {
-				existing = w
+		if w.Email == email && w.Domain == domain {
+			s.mu.Unlock()
+			return nil
+		}
+		if !w.Confirmed {
+			pending++
+			if w.Email == email {
+				pendingHere++
 			}
 		}
 	}
-	if existing != nil {
+	// Keep outstanding invitations bounded independently of active subscriptions.
+	if pending >= watchPendingMax || pendingHere >= watchPendingPerEmail {
 		s.mu.Unlock()
-		return nil // already watching or already asked: say nothing new
+		return nil
 	}
-	if n >= watchPerEmail {
-		s.mu.Unlock()
-		return fmt.Errorf("One address can watch up to %d domains.", watchPerEmail)
+	if s.sending == nil {
+		s.sending = make(chan struct{}, 16)
 	}
-	if len(s.List) >= watchMax {
+	select {
+	case s.sending <- struct{}{}:
+	default:
 		s.mu.Unlock()
-		return errors.New("Monitoring is full right now. Please try again later.")
+		return nil
 	}
 	w := &Watch{Email: email, Domain: domain, Token: newToken(), Created: now.UTC(), Lang: lang}
 	s.List = append(s.List, w)
-	err = s.saveLocked()
+	if err = s.saveLocked(); err != nil {
+		s.List = s.List[:len(s.List)-1]
+		<-s.sending
+		s.mu.Unlock()
+		fmt.Fprintln(os.Stderr, "watch: could not persist invitation")
+		return nil
+	}
 	s.mu.Unlock()
-	if err != nil {
-		return errors.New("Couldn't save the request.")
-	}
-	txt, q := mailIn(lang)
-	link := s.public + "/watch.html?confirm=" + w.Token + q
-	if err := s.mailer.send(email, fmt.Sprintf(txt.confirmSubject, domain), fmt.Sprintf(txt.confirmBody, domain, link, s.public), ""); err != nil {
-		return errors.New("Couldn't send the confirmation email. Please try again later.")
-	}
+	// Do not disclose membership through SMTP latency or delivery errors.
+	go func() {
+		defer func() { <-s.sending }()
+		txt, q := mailIn(lang)
+		link := s.public + "/watch.html?confirm=" + w.Token + q
+		if err := s.mailer.send(email, fmt.Sprintf(txt.confirmSubject, domain), fmt.Sprintf(txt.confirmBody, domain, link, s.public), ""); err != nil {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if !w.Confirmed {
+				s.List = slices.DeleteFunc(s.List, func(v *Watch) bool { return v == w })
+				if s.saveLocked() != nil {
+					fmt.Fprintln(os.Stderr, "watch: could not remove failed invitation")
+				}
+			}
+			fmt.Fprintln(os.Stderr, "watch: confirmation delivery failed")
+		}
+	}()
 	return nil
 }
 
@@ -330,11 +353,33 @@ func (s *watchStore) confirm(token string, baseline *Report) (*Watch, error) {
 		return nil, errors.New("This link has expired or was already used to stop the alerts.")
 	}
 	if !w.Confirmed {
+		if time.Since(w.Created) >= watchUnconfirm {
+			return nil, errors.New("This confirmation link has expired.")
+		}
+		active, here := 0, 0
+		for _, other := range s.List {
+			if other.Confirmed {
+				active++
+				if other.Email == w.Email {
+					here++
+				}
+			}
+		}
+		if here >= watchPerEmail {
+			return nil, fmt.Errorf("One address can watch up to %d domains.", watchPerEmail)
+		}
+		if active >= watchMax {
+			return nil, errors.New("Monitoring is full right now. Please try again later.")
+		}
+		before := *w
 		w.Confirmed = true
 		if baseline != nil && baseline.Domain == w.Domain && baseline.Overall != StError {
 			w.LastScore, w.LastGrade, w.LastCheck = baseline.Score.Value, baseline.Score.Grade, baseline.CheckedAt
 		}
-		s.saveLocked()
+		if err := s.saveLocked(); err != nil {
+			*w = before
+			return nil, errors.New("Could not save confirmation. Please try again.")
+		}
 	}
 	cp := *w
 	return &cp, nil

@@ -467,51 +467,20 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 
 func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) Item {
 	it := Item{Target: "Downgrade protection", Facts: map[string]string{}, Flag: true}
-	mode := ""
-	if txts, err := c.resolver.LookupTXT(ctx, "_mta-sts."+domain); err == nil {
-		for _, t := range txts {
-			if strings.HasPrefix(strings.ToLower(t), "v=stsv1") {
-				mode = "published"
-			}
+	mode := c.stsMode(ctx, domain, mxs)
+	it.Facts["MTA-STS"] = mode
+	sample := mxs[:min(len(mxs), 3)]
+	covered, unknown := 0, 0
+	for _, mx := range sample {
+		r, err := queryRRs(ctx, "_25._tcp."+mx, 52)
+		if err != nil || r.rcode != 0 && r.rcode != 3 {
+			unknown++
+		} else if tlsaPublished(r) {
+			covered++
 		}
 	}
-	if mode != "" {
-		mode = "policy file unreachable"
-		req, _ := http.NewRequestWithContext(ctx, "GET", "https://mta-sts."+domain+"/.well-known/mta-sts.txt", nil)
-		if resp, err := ctClient.Do(req); err == nil {
-			b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-			resp.Body.Close()
-			for _, line := range strings.Split(string(b), "\n") {
-				k, v, ok := strings.Cut(line, ":")
-				if ok && strings.EqualFold(strings.TrimSpace(k), "mode") {
-					mode = strings.ToLower(strings.TrimSpace(v))
-				}
-			}
-		}
-		it.Facts["MTA-STS"] = mode
-	} else {
-		it.Facts["MTA-STS"] = "Not published"
-	}
-	dane, tlsaSeen := false, false
-	for _, mx := range mxs {
-		r, err := queryRRs(ctx, "_25._tcp."+mx, 52) // TLSA
-		if err == nil {
-			for _, rec := range r.records {
-				if rec.typ == 52 {
-					tlsaSeen = true
-					dane = dane || r.validated
-				}
-			}
-		}
-	}
-	switch {
-	case dane:
-		it.Facts["DANE (TLSA)"] = "Published and DNSSEC-validated"
-	case tlsaSeen:
-		it.Facts["DANE (TLSA)"] = "Published, but not DNSSEC-validated (ignored by senders)"
-	default:
-		it.Facts["DANE (TLSA)"] = "Not found"
-	}
+	dane := covered > 0 && covered == len(mxs)
+	it.Facts["DANE (TLSA)"] = fmt.Sprintf("DNSSEC-validated TLSA on %d of %d MX hosts (%d queried, %d inconclusive). Certificate matching not tested.", covered, len(mxs), len(sample), unknown)
 	rpt := false
 	if txts, err := c.resolver.LookupTXT(ctx, "_smtp._tls."+domain); err == nil {
 		for _, t := range txts {
@@ -523,16 +492,20 @@ func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) I
 	} else {
 		it.Facts["TLS reporting (TLS-RPT)"] = "Not published"
 	}
-	// DANE is only an option if the mail servers publish TLSA records,
-	// which hosted providers' shared servers usually don't.
-	daneNote := "or TLSA records for DANE if the zone is DNSSEC-signed"
-	if !tlsaSeen && len(mxs) > 0 {
-		daneNote = "DANE isn't an option here, because your mail servers (" + strings.Join(mxs[:min(2, len(mxs))], ", ") + ") publish no TLSA records, so MTA-STS is the way"
-	}
 	switch {
 	case mode == "enforce" || dane:
 		it.Status = StReady
-		it.Summary = "Sending servers must use TLS here, so an attacker can't quietly strip encryption."
+		it.Summary = "An enforcing MTA-STS policy covers every listed MX."
+		if mode != "enforce" {
+			it.Summary = "All listed MX hosts publish DNSSEC-validated TLSA records. Certificate matching was not tested."
+		}
+	case covered > 0 || mode == "MX coverage incomplete":
+		it.Status = StPartial
+		it.Summary = "Only partial policy coverage could be established for the listed mail exchangers."
+		it.Fix = append(it.Fix, "Check the MTA-STS policy and TLSA coverage for every MX, including backups.")
+	case mode == "Unverified" || unknown > 0 || len(sample) < len(mxs):
+		it.Status = StError
+		it.Summary = "Mail policy coverage could not be verified for every MX."
 	case mode == "testing":
 		it.Status = StPartial
 		it.Summary = "MTA-STS is in testing mode: failures are reported but mail is still delivered without TLS."
@@ -543,8 +516,8 @@ func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) I
 		it.Fix = append(it.Fix, fix)
 	default:
 		it.Status = StNotReady
-		it.Summary = "Nothing tells sending servers that TLS is required, so an attacker on the path can remove STARTTLS and read mail in the clear, post-quantum or not."
-		it.Fix = append(it.Fix, "Publish an MTA-STS policy ("+daneNote+"). Start with mode: testing and a TLS-RPT record at _smtp._tls."+domain+", read the daily reports for a week or two, then switch to mode: enforce. The policy file goes at https://mta-sts."+domain+"/.well-known/mta-sts.txt.")
+		it.Summary = "No valid enforcing MTA-STS policy or complete validated TLSA coverage was found."
+		it.Fix = append(it.Fix, "Publish an MTA-STS policy or validated TLSA records for every MX. Start with mode: testing and a TLS-RPT record at _smtp._tls."+domain+", read the daily reports for a week or two, then switch to mode: enforce. The policy file goes at https://mta-sts."+domain+"/.well-known/mta-sts.txt.")
 	}
 	return it
 }

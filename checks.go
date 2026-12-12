@@ -198,7 +198,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	rep.Overall, rep.Headline = verdict(counted...)
 	for _, it := range mail.Items {
 		if it.Target == "Downgrade protection" && it.Status != StReady {
-			rep.Warnings = append(rep.Warnings, "Email: nothing forces sending servers to use TLS (no MTA-STS in enforce mode or DANE), so an attacker on the path can strip encryption entirely.")
+			rep.Warnings = append(rep.Warnings, "Email: full downgrade protection could not be confirmed for all mail exchangers.")
 		}
 	}
 	for _, it := range web.Items {
@@ -567,7 +567,7 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 	s := Section{
 		ID:    "mail",
 		Title: "Email (inbound SMTP)",
-		Why:   "Mail between servers is encrypted with STARTTLS. We connect to each mail server listed in your MX records and check whether it accepts post-quantum key exchange.",
+		Why:   "Mail between servers is encrypted with STARTTLS. We sample up to three mail servers from your MX records for post-quantum key exchange.",
 	}
 	mxs, err := c.resolver.LookupMX(ctx, domain)
 	if err != nil && !notFound(err) {
@@ -581,6 +581,15 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 		return s, nil
 	}
 	sort.Slice(mxs, func(i, j int) bool { return mxs[i].Pref < mxs[j].Pref })
+	var allMX []string
+	seenMX := map[string]bool{}
+	for _, mx := range mxs {
+		host := strings.TrimSuffix(strings.ToLower(mx.Host), ".")
+		if !seenMX[host] {
+			seenMX[host] = true
+			allMX = append(allMX, host)
+		}
+	}
 	if len(mxs) > 3 {
 		mxs = mxs[:3]
 	}
@@ -616,7 +625,7 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 	}
 	// Downgrade protection is reported alongside, but the section status is
 	// about key exchange; a missing policy is raised as a warning instead.
-	s.Items = append(items, c.mailPolicy(ctx, domain, hosts))
+	s.Items = append(items, c.mailPolicy(ctx, domain, allMX))
 	return s, hosts
 }
 

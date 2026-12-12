@@ -156,7 +156,7 @@ func main() {
 	perMin := flag.Int("rate", 4, "new checks allowed per client IP per minute (saved results are free)")
 	perHour := flag.Int("hourly", 30, "new checks allowed per client IP per hour")
 	targetHourly := flag.Int("target-hourly", 12, "new checks allowed per target domain (including its subdomains) per hour, from all visitors")
-	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to any one server IP")
+	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to one IPv4 address or IPv6 /64")
 	perVisitor := flag.Int("per-visitor", 2, "checks one visitor may have running at the same time")
 	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
 	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
@@ -482,8 +482,8 @@ func main() {
 			writeJSON(w, code, out)
 		}
 		ip := clientIP(r, *trustProxy)
-		// 1. A person, not a script: proof of work, harder the more new
-		// checks this visitor has run in the last hour.
+		// 1. Proof of work increases the cost of repeated requests. The more new
+		// checks this visitor has run in the last hour, the higher the cost.
 		if pow != nil {
 			bits := pow.bitsFor(limHour.count(ip))
 			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce"), bits); err != nil {
@@ -506,8 +506,8 @@ func main() {
 		res := reports.do(key, reportTTL, 0, func() (any, bool) {
 			// 4. Per target, from all visitors together: a domain and its
 			// subdomains can't be made to absorb more than a few scans an hour.
-			if !limTarget.allow(baseDomain(d)) {
-				return errors.New("This domain has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
+			if !limTarget.allowTargets(d, opt) {
+				return errors.New("A requested target has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
 			}
 			// 5. Across the whole checker.
 			select {

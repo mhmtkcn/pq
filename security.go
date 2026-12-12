@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 // ---------------- outbound limits: protect the servers being tested ----------------
@@ -30,10 +32,7 @@ type bucket struct {
 	last   time.Time
 }
 
-// destLimiter caps connections per destination IP across every check this
-// process runs. Whatever names an attacker points at one server, and however
-// many checks they start, that server sees at most perMinute connections a
-// minute from us.
+// destLimiter shares a bucket across connections to one IPv4 address or IPv6 /64.
 type destLimiter struct {
 	mu        sync.Mutex
 	m         map[string]*bucket
@@ -51,6 +50,7 @@ func (d *destLimiter) allow(ip string) bool {
 	now := time.Now()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	ip = visitorKey(ip)
 	b, ok := d.m[ip]
 	if !ok {
 		b = &bucket{tokens: d.perMinute, last: now}
@@ -86,24 +86,36 @@ func newWindowLimiter(max int, win time.Duration) *windowLimiter {
 	return &windowLimiter{hits: map[string][]time.Time{}, max: max, win: win}
 }
 
-func (l *windowLimiter) allow(key string) bool {
+// Reserve every distinct key atomically. A rejected check spends no other target's budget.
+func (l *windowLimiter) allow(keys ...string) bool {
 	if l.max <= 0 {
 		return true
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	keep := l.hits[key][:0]
-	for _, t := range l.hits[key] {
-		if now.Sub(t) < l.win {
-			keep = append(keep, t)
+	unique := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		if unique[key] {
+			continue
+		}
+		unique[key] = true
+		hits := l.hits[key]
+		for len(hits) > 0 && now.Sub(hits[0]) >= l.win {
+			hits = hits[1:]
+		}
+		if len(hits) >= l.max {
+			return false
+		}
+		if len(hits) == 0 {
+			delete(l.hits, key)
+		} else {
+			l.hits[key] = hits
 		}
 	}
-	if len(keep) >= l.max {
-		l.hits[key] = keep
-		return false
+	for key := range unique {
+		l.hits[key] = append(l.hits[key], now)
 	}
-	l.hits[key] = append(keep, now)
 	if len(l.hits) > 20000 {
 		for k, v := range l.hits {
 			if len(v) == 0 || now.Sub(v[len(v)-1]) > l.win {
@@ -177,22 +189,23 @@ func (r *running) done(key string) {
 	}
 }
 
-// baseDomain approximates the registered domain (example.com from
-// a.b.example.com, example.co.uk from x.example.co.uk), so a per-target
-// budget can't be dodged with made-up subdomains.
+// Use both public and private suffix rules so shared hosting tenants have separate budgets.
 func baseDomain(d string) string {
-	labels := strings.Split(d, ".")
-	n := 2
-	if len(labels) >= 3 {
-		sld := labels[len(labels)-2]
-		if len(labels[len(labels)-1]) == 2 && (len(sld) <= 3 || sld == "gov" || sld == "net" || sld == "org") {
-			n = 3 // two-letter country code with a short second level: co.uk, com.br, gov.uk
+	d = strings.ToLower(strings.TrimSuffix(d, "."))
+	if name, err := publicsuffix.EffectiveTLDPlusOne(d); err == nil {
+		return name
+	}
+	return d
+}
+
+func (l *windowLimiter) allowTargets(domain string, opt Options) bool {
+	keys := []string{baseDomain(domain)}
+	for _, h := range []string{opt.NTSHost, opt.Resolver} {
+		if h != "" {
+			keys = append(keys, baseDomain(h))
 		}
 	}
-	if len(labels) <= n {
-		return d
-	}
-	return strings.Join(labels[len(labels)-n:], ".")
+	return l.allow(keys...)
 }
 
 // ---------------- proof-of-work challenge (built-in CAPTCHA) ----------------

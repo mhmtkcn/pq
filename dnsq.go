@@ -5,7 +5,7 @@ package main
 
 // A tiny DNS client, just enough to ask a validating resolver for a zone's
 // DNSKEY records and read the algorithm numbers and the AD flag. Keeping it
-// in-house means the binary has no third-party dependencies.
+// in-house keeps the DNS parser independent of external DNS libraries.
 
 import (
 	"context"
