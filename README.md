@@ -60,6 +60,28 @@ The verdict (Ready / Partly ready / Not ready) looks only at key exchange on
 your own servers. Third parties, DNSSEC and crypto agility count toward the
 score but can't change the verdict; the results page labels them that way.
 
+## Standards and scoring scope
+
+PQ Ready reports observed protocol behavior. The following IETF references
+provide the standardization context for the findings; they do not define
+PQ Ready's numerical readiness score.
+
+| Area | IETF references | Scope |
+|---|---|---|
+| TLS and hybrid key exchange | [RFC 8446](https://www.rfc-editor.org/info/rfc8446), [RFC 10024](https://www.rfc-editor.org/info/rfc10024), [RFC 8996](https://www.rfc-editor.org/info/rfc8996) | TLS 1.3, hybrid ECDHE/ML-KEM key agreement, and deprecation of TLS 1.0/1.1 |
+| QUIC and HTTP/3 | [RFC 9001](https://www.rfc-editor.org/info/rfc9001), [RFC 9114](https://www.rfc-editor.org/info/rfc9114) | TLS over QUIC and HTTP/3 context |
+| Email policy | [RFC 8461](https://www.rfc-editor.org/info/rfc8461), [RFC 7672](https://www.rfc-editor.org/info/rfc7672) | MTA-STS and SMTP DANE |
+| DNSSEC | [RFC 4033](https://www.rfc-editor.org/info/rfc4033), [RFC 4034](https://www.rfc-editor.org/info/rfc4034), [RFC 4035](https://www.rfc-editor.org/info/rfc4035), [RFC 9364](https://www.rfc-editor.org/info/rfc9364) | DNSSEC status and current operational guidance |
+| DNS service metadata and ECH | [RFC 8659](https://www.rfc-editor.org/info/rfc8659), [RFC 9460](https://www.rfc-editor.org/info/rfc9460), [RFC 9849](https://www.rfc-editor.org/info/rfc9849) | CAA, SVCB/HTTPS records and Encrypted Client Hello |
+| Encrypted DNS and NTS | [RFC 7858](https://www.rfc-editor.org/info/rfc7858), [RFC 8484](https://www.rfc-editor.org/info/rfc8484), [RFC 8915](https://www.rfc-editor.org/info/rfc8915) | Optional measurements of encrypted DNS and Network Time Security |
+
+Observed support at a single point in time is not proof of exhaustive
+protocol conformance, certificate-signature readiness, or regulatory
+compliance. The score is a project-defined summary of the available
+evidence. Unavailable website results do not contribute to TLS
+configuration scoring; missing evidence of a protection does not earn
+points for that protection.
+
 ## What to fix first, deadlines and CBOM
 
 Every report has a ranked list of fixes. Each one says what it's worth

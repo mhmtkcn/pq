@@ -58,3 +58,46 @@ func TestDNSSECAdviceIsNotAWeakness(t *testing.T) {
 		t.Fatal("a real fix should count as a weakness")
 	}
 }
+
+func TestScoreIgnoresUnavailableWebsiteItems(t *testing.T) {
+	r := &Report{Sections: []Section{
+		{ID: "web", Items: []Item{
+			webItem(StReady, goodTLS),
+			webItem(StWaiting, nil),
+			webItem(StSkipped, nil),
+			webItem(StNA, nil),
+			webItem(StError, nil),
+		}},
+	}}
+	sc := ComputeScore(r)
+	if sc.Value != 100 || sc.Grade != "A+" || len(sc.Breakdown) != 2 {
+		t.Fatalf("unavailable endpoints changed score: %+v", sc)
+	}
+
+	r.Sections[0].Items = r.Sections[0].Items[1:]
+	sc = ComputeScore(r)
+	if len(sc.Breakdown) != 0 || r.Sections[0].Scored {
+		t.Fatalf("unavailable endpoints were scored: %+v", sc)
+	}
+}
+
+func TestTLSHygieneRequiresEvidence(t *testing.T) {
+	if got, _ := tlsHygiene(webItem(StReady, nil)); got != 0 {
+		t.Fatalf("missing TLS evidence scored %v, want 0", got)
+	}
+	facts := map[string]string{"TLS version": "TLS 1.3"}
+	if got, _ := tlsHygiene(webItem(StReady, facts)); got != 5.0/15.0 {
+		t.Fatalf("partial TLS evidence scored %v, want 5/15", got)
+	}
+}
+
+func TestScoreGradeBoundaries(t *testing.T) {
+	for v, want := range map[int]string{
+		0: "F", 29: "F", 30: "D", 49: "D", 50: "C", 69: "C",
+		70: "B", 84: "B", 85: "A", 94: "A", 95: "A+", 100: "A+",
+	} {
+		if got := gradeFor(v); got != want {
+			t.Errorf("gradeFor(%d) = %q, want %q", v, got, want)
+		}
+	}
+}
