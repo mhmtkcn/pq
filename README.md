@@ -196,7 +196,7 @@ PQ_SMTP_PASSWORD=… pq serve -data /var/lib/pq -public-url https://pq.example.c
   -smtp-host smtp.example.com:587 -smtp-user alerts@example.com -smtp-from "PQ Ready <alerts@example.com>"
 ```
 
-Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five confirmed domains per address with a separate bounded invitation queue, and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
+Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five confirmed domains per address with a separate invitation budget (5 per recipient and 60 total per rolling hour), and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
 
 ## Run it as a script
 

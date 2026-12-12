@@ -93,3 +93,27 @@ func TestInvitationQuotas(t *testing.T) {
 		t.Fatal("duplicate disclosure")
 	}
 }
+
+func TestInvitationBudgetRecoversBeforeTokenExpiry(t *testing.T) {
+	now := time.Now()
+	s := &watchStore{}
+	for i := 0; i < watchInvitesHourly; i++ {
+		email := "other@example.org"
+		if i < watchInvitesPerEmail {
+			email = "one@example.org"
+		}
+		s.List = append(s.List, &Watch{Email: email, Domain: itoa(i) + ".example.org", Created: now})
+		if i+1 == watchInvitesPerEmail && s.canInvite("one@example.org", "new.example.org", now) {
+			t.Fatal("recipient limit")
+		}
+	}
+	if s.canInvite("new@example.org", "new.example.org", now) {
+		t.Fatal("global budget")
+	}
+	if !s.canInvite("one@example.org", "new.example.org", now.Add(time.Hour)) {
+		t.Fatal("pending tokens kept the recipient locked out")
+	}
+	if s.canInvite("one@example.org", "0.example.org", now.Add(time.Hour)) {
+		t.Fatal("sent duplicate")
+	}
+}

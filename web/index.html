@@ -242,7 +242,7 @@ function render(rep){
       h += `<details class="item s-${esc(it.status)}" id="it-${esc(s.id)}-${i}"${open ? " open" : ""}><summary><span class="ic" title="${esc(LABEL[it.status] || "")}">${ICON[it.status] || ""}</span><div><div class="tgt">${esc(it.target)}${it.flag ? ` <span class="tag">Policy, not a server</span>` : ""}</div><div class="sum">${esc(it.summary)}</div></div>${hasBody ? `<span class="chev">›</span>` : "<span></span>"}</summary>`;
       if (hasBody) {
         h += `<div class="body">`;
-        if (keys.length) h += `<dl>${keys.map(k => { const v = String(f[k]); const cls = GOOD.test(v) ? "good" : BAD.test(v) ? "bad" : ""; return `<dt>${esc(k)}</dt><dd class="${cls}">${esc(v)}</dd>`; }).join("")}</dl>`;
+        if (keys.length) h += `<dl>${keys.map(k => { const v = String(f[k]); const cls = k.startsWith("CNSA") || k.includes("P-256 CA") ? "" : GOOD.test(v) ? "good" : BAD.test(v) ? "bad" : ""; return `<dt>${esc(k)}</dt><dd class="${cls}">${esc(v)}</dd>`; }).join("")}</dl>`;
         if ((it.fix || []).length) h += `<ul class="fix">${it.fix.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
         h += `</div>`;
       }
@@ -255,7 +255,7 @@ function render(rep){
   const site = `${location.origin}/?d=${rep.domain}`, badge = `${location.origin}/badge/${rep.domain}.svg`;
   const snippet = `<a href="${site}" target="_blank" rel="noopener"><img src="${badge}" alt="PQ Ready: post-quantum readiness of ${rep.domain}" height="28"></a>`;
   h += `<div class="card" id="watchCard" hidden><h3>${t("Monitor this business weekly")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14.5px">${t("We re-check {domain} every week and email you only when its score changes. Confirm by email; one click stops it.", {domain: esc(rep.domain)})}</p><form class="watch" id="watchForm"><input type="email" id="watchEmail" placeholder="${esc(t("you@company.com"))}" required autocomplete="email" aria-label="${esc(t("Email address"))}"><button class="btn primary" type="submit">${t("Watch weekly")}</button></form><p class="okmsg" id="watchMsg" hidden></p></div>`;
-  if (!sc.incomplete) h += `<div class="card noprint"><h3>${t("Show your result on your website")}</h3><p style="margin:2px 0 12px;color:var(--muted);font-size:14.5px">${t("Paste this code into your website. It shows your score, with a green check mark once you are post-quantum ready, and links to this result. We check again every week, so it stays up to date.")}</p><div class="badge"><img src="/badge/${esc(rep.domain)}.svg" alt="" height="28"><div class="snip"><div class="sh"><b>${t("Code for your website")}</b><button type="button" class="copy">${t("Copy code")}</button></div><pre>${esc(snippet)}</pre></div></div></div>`;
+  if (!sc.incomplete && (snap || rep.cached || rep.refresh_in_seconds > 0)) h += `<div class="card noprint"><h3>${t("Show your result on your website")}</h3><p style="margin:2px 0 12px;color:var(--muted);font-size:14.5px">${t("Paste this code into your website. It shows your score, with a green check mark once you are post-quantum ready, and links to this result. We check again every week, so it stays up to date.")}</p><div class="badge"><img src="/badge/${esc(rep.domain)}.svg" alt="" height="28"><div class="snip"><div class="sh"><b>${t("Code for your website")}</b><button type="button" class="copy">${t("Copy code")}</button></div><pre>${esc(snippet)}</pre></div></div></div>`;
 
   const r = $("#report");
   r.innerHTML = h;

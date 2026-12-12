@@ -511,13 +511,17 @@ func (c *Checker) mailPolicy(ctx context.Context, domain string, mxs []string) I
 		if mode != "enforce" {
 			it.Summary = "All listed MX hosts publish DNSSEC-validated TLSA records. Certificate matching was not tested."
 		}
-	case covered > 0 || mode == "MX coverage incomplete":
+	case covered > 0:
 		it.Status = StPartial
 		it.Summary = "Only partial policy coverage could be established for the listed mail exchangers."
 		it.Fix = append(it.Fix, "Check the MTA-STS policy and TLSA coverage for every MX, including backups.")
 	case mode == "Unverified" || unknown > 0 || len(sample) < len(mxs):
 		it.Status = StError
 		it.Summary = "Mail policy coverage could not be verified for every MX."
+	case mode == "MX coverage incomplete":
+		it.Status = StNotReady
+		it.Summary = "The MTA-STS policy does not match every listed MX."
+		it.Fix = append(it.Fix, "Verify every active and backup MX against the new MTA-STS patterns before updating the policy ID.")
 	case mode == "testing":
 		it.Status = StPartial
 		it.Summary = "MTA-STS is in testing mode: failures are reported but mail is still delivered without TLS."

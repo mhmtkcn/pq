@@ -31,8 +31,8 @@ import (
 const (
 	watchPerEmail        = 5
 	watchMax             = 2000
-	watchPendingMax      = 1000
-	watchPendingPerEmail = 8
+	watchInvitesHourly   = 60
+	watchInvitesPerEmail = 5
 	watchEvery           = 7 * 24 * time.Hour
 	watchUnconfirm       = 48 * time.Hour // unconfirmed requests expire
 	watchMinChange       = 3              // points; a grade change always counts
@@ -256,6 +256,25 @@ func newToken() string {
 	return hex.EncodeToString(b)
 }
 
+// canInvite limits the rate of new invitations instead of reserving active
+// capacity for 48 hours. The caller holds the store lock. Count recent
+// confirmations too, so confirming does not immediately reset the budget.
+func (s *watchStore) canInvite(email, domain string, now time.Time) bool {
+	total, here := 0, 0
+	for _, w := range s.List {
+		if w.Email == email && w.Domain == domain {
+			return false
+		}
+		if now.Sub(w.Created) < time.Hour {
+			total++
+			if w.Email == email {
+				here++
+			}
+		}
+	}
+	return total < watchInvitesHourly && here < watchInvitesPerEmail
+}
+
 // request records an unconfirmed watch and emails the confirmation link.
 // The answer is the same whether or not the address is already watching,
 // so the form can't be used to find out who watches what.
@@ -275,21 +294,7 @@ func (s *watchStore) request(email, domain, lang string) error {
 		}
 	}
 	s.List = kept
-	pending, pendingHere := 0, 0
-	for _, w := range s.List {
-		if w.Email == email && w.Domain == domain {
-			s.mu.Unlock()
-			return nil
-		}
-		if !w.Confirmed {
-			pending++
-			if w.Email == email {
-				pendingHere++
-			}
-		}
-	}
-	// Keep outstanding invitations bounded independently of active subscriptions.
-	if pending >= watchPendingMax || pendingHere >= watchPendingPerEmail {
+	if !s.canInvite(email, domain, now) {
 		s.mu.Unlock()
 		return nil
 	}
@@ -416,7 +421,7 @@ func (s *watchStore) due(now time.Time) map[string][]*Watch {
 // newly found to be heading for the Chrome and Edge P-256 cut-off gets one
 // email about that even when its score hasn't moved.
 func changeMail(w *Watch, r *Report, public string) (subject, body string) {
-	if w.LastCheck.IsZero() || r.Overall == StError {
+	if w.LastCheck.IsZero() || w.LastGrade == "" || r.Overall == StError {
 		return "", ""
 	}
 	d := r.Score.Value - w.LastScore

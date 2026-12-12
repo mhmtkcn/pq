@@ -316,8 +316,6 @@ func main() {
 		rep := checker.Check(ctx, d, Options{Subdomains: true})
 		if rep.cacheable() {
 			cch.put(d, rep, 24*time.Hour)
-		}
-		if rep.Overall != StError && rep.cacheable() {
 			hist.add(d, rep)
 		}
 		return rep
@@ -532,15 +530,12 @@ func main() {
 			defer cancel()
 			rep := checker.Check(ctx, d, opt)
 			counter.add(d)
-			if opt == (Options{Subdomains: true}) {
-				if rep.cacheable() {
-					cch.put(d, rep, 24*time.Hour)
-				} // what the badge shows
-				if rep.Overall != StError && rep.cacheable() {
-					hist.add(d, rep) // the trend compares like with like
-				}
+			keep := rep.cacheable()
+			if keep && opt == (Options{Subdomains: true}) {
+				cch.put(d, rep, 24*time.Hour)
+				hist.add(d, rep)
 			}
-			return rep, rep.cacheable()
+			return rep, keep
 		})
 		rep, ok := res.(*Report)
 		if !ok {
