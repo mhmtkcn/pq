@@ -99,15 +99,22 @@ func tlsHygiene(it Item) (float64, []string) {
 	} else {
 		miss = append(miss, "no TLS 1.3")
 	}
-	if f["Old TLS (1.0/1.1)"] != "Accepted" {
+	switch f["Old TLS (1.0/1.1)"] {
+	case "Refused":
 		got += 4
-	} else {
+	case "Accepted":
 		miss = append(miss, "TLS 1.0/1.1 on")
+	default:
+		miss = append(miss, "old TLS not verified")
 	}
-	if !strings.HasPrefix(f["RSA key exchange (TLS 1.2)"], "Accepted") {
+	rsa := f["RSA key exchange (TLS 1.2)"]
+	switch {
+	case rsa == "Refused":
 		got += 4
-	} else {
+	case strings.HasPrefix(rsa, "Accepted"):
 		miss = append(miss, "RSA key exchange allowed")
+	default:
+		miss = append(miss, "RSA key exchange not verified")
 	}
 	if h := f["HSTS"]; h != "" && h != "Not set" {
 		got += 2
@@ -139,7 +146,7 @@ func ComputeScore(r *Report) Score {
 			var n int
 			var misses []string
 			for _, it := range s.Items {
-				if it.Status == StError || it.Status == StNA {
+				if _, ok := statusValue(it.Status); !ok {
 					continue
 				}
 				v, miss := tlsHygiene(it)
