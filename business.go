@@ -102,6 +102,9 @@ func execSummary(r *Report) ExecSummary {
 			otherBad += bad
 		}
 	}
+	if r.Score.Incomplete {
+		return ExecSummary{Risk: "unknown", RiskLabel: "Unverified", Headline: r.Headline}
+	}
 	e := ExecSummary{}
 	sc := r.Score.Value
 	switch {
@@ -139,7 +142,7 @@ func execSummary(r *Report) ExecSummary {
 	}
 	for _, it := range sectionItems(r, "mail") {
 		if it.Flag && it.Status != StReady {
-			e.Impact = append(e.Impact, "Nothing forces other mail servers to encrypt email to you, so an attacker on the network could read it in the clear, quantum computer or not.")
+			e.Impact = append(e.Impact, "Full email downgrade protection could not be established for the listed MX hosts.")
 		}
 	}
 	for _, d := range r.Deadlines {
@@ -148,10 +151,10 @@ func execSummary(r *Report) ExecSummary {
 		}
 	}
 	if webOK {
-		e.Good = append(e.Good, "Your website already uses post-quantum encryption with every visitor whose browser supports it (current Chrome, Edge, Firefox and Safari).")
+		e.Good = append(e.Good, "The tested web connections used post-quantum key exchange.")
 	}
 	if mailOK {
-		e.Good = append(e.Good, "Email to your company arrives over post-quantum encryption.")
+		e.Good = append(e.Good, "The sampled mail connections used post-quantum key exchange.")
 	}
 	switch e.Risk {
 	case "low":
@@ -307,22 +310,25 @@ func compliance(r *Report) []ComplianceItem {
 	}
 	st := func(ok bool) string {
 		if ok {
-			return "ok"
+			return "info"
 		}
 		return "attention"
 	}
 	var out []ComplianceItem
-	out = append(out, ComplianceItem{"NIST IR 8547", "Move off quantum-vulnerable key establishment (deprecated after 2030, disallowed after 2035)", st(classical == 0),
-		map[bool]string{true: "Every tested connection already uses ML-KEM.", false: fmt.Sprintf("%d tested connections still use classical key exchange.", classical)}[classical == 0]})
+	out = append(out, ComplianceItem{"NIST IR 8547", "NIST transition guidance for covered key establishment schemes (deprecation after 2030, disallowance after 2035). Scope and sector deadlines vary.", st(classical == 0),
+		map[bool]string{true: "No classical fallback identified in the available sample. Untested systems are outside this assessment.", false: fmt.Sprintf("%d tested connections still use classical key exchange.", classical)}[classical == 0]})
 	out = append(out, ComplianceItem{"EU PQC roadmap", "Start the transition by end of 2026; high-risk systems by end of 2030", st(classical == 0),
 		"Public-facing TLS is usually one of the first systems in scope. Keep this report and the CBOM as evidence of where you stand."})
 	out = append(out, ComplianceItem{"PCI DSS 4.0", "Req. 4.2.1: strong cryptography for cardholder data in transit; Req. 12.3.3: annual review of cipher suites and protocols in use", st(!oldTLS),
-		map[bool]string{true: "No TLS 1.0/1.1 found. The CBOM export is a ready-made inventory for the 12.3.3 review.", false: "TLS 1.0/1.1 is still accepted, which assessors treat as not strong cryptography. The CBOM export helps with the 12.3.3 inventory."}[!oldTLS]})
+		map[bool]string{true: "No observed acceptance of TLS 1.0/1.1. Review coverage and internal controls separately.", false: "TLS 1.0/1.1 is still accepted, which assessors treat as not strong cryptography. The CBOM export helps with the 12.3.3 inventory."}[!oldTLS]})
 	out = append(out, ComplianceItem{"DORA", "RTS (EU) 2024/1774, Art. 6 and 7: encryption policy and cryptographic controls, kept up to date with developments in cryptanalysis", st(classical == 0 && !rsaKex),
-		"For EU financial entities. A dated report, the deadlines view and the CBOM show that quantum risk is being tracked."})
+		"Review the sample alongside internal cryptographic controls and risk management records."})
 	out = append(out, ComplianceItem{"NIS2", "Art. 21(2)(h): policies and procedures on cryptography and encryption", "info",
 		"For essential and important entities in the EU. Use the fix list as the action plan behind your cryptography policy."})
-	out = append(out, ComplianceItem{"CNSA 2.0", "US national security systems: web servers and cloud services prefer ML-KEM-1024 now, use it exclusively by 2033", map[bool]string{true: "ok", false: "info"}[cnsa],
-		map[bool]string{true: "The website accepts ML-KEM-1024.", false: "Only relevant if you supply US national security systems. The website doesn't accept ML-KEM-1024 yet."}[cnsa]})
+	note := "No ML-KEM-1024 group acceptance observed. Preference and the full profile were not assessed."
+	if cnsa {
+		note = "At least one endpoint accepted a pure or hybrid ML-KEM-1024 group. This does not establish preference or compliance."
+	}
+	out = append(out, ComplianceItem{"CNSA 2.0", "For US national security systems, verify algorithm selection against the applicable profile.", "info", note})
 	return out
 }

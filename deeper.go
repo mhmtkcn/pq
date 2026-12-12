@@ -182,7 +182,7 @@ var rsaKexSuites = []uint16{
 	tls.TLS_RSA_WITH_AES_128_CBC_SHA256, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,
 }
 
-func (c *Checker) rsaKex(ctx context.Context, host, port string) (bool, string) {
+func (c *Checker) rsaKex(ctx context.Context, host, port string) (string, error) {
 	st, err := c.handshake(ctx, host, port, false, &tls.Config{
 		ServerName:         host,
 		MinVersion:         tls.VersionTLS10,
@@ -191,9 +191,9 @@ func (c *Checker) rsaKex(ctx context.Context, host, port string) (bool, string) 
 		InsecureSkipVerify: true,
 	})
 	if err != nil {
-		return false, ""
+		return "", err
 	}
-	return true, tls.CipherSuiteName(st.CipherSuite)
+	return tls.CipherSuiteName(st.CipherSuite), nil
 }
 
 // ---------------- third parties the homepage loads ----------------

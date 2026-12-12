@@ -30,10 +30,10 @@
     <h2>What we test</h2>
     <p>Every test is an ordinary connection or DNS lookup, the same as a browser or mail server makes. We never log in, send email, or try anything a normal visitor wouldn't.</p>
     <ul>
-      <li><b>Website:</b> a TLS 1.3 handshake offering hybrid X25519MLKEM768 the way Chrome does, then a second one offering only ML-KEM, to tell "supported" from "preferred". Each IPv4 and IPv6 address is tested separately.</li>
+      <li><b>Website:</b> a TLS 1.3 handshake offering hybrid X25519MLKEM768 the way Chrome does, then a second one offering only ML-KEM, to tell "supported" from "preferred". Up to eight IPv4 and IPv6 addresses are sampled.</li>
       <li><b>HTTP/3:</b> a real QUIC handshake, since CDNs often run a different TLS stack for it.</li>
       <li><b>Subdomains</b> from public Certificate Transparency logs, with login, API and VPN names first. Names that no longer resolve are skipped, not counted against you.</li>
-      <li><b>Email:</b> STARTTLS on each MX server, plus MTA-STS, DANE and TLS-RPT.</li>
+      <li><b>Email:</b> STARTTLS on up to three MX hosts. MTA-STS patterns are compared with all listed MX names. TLSA publication is sampled separately from certificate matching.</li>
       <li><b>Third parties</b> the homepage loads (scripts, fonts, analytics), because they run in your visitors' browsers.</li>
       <li><b>TLS floor:</b> TLS 1.0/1.1, RSA key exchange, key reuse between connections, HSTS, ML-KEM-1024 for CNSA 2.0.</li>
       <li><b>Certificates and DNS:</b> chain algorithms, lifetimes, CAA, HTTPS records, ECH and DNSSEC.</li>
@@ -41,6 +41,8 @@
     </ul>
 
     <h2>How the score works</h2>
+    <p>We count five web checks per applicable name. These cover key exchange, TLS version, legacy TLS, RSA key exchange and HSTS. A timeout leaves a check unverified. If web evidence is missing, the report shows <b>Incomplete</b> and withholds the grade. An earlier verified badge can remain visible until expiry.</p>
+    <p>ML-KEM-1024 acceptance alone cannot establish CNSA preference. Certificate paths use local trust roots and may differ from browser paths. A key reuse check samples consecutive connections to one address.</p>
     <p>The score is out of 100. Key exchange carries most of the weight, because recorded traffic is the risk today:</p>
     <table class="grid"><thead><tr><th>Part</th><th>Weight</th></tr></thead><tbody>
       <tr><td>Website key exchange</td><td>35</td></tr><tr><td>Subdomains</td><td>15</td></tr><tr><td>Email key exchange</td><td>15</td></tr><tr><td>TLS configuration</td><td>15</td></tr>

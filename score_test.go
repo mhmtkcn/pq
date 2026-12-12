@@ -70,7 +70,7 @@ func TestScoreIgnoresUnavailableWebsiteItems(t *testing.T) {
 		}},
 	}}
 	sc := ComputeScore(r)
-	if sc.Value != 100 || sc.Grade != "A+" || len(sc.Breakdown) != 2 {
+	if sc.Value != 100 || !sc.Incomplete || sc.Grade != "Incomplete" || len(sc.Breakdown) != 2 {
 		t.Fatalf("unavailable endpoints changed score: %+v", sc)
 	}
 

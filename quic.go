@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -176,9 +177,6 @@ func quicTP(scid []byte) []byte {
 
 var errQUICNoAnswer = errors.New("no QUIC answer (UDP may be blocked)")
 
-// hrrRandom marks a HelloRetryRequest (RFC 8446 section 4.1.3).
-var hrrRandom = []byte{0xcf, 0x21, 0xad, 0x74, 0xe5, 0x9a, 0x61, 0x11, 0xbe, 0x1d, 0x8c, 0x02, 0x1e, 0x65, 0xb8, 0x91, 0xc2, 0xa2, 0x11, 0x16, 0x7a, 0xbb, 0x8c, 0x5e, 0x07, 0x9e, 0x09, 0xe2, 0xc8, 0xa8, 0x33, 0x9c}
-
 // serverHelloGroup reads the key_share group from a ServerHello (or HRR).
 // ok is false until the whole message has arrived.
 func serverHelloGroup(b []byte) (group uint16, hrr, ok bool, err error) {
@@ -196,7 +194,7 @@ func serverHelloGroup(b []byte) (group uint16, hrr, ok bool, err error) {
 	if len(m) < 38 {
 		return 0, false, false, errors.New("short ServerHello")
 	}
-	hrr = bytes.Equal(m[2:34], hrrRandom)
+	hrr = bytes.Equal(m[2:34], helloRetryRandom)
 	off := 34
 	off += 1 + int(m[off]) // session id
 	off += 3               // cipher suite, compression
@@ -358,14 +356,24 @@ func (c *Checker) quicGroup(ctx context.Context, host, port string, groups []tls
 
 // assemble returns the contiguous CRYPTO stream from offset 0.
 func assemble(m map[uint64][]byte) []byte {
-	var out []byte
-	for {
-		b, ok := m[uint64(len(out))]
-		if !ok {
-			return out
-		}
-		out = append(out, b...)
+	offsets := make([]uint64, 0, len(m))
+	for off := range m {
+		offsets = append(offsets, off)
 	}
+	sort.Slice(offsets, func(i, j int) bool { return offsets[i] < offsets[j] })
+	var out []byte
+	for _, off := range offsets {
+		if off > uint64(len(out)) {
+			break
+		}
+		part := m[off]
+		overlap := min(len(out)-int(off), len(part))
+		if !bytes.Equal(out[off:int(off)+overlap], part[:overlap]) {
+			return nil
+		}
+		out = append(out, part[overlap:]...)
+	}
+	return out
 }
 
 // quicFrames reads the frames of a server Initial packet: CRYPTO data is
@@ -409,10 +417,18 @@ func quicFrames(p []byte, crypto map[uint64][]byte) error {
 				return nil
 			}
 			l, n2, ok2 := readVarint(p[n1:])
-			if !ok2 || n1+n2+int(l) > len(p) {
+			if !ok2 || l > uint64(len(p)-n1-n2) {
 				return nil
 			}
-			crypto[off] = append([]byte(nil), p[n1+n2:n1+n2+int(l)]...)
+			frag := p[n1+n2 : n1+n2+int(l)]
+			prev := crypto[off]
+			common := min(len(frag), len(prev))
+			if !bytes.Equal(frag[:common], prev[:common]) {
+				return errors.New("conflicting CRYPTO data")
+			}
+			if len(frag) > len(prev) {
+				crypto[off] = append([]byte(nil), frag...)
+			}
 			p = p[n1+n2+int(l):]
 		case 0x1c, 0x1d: // CONNECTION_CLOSE
 			code, n, _ := readVarint(p)
@@ -471,6 +487,11 @@ func (c *Checker) quicFacts(ctx context.Context, it *Item, host, port string, p 
 	}
 	if g == tls.X25519MLKEM768 {
 		it.Facts["HTTP/3 (QUIC)"] = "X25519MLKEM768 (hybrid post-quantum)"
+		if it.Status == StNotReady {
+			it.Status = StPartial
+			it.Summary = "HTTP/3 used hybrid key exchange. The TCP sample only showed classical exchange."
+			it.Fix = append(it.Fix, "Enable hybrid key exchange on the TCP endpoint as well.")
+		}
 		return
 	}
 	it.Facts["HTTP/3 (QUIC)"] = "Chose " + groupName(g) + " (classical)"

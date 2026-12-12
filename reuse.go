@@ -309,7 +309,7 @@ func reuseFact(v13, v12 reuseRun) (fact, fix string, reused, ok bool) {
 		fix = fixKeyReuse + " (" + strings.Join(bad, "; ") + "). Reusing it undoes forward secrecy: anyone who recovers that one key can decrypt every recorded session that used it. Look for a cached or static ECDH/DH key setting in the server, load balancer or TLS library, and update it."
 		return fact, fix, true, true
 	case len(good) > 0:
-		return "None seen: a fresh key on every connection (" + strings.Join(good, ", ") + ")", "", false, true
+		return "None seen in sequential samples at one address (" + strings.Join(good, ", ") + ")", "", false, true
 	}
 	return "", "", false, false
 }

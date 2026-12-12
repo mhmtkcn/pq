@@ -66,17 +66,17 @@ const items = (s) => (s ? s.items : []).filter(i => !i.flag && i.status !== "na"
 const frac = (s) => { const it = items(s); if (!it.length) return [t("Not present"), "", null]; const ok = it.filter(i => i.status === "ready").length; return [t("{ok} of {n} ready", {ok, n: it.length}), ok === it.length ? "good" : ok ? "mid" : "bad", ok / it.length]; };
 const fact = (r, k) => { const w = sec(r, "web"); return w && w.items[0] && w.items[0].facts ? w.items[0].facts[k] : undefined; };
 const ROWS = [
-  ["Score", r => [`<span class="big">${r.score.value}<small>${esc(r.score.grade)}</small></span>`, "", r.score.value], true],
+  ["Score", r => r.score.incomplete ? [t("Incomplete"), "", null] : [`<span class="big">${r.score.value}<small>${esc(r.score.grade)}</small></span>`, "", r.score.value], true],
   ["Verdict", r => [LABEL[r.overall] || r.overall, r.overall === "ready" ? "good" : r.overall === "partial" ? "mid" : "bad", null]],
   ["Website key exchange", r => frac(sec(r, "web"))],
   ["HTTP/3 (QUIC)", r => { const v = fact(r, "HTTP/3 (QUIC)"); return v ? [v.startsWith("X25519MLKEM768") ? "Post-quantum" : v.split(":")[0], v.startsWith("X25519MLKEM768") ? "good" : "mid", null] : ["Not advertised", "", null]; }],
   ["Subdomains", r => frac(sec(r, "subdomains"))],
   ["Email key exchange", r => frac(sec(r, "mail"))],
-  ["Email downgrade protection", r => { const f = (sec(r, "mail")?.items || []).find(i => i.flag); return f ? [f.status === "ready" ? "On" : f.status === "partial" ? "Testing only" : "Off", f.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
-  ["TLS 1.0/1.1", r => { const v = fact(r, "Old TLS (1.0/1.1)"); return [v || "—", v === "Refused" ? "good" : v ? "bad" : "", null]; }],
+  ["Email downgrade protection", r => { const f = (sec(r, "mail")?.items || []).find(i => i.flag); return f ? [f.status === "ready" ? "On" : f.status === "partial" ? "Partial" : f.status === "error" ? "Unverified" : "Off", f.status === "ready" ? "good" : f.status === "error" ? "" : "bad", null] : ["—", "", null]; }],
+  ["TLS 1.0/1.1", r => { const v = fact(r, "Old TLS (1.0/1.1)"); return [v || "—", v === "Refused" ? "good" : v === "Accepted" ? "bad" : "", null]; }],
   ["RSA key exchange", r => { const v = fact(r, "RSA key exchange (TLS 1.2)") || "—"; return [v.split(" (")[0], v === "Refused" ? "good" : v.startsWith("Accepted") ? "bad" : "", null]; }],
-  ["HSTS", r => { const v = fact(r, "HSTS"); return [v && v !== "Not set" ? "Set" : v || "—", v && v !== "Not set" ? "good" : "bad", null]; }],
-  ["ML-KEM-1024 (CNSA 2.0)", r => { const v = fact(r, "CNSA 2.0 (ML-KEM-1024)") || "—"; return [v.startsWith("Accepted") ? "Accepted" : v, v.startsWith("Accepted") ? "good" : "", null]; }],
+  ["HSTS", r => { const v = fact(r, "HSTS"); return [v || "—", v === "Not set" ? "bad" : "", null]; }],
+  ["ML-KEM-1024 (CNSA 2.0)", r => { const v = fact(r, "CNSA 2.0 (ML-KEM-1024)") || "—"; return [v, "", null]; }],
   ["DNSSEC", r => { const s = sec(r, "dns"); return s?.status === "waiting" ? ["Signed", "good", null] : ["Not signed", "bad", null]; }],
   ["CAA", r => { const i = (sec(r, "agility")?.items || [])[0]; return i ? [i.status === "ready" ? "Published" : "Not published", i.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
   ["Encrypted Client Hello", r => { const i = (sec(r, "agility")?.items || [])[2]; return i ? [i.status === "ready" ? "Advertised" : "No", i.status === "ready" ? "good" : "", null] : ["—", "", null]; }],
@@ -84,7 +84,7 @@ const ROWS = [
 ];
 
 function table(reps){
-  const best = Math.max(...reps.map(r => r.score.value));
+  const best = Math.max(...reps.filter(r => !r.score.incomplete).map(r => r.score.value));
   let h = `<div class="tablewrap"><table class="cmp"><thead><tr><th></th>${reps.map(r => `<th><a href="/?d=${encodeURIComponent(r.domain)}">${esc(r.domain)}</a></th>`).join("")}</tr></thead><tbody>`;
   for (const [name, f, hl] of ROWS) {
     h += `<tr><th>${esc(t(name))}</th>` + reps.map(r => { const [x, tone, v] = f(r); return `<td class="${tone}${hl && v === best && reps.length > 1 ? " best" : ""}">${name === "Score" ? x : esc(t(x))}</td>`; }).join("") + `</tr>`;
@@ -109,7 +109,7 @@ async function compare(list){
     $("#st").textContent = "";
     const u = new URL(location.href); u.search = ""; u.searchParams.set("d", reps.map(r => r.domain).join(","));
     history.replaceState(null, "", u);
-    document.title = reps.map(r => `${r.domain} ${r.score.value}`).join(" vs ") + " · PQ Ready";
+    document.title = reps.map(r => `${r.domain} ${r.score.incomplete ? t("Incomplete") : r.score.value}`).join(" vs ") + " · PQ Ready";
   } catch (e) {
     $("#st").textContent = "";
     $("#err").textContent = e.message; $("#err").hidden = false;

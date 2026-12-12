@@ -156,7 +156,7 @@ func main() {
 	perMin := flag.Int("rate", 4, "new checks allowed per client IP per minute (saved results are free)")
 	perHour := flag.Int("hourly", 30, "new checks allowed per client IP per hour")
 	targetHourly := flag.Int("target-hourly", 12, "new checks allowed per target domain (including its subdomains) per hour, from all visitors")
-	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to any one server IP")
+	targetRate := flag.Int("target-rate", 40, "connections per minute this checker may open to one IPv4 address or IPv6 /64")
 	perVisitor := flag.Int("per-visitor", 2, "checks one visitor may have running at the same time")
 	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
 	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
@@ -314,8 +314,8 @@ func main() {
 			return &Report{Domain: d, Overall: StError}
 		}
 		rep := checker.Check(ctx, d, Options{Subdomains: true})
-		cch.put(d, rep, 24*time.Hour)
-		if rep.Overall != StError {
+		if rep.cacheable() {
+			cch.put(d, rep, 24*time.Hour)
 			hist.add(d, rep)
 		}
 		return rep
@@ -405,12 +405,20 @@ func main() {
 			img, u = b+"/og/"+rep.Domain+".png", b+"/?r="+r.URL.Query().Get("r")
 			title = fmt.Sprintf("%s: %d/100 (%s) on %s · PQ Ready", rep.Domain, rep.Score.Value, rep.Score.Grade, rep.CheckedAt.Format("2 Jan 2006"))
 			desc = rep.Headline
+			if rep.Score.Incomplete {
+				title = rep.Domain + " · Incomplete assessment"
+				img = b + "/og/site.png"
+			}
 		} else if d, ok := normalizeDomain(r.URL.Query().Get("d")); ok {
 			img, u = b+"/og/"+d+".png", b+"/?d="+d
 			title = d + " · PQ Ready"
 			if rep := lastReport(d); rep != nil {
 				title = fmt.Sprintf("%s: %d/100 (%s) · PQ Ready", d, rep.Score.Value, rep.Score.Grade)
 				desc = rep.Headline
+				if rep.Score.Incomplete {
+					title = rep.Domain + " · Incomplete assessment"
+					img = b + "/og/site.png"
+				}
 			}
 		}
 		esc := html.EscapeString
@@ -482,8 +490,8 @@ func main() {
 			writeJSON(w, code, out)
 		}
 		ip := clientIP(r, *trustProxy)
-		// 1. A person, not a script: proof of work, harder the more new
-		// checks this visitor has run in the last hour.
+		// 1. Proof of work increases the cost of repeated requests. The more new
+		// checks this visitor has run in the last hour, the higher the cost.
 		if pow != nil {
 			bits := pow.bitsFor(limHour.count(ip))
 			if err := pow.verify(r.URL.Query().Get("challenge"), r.URL.Query().Get("nonce"), bits); err != nil {
@@ -506,8 +514,8 @@ func main() {
 		res := reports.do(key, reportTTL, 0, func() (any, bool) {
 			// 4. Per target, from all visitors together: a domain and its
 			// subdomains can't be made to absorb more than a few scans an hour.
-			if !limTarget.allow(baseDomain(d)) {
-				return errors.New("This domain has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
+			if !limTarget.allowTargets(d, opt) {
+				return errors.New("A requested target has been checked many times in the last hour, so we're pausing new checks of it to avoid loading its servers. Try again later."), false
 			}
 			// 5. Across the whole checker.
 			select {
@@ -522,13 +530,12 @@ func main() {
 			defer cancel()
 			rep := checker.Check(ctx, d, opt)
 			counter.add(d)
-			if opt == (Options{Subdomains: true}) {
-				cch.put(d, rep, 24*time.Hour) // what the badge shows
-				if rep.Overall != StError {
-					hist.add(d, rep) // the trend compares like with like
-				}
+			keep := rep.cacheable()
+			if keep && opt == (Options{Subdomains: true}) {
+				cch.put(d, rep, 24*time.Hour)
+				hist.add(d, rep)
 			}
-			return rep, true
+			return rep, keep
 		})
 		rep, ok := res.(*Report)
 		if !ok {
@@ -666,12 +673,16 @@ func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) 
 		at = time.Now()
 	}
 	age := time.Since(at)
+	refresh := int(max(0, (reportTTL - age).Seconds()))
+	if !cached && !rep.cacheable() {
+		refresh = 0
+	}
 	json.NewEncoder(w).Encode(struct {
 		*Report
 		Cached     bool `json:"cached"`
 		AgeSeconds int  `json:"age_seconds"`
 		RefreshIn  int  `json:"refresh_in_seconds"`
-	}{rep, cached, int(age.Seconds()), int(max(0, (reportTTL - age).Seconds()))})
+	}{rep, cached, int(age.Seconds()), refresh})
 }
 
 func securityHeaders(h http.Handler, https bool) http.Handler {
