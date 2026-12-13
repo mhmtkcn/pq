@@ -6,6 +6,11 @@ One Go binary. The only external Go package is golang.org/x/net/publicsuffix for
 
 **Try it:** https://pq.akcin.net
 
+> **Before production use.** Use this software at your own risk. We
+> recommend testing each release in a staging environment that mirrors
+> production. In particular, compare scan results with the actual
+> configuration of the services you operate.
+
 ## Post-quantum status
 
 **Ready.** PQ Ready's own website and API are served over TLS 1.3 with the
