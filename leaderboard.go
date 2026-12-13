@@ -134,7 +134,7 @@ type Place struct {
 
 // topSites are the world's most visited sites and apps, picked by hand: the
 // leaderboard always shows them, whatever they score.
-var topSites = []string{"google.com", "youtube.com", "facebook.com", "instagram.com", "whatsapp.com", "x.com", "chatgpt.com", "wikipedia.org",
+var topSites = []string{"google.com", "youtube.com", "facebook.com", "instagram.com", "whatsapp.com", "x.com", "wikipedia.org",
 	"reddit.com", "yahoo.com", "amazon.com", "tiktok.com", "baidu.com", "linkedin.com", "netflix.com", "bing.com", "microsoft.com", "apple.com",
 	"yandex.ru", "pinterest.com", "telegram.org", "discord.com", "twitch.tv", "spotify.com", "zoom.us", "snapchat.com", "github.com",
 	"duckduckgo.com", "temu.com", "ebay.com"}
