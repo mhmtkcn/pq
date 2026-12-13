@@ -151,7 +151,7 @@ var knownSectors = map[string]string{
 	"gov.uk": "government", "service.gov.uk": "government", "bund.de": "government", "ca.gov": "government", "nasa.gov": "government", "nist.gov": "government", "loc.gov": "government",
 	"harvard.edu": "education", "berkeley.edu": "education", "arxiv.org": "education", "researchgate.net": "education", "academia.edu": "education",
 	"mdpi.com": "education", "wiley.com": "education", "tandfonline.com": "education", "sagepub.com": "education", "doi.org": "education",
-	"instructure.com": "education", "openai.com": "technology", "anthropic.com": "technology", "meta.com": "technology", "dropbox.com": "technology",
+	"instructure.com": "education", "meta.com": "technology", "dropbox.com": "technology",
 	"cnbc.com": "media", "jotform.com": "technology", "zillow.com": "other", "scorecardresearch.com": "technology", "weebly.com": "technology",
 	"statista.com": "media", "wordpress.com": "technology", "unpkg.com": "technology", "expireddomains.com": "other", "afternic.com": "other", "clever.com": "education", "classlink.com": "education", "ted.com": "education",
 	"geico.com": "insurance", "progressive.com": "insurance", "statefarm.com": "insurance", "allstate.com": "insurance", "allianz.com": "insurance", "axa.com": "insurance",
