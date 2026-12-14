@@ -503,6 +503,7 @@ I18N = {
 "Top 30 sites, banks, crypto and government": "Les 30 sites les plus visités, banques, crypto et secteur public",
 "Why it matters": "Les enjeux",
 "Version": "Version",
+"Skip to content": "Aller au contenu",
 "You already have checks running. Wait for one to finish, then start the next.": "Vous avez déjà des vérifications en cours. Attendez qu'une se termine avant d'en lancer une autre.",
 "of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027": "des sites doivent changer de chaîne de certificats avant que Chrome et Edge ne la bloquent le 15 mars 2027",
 "Blocked by Chrome and Edge from 15 March 2027": "Bloqués par Chrome et Edge à partir du 15 mars 2027"

@@ -30,6 +30,7 @@
 table.lb{border-collapse:collapse;width:100%;font-size:14px}
 table.lb th,table.lb td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
 table.lb th{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+table.lb td a[data-sct],table.lb td a[data-reg]{display:inline-block;padding:4px 0;min-height:26px;box-sizing:border-box}
 table.lb td.num{font:600 13px var(--mono);color:var(--muted)}
 table.lb td.sc b{font:800 16px var(--sans)}
 .gr{display:inline-block;min-width:26px;text-align:center;font:700 12px var(--sans);border-radius:6px;padding:2px 6px;background:var(--gb);color:var(--g)}
@@ -39,19 +40,22 @@ table.lb td.sc b{font:800 16px var(--sans)}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="PQ Ready home">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="var(--brand)"/><g fill="#fff" opacity=".45"><circle cx="10.5" cy="11" r="1.3"/><circle cx="16" cy="11" r="1.3"/><circle cx="21.5" cy="11" r="1.3"/><circle cx="10.5" cy="16.5" r="1.3"/><circle cx="21.5" cy="16.5" r="1.3"/><circle cx="13.2" cy="22" r="1.3"/><circle cx="18.8" cy="22" r="1.3"/></g><path d="M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22" stroke="var(--teal)" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.3" fill="var(--teal)"/></svg>
       <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
-    <nav><a href="/">Free assessment</a><a href="/why.html">Why it matters</a><a href="/compare.html">Compare</a><a href="/about.html">Methodology</a><a href="https://github.com/mhmtkcn/pq">GitHub</a></nav>
+    <nav aria-label="Main"><a href="/">Free assessment</a><a href="/why.html">Why it matters</a><a href="/compare.html">Compare</a><a href="/leaderboard.html" aria-current="page">Leaderboard</a><a href="/about.html">Methodology</a></nav>
   </header>
+  <main id="main" tabindex="-1">
 
   <h1 style="margin:18px 0 4px">How post-quantum ready is the web?</h1>
   <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.</p>
   <div id="body"><p class="status" style="color:var(--muted);margin-top:24px">Loading…</p></div>
 
+  </main>
   <footer>
     <span>Built by <a href="https://mehmet.akcin.net">Mehmet Akcin</a>. Open source under <a href="https://github.com/mhmtkcn/pq">Apache 2.0</a>.</span>
     <span id="ver" class="ver"></span>
@@ -98,7 +102,7 @@ function sectorTable(d){
     return {k, n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)};
   }).sort((a, b) => b.med - a.med);
   if (!rows.length) return "";
-  return `<div class="card"><h3>${t("By industry")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Sector")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><h2 class="h3">${t("By industry")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Sector")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 const stat = es => { const sc = es.map(e => e.score).sort((a, b) => a - b); return {n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)}; };
 // Each part of the world with enough sites, followed by its countries.
@@ -113,7 +117,7 @@ function regionTable(d){
     rows.push(...Object.entries(by).filter(([, ces]) => ces.length >= 8).map(([k, ces]) => ({k, name: cname(k), ...stat(ces)})).sort((a, b) => b.med - a.med));
   }
   if (!rows.length) return "";
-  return `<div class="card"><h3>${t("By region and country")}</h3><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><h2 class="h3">${t("By region and country")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; $("#sct").value = ""; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
@@ -131,7 +135,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
     ${d.p256ca ? `<div class="stat"><b>${pct(d.p256ca, n)}</b><span>${t("of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027")}</span></div>` : ""}
     <div class="stat"><b>${new Date(d.generated).toLocaleDateString(LOCALE, {day: "numeric", month: "short", year: "numeric"})}</b><span>${esc(t("last scan · {src}", {src: d.source}))}</span></div>
   </div>
-  <div class="card"><h3>${t("Grades")}</h3>
+  <div class="card"><h2 class="h3">${t("Grades")}</h2>
     <div class="dist">${order.map(([g, c]) => `<i style="width:${100 * (d.grades[g] || 0) / n}%;background:${c};opacity:${g.length > 1 ? 1 : .75}" title="${g}: ${d.grades[g] || 0}"></i>`).join("")}</div>
     <div class="legend2">${order.map(([g, c]) => `<span style="--c:${c}">${g} ${d.grades[g] || 0}</span>`).join("")}</div>
   </div>

@@ -11,7 +11,7 @@
 <script src="/i18n.js"></script>
 <style>
 /* A one-page report, sized for A4 and US Letter. Always light. */
-:root{color-scheme:light;--bg:#eef0f3;--surface:#fff;--surface2:#f1f3f6;--ink:#0f1b2d;--muted:#52607a;--faint:#8a93a6;--line:#e2e6ed;--accent:#1d4e89;--accent-soft:#e9f0f8;--brand:#0f2a4a;--teal:#0e8a8c;--teal-soft:#e2f3f3;
+:root{color-scheme:light;--bg:#eef0f3;--surface:#fff;--surface2:#f1f3f6;--ink:#0f1b2d;--muted:#52607a;--faint:#646d82;--line:#e2e6ed;--accent:#1d4e89;--accent-soft:#e9f0f8;--brand:#0f2a4a;--teal:#0e8a8c;--teal-soft:#e2f3f3;
   --ready:#0f7a48;--ready-bg:#e2f5eb;--partial:#9a5d00;--partial-bg:#fdf0d8;--bad:#b4261c;--bad-bg:#fce6e3;--wait:#4d5869;--wait-bg:#edf0f4}
 body{background:var(--bg);font-size:13.5px}
 .bar0{max-width:820px;margin:18px auto 0;display:flex;justify-content:space-between;gap:10px;padding:0 16px}
@@ -48,7 +48,7 @@ h2.s{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--br
 </head>
 <body>
 <div class="bar0"><a class="btn" href="/" id="back">← Back to the full results</a><button class="btn primary" type="button" onclick="print()">Save as PDF / Print</button></div>
-<div class="page" id="page"><p class="loading" id="msg">Loading the report…</p></div>
+<main class="page" id="page"><p class="loading" id="msg">Loading the report…</p></main>
 <p class="ver pagever" id="ver"></p>
 <script src="/pow.js"></script>
 <script>

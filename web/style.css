@@ -1,5 +1,5 @@
 :root{
-  --bg:#f6f7f9; --surface:#fff; --surface2:#f1f3f6; --ink:#0f1b2d; --muted:#52607a; --faint:#8a93a6; --line:#e2e6ed;
+  --bg:#f6f7f9; --surface:#fff; --surface2:#f1f3f6; --ink:#0f1b2d; --muted:#52607a; --faint:#646d82; --line:#e2e6ed;
   --accent:#1d4e89; --accent-ink:#fff; --accent-soft:#e9f0f8; --brand:#0f2a4a; --teal:#0e8a8c; --teal-soft:#e2f3f3;
   --ready:#0f7a48; --ready-bg:#e2f5eb; --partial:#9a5d00; --partial-bg:#fdf0d8;
   --bad:#b4261c; --bad-bg:#fce6e3; --wait:#4d5869; --wait-bg:#edf0f4;
@@ -9,7 +9,7 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0b1018; --surface:#121a26; --surface2:#182231; --ink:#e9edf5; --muted:#9ca7ba; --faint:#6e7a90; --line:#243045;
+  --bg:#0b1018; --surface:#121a26; --surface2:#182231; --ink:#e9edf5; --muted:#9ca7ba; --faint:#7a869c; --line:#243045;
   --accent:#8fb8e8; --accent-ink:#0a0e16; --accent-soft:#16243a; --brand:#1b3a63; --teal:#4cc3c4; --teal-soft:#0f2b2c;
   --ready:#5fd59c; --ready-bg:#11301f; --partial:#f2b950; --partial-bg:#33260c;
   --bad:#ff8a7e; --bad-bg:#3b1612; --wait:#a9b3c3; --wait-bg:#1d2534;
@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}
 .top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
 .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .brand svg{width:32px;height:32px}
-.brand small{display:block;font:500 11.5px var(--sans);color:var(--faint);letter-spacing:.02em;margin-top:-2px}
+.brand small{display:block;font:500 12.5px var(--sans);color:var(--faint);letter-spacing:.02em;margin-top:-2px}
 .top nav{display:flex;gap:16px;font-size:14px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;white-space:nowrap}
 .seg.aud button{font-size:12.5px;padding:5px 11px}
 @media (max-width:760px){.top{flex-direction:column;align-items:flex-start;gap:10px}.top nav{justify-content:flex-start;flex-wrap:wrap}}
@@ -373,3 +373,21 @@ body{overflow-wrap:break-word}
   .cta .btn{width:100%;justify-content:center}
   footer{flex-direction:column;gap:12px;margin-top:48px}
 }
+
+/* Accessibility pass (Dec 2026): skip link, current page, heading levels, touch targets */
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--accent);color:var(--accent-ink);padding:10px 14px;border-radius:8px;font-weight:600;text-decoration:none}
+.skip:focus{top:12px}
+main:focus{outline:none}
+.top nav a[aria-current="page"]{color:var(--ink);font-weight:600}
+.step h2,.step h3{margin:6px 0 6px;font-size:17px;letter-spacing:normal}
+.chk h3{margin:6px 0 4px;font-size:16px}
+.card h2.h3{margin:0 0 4px;font-size:18px;letter-spacing:-.01em}
+h1.h3{font-size:18px;letter-spacing:-.01em;line-height:1.3;margin:0 0 4px;max-width:none}
+details.opts summary{min-height:44px;display:flex;align-items:center;padding:0 12px}
+details.opts label{min-height:44px;align-items:center}
+details.opts input[type=checkbox]{width:20px;height:20px;flex:none;margin:0 4px 0 0}
+.audbar{display:flex;justify-content:center;margin:0 0 18px}
+.audbar .seg.aud button{font-size:13px;padding:7px 13px;min-height:36px}
+.eyebrow{color:#0a6b6d}
+@media (prefers-color-scheme:dark){.eyebrow{color:var(--teal)}}
+.landing .step h2,.prose .step h2,.step h2{margin:6px 0 6px;font-size:17px;letter-spacing:normal;line-height:1.3}
