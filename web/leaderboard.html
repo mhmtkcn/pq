@@ -16,26 +16,26 @@
 <style>
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:22px 0}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
-.stat b{display:block;font:800 30px var(--sans);letter-spacing:-.02em}
-.stat span{color:var(--muted);font-size:14px}
+.stat b{display:block;font:800 var(--t-2xl) var(--sans);letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:var(--t-base)}
 .dist{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 4px;background:var(--surface2)}
 .dist i{display:block;height:100%}
-.legend2{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
+.legend2{display:flex;flex-wrap:wrap;gap:12px;font-size:var(--t-sm);color:var(--muted)}
 .legend2 span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 8px}
-.tools input{font:15px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:220px}
-.tools select{font:15px var(--sans);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);max-width:100%;text-overflow:ellipsis}
+.tools input{font:var(--t-base) var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:220px}
+.tools select{font:var(--t-base) var(--sans);padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);max-width:100%;text-overflow:ellipsis}
 @media (max-width:560px){.tools input,.tools select{width:100%;min-width:0}}
 .tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px}
-table.lb{border-collapse:collapse;width:100%;font-size:14px}
+table.lb{border-collapse:collapse;width:100%;font-size:var(--t-base)}
 table.lb th,table.lb td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
-table.lb th{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+table.lb th{font-size:var(--t-xs);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 table.lb td a[data-sct],table.lb td a[data-reg]{display:inline-block;padding:4px 0;min-height:26px;box-sizing:border-box}
-table.lb td.num{font:600 13px var(--mono);color:var(--muted)}
-table.lb td.sc b{font:800 16px var(--sans)}
-.gr{display:inline-block;min-width:26px;text-align:center;font:700 12px var(--sans);border-radius:6px;padding:2px 6px;background:var(--gb);color:var(--g)}
+table.lb td.num{font:600 var(--t-sm) var(--mono);color:var(--muted)}
+table.lb td.sc b{font:800 var(--t-md) var(--sans)}
+.gr{display:inline-block;min-width:26px;text-align:center;font:700 var(--t-xs) var(--sans);border-radius:6px;padding:2px 6px;background:var(--gb);color:var(--g)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
-.fix{color:var(--muted);font-size:13px;max-width:44ch}
+.fix{color:var(--muted);font-size:var(--t-sm);max-width:44ch}
 .more{margin:14px auto 0;display:block}
 </style>
 </head>
@@ -92,6 +92,8 @@ function rows(){
     <td class="fix">${esc(e.top_fix || t("Nothing to fix"))}</td></tr>`).join("");
   $("#more").hidden = list.length <= shown;
   $("#cnt").textContent = t("{a} of {b}", {a: Math.min(shown, list.length), b: list.length});
+  // Tell screen readers how many sites match, once typing or filtering settles.
+  clearTimeout(rows.say); rows.say = setTimeout(() => $("#live").textContent = t("Showing {a} of {b} sites", {a: Math.min(shown, list.length), b: list.length}), 700);
 }
 
 function sectorTable(d){
@@ -102,7 +104,7 @@ function sectorTable(d){
     return {k, n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)};
   }).sort((a, b) => b.med - a.med);
   if (!rows.length) return "";
-  return `<div class="card"><h2 class="h3">${t("By industry")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Sector")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><h2 class="h3">${t("By industry")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:var(--t-base)">${t("Sectors are a best guess from each site's homepage. Only sectors with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Sector")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td><a href="#" data-sct="${r.k}">${SECT[r.k]}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 const stat = es => { const sc = es.map(e => e.score).sort((a, b) => a - b); return {n: es.length, med: sc[Math.floor(sc.length / 2)], web: Math.round(100 * es.filter(e => e.web === "ready").length / es.length), full: Math.round(100 * es.filter(e => e.overall === "ready").length / es.length)}; };
 // Each part of the world with enough sites, followed by its countries.
@@ -117,7 +119,7 @@ function regionTable(d){
     rows.push(...Object.entries(by).filter(([, ces]) => ces.length >= 8).map(([k, ces]) => ({k, name: cname(k), ...stat(ces)})).sort((a, b) => b.med - a.med));
   }
   if (!rows.length) return "";
-  return `<div class="card"><h2 class="h3">${t("By region and country")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:14px">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><h2 class="h3">${t("By region and country")}</h2><p style="margin:2px 0 0;color:var(--muted);font-size:var(--t-base)">${t("Countries come from the domain (.de, .br, .gov…) or our list of well-known organisations per country. Only regions and countries with at least 8 sites are shown.")}</p><div class="tablewrap" style="margin-top:10px;border:0"><table class="lb"><thead><tr><th>${t("Region or country")}</th><th>${t("Sites")}</th><th>${t("Typical score")}</th><th>${t("Website post-quantum")}</th><th>${t("Fully ready")}</th></tr></thead><tbody>${rows.map(r => `<tr><td${r.top ? "" : ' style="padding-left:26px"'}><a href="#" data-reg="${r.k}">${r.top ? `<b>${esc(r.name)}</b>` : esc(r.name)}</a></td><td class="num">${r.n}</td><td><b>${r.med}</b></td><td>${r.web}%</td><td>${r.full}%</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; $("#sct").value = ""; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
@@ -141,7 +143,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   </div>
   ${sectorTable(d)}
   ${regionTable(d)}
-  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option>${d.p256ca ? `<option value="p256">${t("Blocked by Chrome and Edge from 15 March 2027")}</option>` : ""}</select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="key" selected>${t("Top 30 sites, banks, crypto and government")}</option><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:14px"></span></div>
+  <div class="tools"><input id="q" placeholder="${t("Find a site")}" aria-label="${t("Find a site")}"><select id="flt" aria-label="Filter"><option value="">${t("All sites")}</option><option value="ready">${t("Fully ready")}</option><option value="partial">${t("Partly ready")}</option><option value="not_ready">${t("Not ready")}</option><option value="A">${t("Grade A or A+")}</option><option value="F">${t("Grade F")}</option>${d.p256ca ? `<option value="p256">${t("Blocked by Chrome and Edge from 15 March 2027")}</option>` : ""}</select><select id="reg" aria-label="${t("Region or country")}"><option value="">${t("All regions")}</option>${(d.regions || []).filter(r => d.entries.some(e => e.region === r.id)).map(r => `<option value="${esc(r.id)}">${esc(t(r.name))}</option>`).join("")}<optgroup label="${esc(t("Country"))}">${(d.countries || []).map(c => [c.id, cname(c.id)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE)).map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join("")}</optgroup></select><select id="sct" aria-label="${t("Sector")}"><option value="key" selected>${t("Top 30 sites, banks, crypto and government")}</option><option value="">${t("All sectors")}</option>${Object.entries(SECT).filter(([k]) => d.entries.some(e => (e.sector || "other") === k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span id="cnt" style="color:var(--muted);font-size:var(--t-base)"></span><span class="sr" id="live" role="status" aria-live="polite"></span></div>
   <div class="tablewrap"><table class="lb"><thead><tr><th>#</th><th>${t("Site")}</th><th>${t("Score")}</th><th>${t("Website")}</th><th>HTTP/3</th><th>${t("Email")}</th><th>${t("Top fix")}</th></tr></thead><tbody id="tb"></tbody></table></div>
   <button class="btn more" id="more" type="button">${t("Show more")}</button>`;
   $("#q").addEventListener("input", () => { shown = 100; rows(); });

@@ -503,6 +503,8 @@ I18N = {
 "Top 30 sites, banks, crypto and government": "Os 30 sites mais visitados, bancos, cripto e governo",
 "Why it matters": "Por que importa",
 "Version": "Versão",
+"Showing {a} of {b} sites": "Mostrando {a} de {b} sites",
+"Comparison ready: {list}": "Comparação pronta: {list}",
 "Skip to content": "Pular para o conteúdo",
 "You already have checks running. Wait for one to finish, then start the next.": "Você já tem verificações em andamento. Aguarde uma terminar antes de iniciar a próxima.",
 "of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027": "dos sites precisam trocar a cadeia de certificados antes que o Chrome e o Edge a bloqueiem em 15 de março de 2027",
