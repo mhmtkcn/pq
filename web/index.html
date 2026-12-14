@@ -32,7 +32,6 @@
 
   <section class="hero">
     <div class="audbar"><div class="seg aud" role="group" aria-label="Who is reading"><button type="button" data-v="exec">For business</button><button type="button" data-v="tech">For engineers</button></div></div>
-    <span class="eyebrow x-exec"><i></i>Free quantum risk assessment · 30 seconds · no sign-up</span><span class="eyebrow x-tech"><i></i>ML-KEM · TLS 1.3 · QUIC · STARTTLS · DNSSEC</span>
     <h1 class="x-exec">Is your business ready for the quantum era?</h1><h1 class="x-tech">Is your TLS post-quantum yet?</h1>
     <p class="lede x-tech">Enter a domain. We handshake with every web server behind it (IPv4 and IPv6, TCP and QUIC), subdomains from CT logs, MX hosts over STARTTLS and the third parties the homepage loads, then report the negotiated group, TLS floor, chain, CAA, HTTPS RR, ECH and DNSSEC, with config snippets for each gap.</p>
     <p class="lede x-exec">Enter your company's website. In about 30 seconds we assess the encryption that protects your customers, your email and your suppliers, then hand you a board-ready summary and a prioritised plan to close the gaps.</p>
@@ -41,6 +40,7 @@
       <input id="d" name="domain" placeholder="yourcompany.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" required>
       <button id="b" type="submit"></button>
     </form>
+    <p class="facts"><span class="x-exec">Free quantum risk assessment · 30 seconds · no sign-up</span><span class="x-tech">ML-KEM · TLS 1.3 · QUIC · STARTTLS · DNSSEC</span></p>
     <p class="count" id="count" hidden></p>
     <div class="try" id="try">See an example:
       <button type="button">microsoft.com</button><button type="button">google.com</button><button type="button">github.com</button><button type="button">nytimes.com</button>
@@ -78,7 +78,10 @@
 const $ = (s, r = document) => r.querySelector(s);
 const tmap = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.map(x => typeof x === "string" ? t(x) : x) : t(v)]));
 const LABEL = tmap({ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check", skipped:"Not reachable — skipped"});
-const ICON = {ready:"✓", partial:"~", not_ready:"✕", waiting:"…", na:"–", error:"?", skipped:"–"};
+// Status icons: one authored SVG family (16px grid, 2px round stroke), hidden from screen readers;
+// the status itself is announced through the item's label.
+const svg16 = d => `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {ready: svg16('<path d="M3.5 8.5l3 3 6-7"/>'), partial: svg16('<path d="M3 9.5c1.6-2.6 3.4-2.6 5 0s3.4 2.6 5 0"/>'), not_ready: svg16('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>'), waiting: svg16('<path d="M4 8h.01M8 8h.01M12 8h.01"/>'), na: svg16('<path d="M4.5 8h7"/>'), error: svg16('<path d="M6 6.2a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.4M8 12h.01"/>'), skipped: svg16('<path d="M4.5 8h7"/>')};
 const ORDER = ["Key exchange","Servers behind this name","TLS version","Cipher","RSA key exchange (TLS 1.2)","Key reuse between connections","CNSA 2.0 (ML-KEM-1024)","Old TLS (1.0/1.1)","HSTS","HTTP/3 (QUIC)","TLS handled by","Server","Provider","Certificate key","Certificate signed with","Certificate valid","Certificate expires","Certificate lifetime","Chrome and Edge P-256 CA cut-off","Certificate chain","Post-quantum certificate","Weak link in chain","MTA-STS","DANE (TLSA)","TLS reporting (TLS-RPT)","Zone","DNSSEC","Algorithm","Smallest RSA key","Denial of existence","Chain of trust","Name servers"];
 const GOOD = /^(Yes|Refused|Accepted: |X25519MLKEM768|Enforce|enforce|Signed|Validated|Published|Advertised|Set$|.*\b(\d+) of \1 accept)/;
 const BAD = /^(No\b|Accepted \(|Accepted$|Not set|Not accepted|Classical only|Not published|Not advertised|Not found|Not signed|Chose |Supports X25519MLKEM768, but)/;
@@ -132,17 +135,36 @@ function opts(){
   return q;
 }
 
+// Scan board icons: authored 24px line icons in one stroke weight.
+const svg24 = d => `<svg class="ti" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const TILE_ICON = {
+  globe: svg24('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+  servers: svg24('<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>'),
+  key: svg24('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 19 4M16 7l2 2M14 9l2 2"/>'),
+  list: svg24('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
+  mail: svg24('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+  lock: svg24('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  plug: svg24('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>'),
+  shield: svg24('<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/>'),
+  bolt: svg24('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  link: svg24('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+  tag: svg24('<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>'),
+  terminal: svg24('<path d="m5 8 4 4-4 4M12 16h7"/>'),
+  clock: svg24('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  flask: svg24('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>'),
+};
+
 function showBoard(domain, q){
-  const tiles = [["🌐", domain], ["🌐", "www." + domain], ["🧭", t("Every server address")], ["🔑", t("RSA key exchange")]];
-  if (q.get("subdomains") !== "0") tiles.push(["🗂️", "Subdomains from CT logs"]);
-  tiles.push(["📨", "Mail servers (MX)"], ["🔒", "MTA-STS and DANE"]);
-  if (q.get("thirdparty") !== "0") tiles.push(["🧩", "Third-party hosts"]);
-  tiles.push(["📜", "DNSSEC"], ["⚡", "HTTP/3 (QUIC)"], ["🔗", "Certificate chains"], ["🧷", "CAA, HTTPS record, ECH"]);
-  if (q.get("extended") === "1") tiles.push(["⌨️", "SSH (port 22)"], ["📬", "IMAP / POP3 / SMTP"], ["🛰️", "Name servers (DoT)"], ["🔌", "LDAPS, RDP, SIP, MQTT…"]);
-  if (q.get("nts")) tiles.push(["⏱️", "NTS time server"]);
-  if (q.get("resolver")) tiles.push(["🧪", "DNS resolver"]);
+  const tiles = [["globe", domain], ["globe", "www." + domain], ["servers", t("Every server address")], ["key", t("RSA key exchange")]];
+  if (q.get("subdomains") !== "0") tiles.push(["list", "Subdomains from CT logs"]);
+  tiles.push(["mail", "Mail servers (MX)"], ["lock", "MTA-STS and DANE"]);
+  if (q.get("thirdparty") !== "0") tiles.push(["plug", "Third-party hosts"]);
+  tiles.push(["shield", "DNSSEC"], ["bolt", "HTTP/3 (QUIC)"], ["link", "Certificate chains"], ["tag", "CAA, HTTPS record, ECH"]);
+  if (q.get("extended") === "1") tiles.push(["terminal", "SSH (port 22)"], ["mail", "IMAP / POP3 / SMTP"], ["servers", "Name servers (DoT)"], ["plug", "LDAPS, RDP, SIP, MQTT…"]);
+  if (q.get("nts")) tiles.push(["clock", "NTS time server"]);
+  if (q.get("resolver")) tiles.push(["flask", "DNS resolver"]);
   const b = $("#board");
-  b.innerHTML = `<div class="board"><h2>${esc(t("Assessing {d}", {d: domain}))}<span id="secs">0s</span></h2><p>${esc(t("All of these run in parallel. Most assessments finish in 10 to 30 seconds."))}</p><div class="tiles">${tiles.map(([e, x]) => `<div class="tile"><span class="dot"></span><span>${e} ${esc(t(x))}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
+  b.innerHTML = `<div class="board"><h2>${esc(t("Assessing {d}", {d: domain}))}<span id="secs">0s</span></h2><p>${esc(t("All of these run in parallel. Most assessments finish in 10 to 30 seconds."))}</p><div class="tiles">${tiles.map(([e, x]) => `<div class="tile"><span class="dot"></span>${TILE_ICON[e]}<span>${esc(t(x))}</span></div>`).join("")}</div><div class="bar"><i></i></div></div>`;
   b.hidden = false;
   const t0 = Date.now();
   clearInterval(timer);
@@ -341,9 +363,9 @@ function loadBench(rep, sector, region){
     const card = $("#benchCard");
     const bar = (x, on) => `<div class="sb${on ? " on" : ""}"><span>${esc(t(x.name))}</span><i><u style="width:${x.median}%"></u><em style="left:${rep.score.value}%" title="${esc(t("Your score: {s}", {s: rep.score.value}))}"></em></i><b>${x.median}</b></div>`;
     const known = secs.find(x => x.id === rep.sector);
-    card.innerHTML = `<h3 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">${t("Benchmark")}
-      <span style="display:flex;gap:8px;flex-wrap:wrap"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
-      <select id="benchReg" aria-label="${esc(t("Region or country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}<optgroup label="${esc(t("Country"))}">${allC.map(x => [x, t(x.name)]).sort((a, c) => a[1].localeCompare(c[1], LOCALE)).map(([x, n]) => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(n)} (${x.sites})</option>`).join("")}</optgroup></select></span></h3>
+    card.innerHTML = `<div class="bench-head"><h3>${t("Benchmark")}</h3>
+      <div class="bench-filters" role="group" aria-label="${esc(t("Compare with"))}"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
+      <select id="benchReg" aria-label="${esc(t("Region or country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}<optgroup label="${esc(t("Country"))}">${allC.map(x => [x, t(x.name)]).sort((a, c) => a[1].localeCompare(c[1], LOCALE)).map(([x, n]) => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(n)} (${x.sites})</option>`).join("")}</optgroup></select></div></div>
       <p style="margin:2px 0 0;color:var(--muted);font-size:var(--t-base)">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus well-known organisations from many countries, scanned every week.")}</p>
       <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(LOCALE), peers}))}</span></div>
       <div class="kpi"><b>${b.median}/100</b><span>${esc(t("typical (median) score; top quarter starts at {q}", {q: b.top_quarter}))}</span></div>
@@ -530,7 +552,7 @@ async function finishBoard(rep){
   clearInterval(timer);
   const tiles = [...document.querySelectorAll("#board .tile")];
   const bar = $("#board .bar"); if (bar) bar.remove();
-  for (const t of tiles) { t.classList.add("done"); const d = $(".dot", t); d.textContent = "✓"; d.style.background = "var(--accent-soft)"; d.style.color = "var(--accent)"; await new Promise(r => setTimeout(r, 35)); }
+  for (const t of tiles) { t.classList.add("done"); $(".dot", t).innerHTML = ICON.ready; await new Promise(r => setTimeout(r, 35)); }
   await new Promise(r => setTimeout(r, 250));
   $("#board").hidden = true;
 }
