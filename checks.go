@@ -414,9 +414,9 @@ func (c *Checker) probeOnce(ctx context.Context, host, port string, starttls boo
 	go func() {
 		defer wg.Done()
 		p.classic, p.banner, p.classErr = c.handshakeB(ctx, host, port, starttls, &tls.Config{
-			// Go's default groups, like a browser: X25519MLKEM768 and X25519
-			// key shares both sent. Which one the server picks shows whether
-			// real visitors get post-quantum protection.
+			// Keep the browser probe stable across Go releases. Go 1.27
+			// otherwise sends a P-384 fallback share instead of X25519.
+			CurvePreferences:   []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521},
 			ServerName:         host,
 			MinVersion:         tls.VersionTLS10,
 			InsecureSkipVerify: true, // validity is checked separately below

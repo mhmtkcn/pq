@@ -364,7 +364,7 @@ Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
 - **Outbound port 25 must be open** for the email check. AWS, GCP, Azure and
   most home ISPs block it.
-- Needs Go 1.25 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated).
+- Needs Go 1.27.5 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated).
 - The subdomain check reads https://crt.sh and https://api.certspotter.com, so the server needs outbound HTTPS to them.
 - DNSSEC lookups go to Google (8.8.8.8) and Quad9 (9.9.9.9).
 - Every outbound connection is refused if it resolves to a private or reserved

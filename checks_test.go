@@ -48,6 +48,17 @@ func TestProbe(t *testing.T) {
 	}
 }
 
+func TestBrowserProbeOffersX25519Share(t *testing.T) {
+	h, port := startTLS(t, []tls.CurveID{tls.X25519}, 0)
+	p := NewChecker(false).probe(context.Background(), h, port, false)
+	if p.classErr != nil || p.classic == nil {
+		t.Fatalf("browser handshake failed: %v", p.classErr)
+	}
+	if p.classic.CurveID != tls.X25519 || p.classic.HelloRetryRequest {
+		t.Errorf("expected X25519 in first ClientHello, got %v (retry=%v)", p.classic.CurveID, p.classic.HelloRetryRequest)
+	}
+}
+
 func TestBlocksPrivate(t *testing.T) {
 	c := NewChecker(true)
 	h, p := startTLS(t, nil, 0)

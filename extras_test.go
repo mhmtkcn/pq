@@ -46,12 +46,17 @@ func TestPreference(t *testing.T) {
 // server answers a HelloRetryRequest for X25519MLKEM768 and refuses ML-KEM-1024.
 func TestGroupAccepted(t *testing.T) {
 	c := NewChecker(false)
-	h, p := startTLS(t, nil, 0)
+	// Use a known group set, independent of Go's evolving TLS defaults.
+	h, p := startTLS(t, []tls.CurveID{tls.X25519MLKEM768, tls.X25519}, 0)
 	for g, want := range map[uint16]bool{grpX25519MLKEM768: true, 0x001d: true, grpMLKEM1024: false, grpSecP384r1MLKEM1024: false} {
 		got, err := c.groupAccepted(context.Background(), h, p, g, nil)
 		if err != nil || got != want {
 			t.Errorf("%s: got %v (%v), want %v", groupNames[g], got, err, want)
 		}
+	}
+	h384, p384 := startTLS(t, []tls.CurveID{tls.SecP384r1MLKEM1024}, 0)
+	if got, err := c.groupAccepted(context.Background(), h384, p384, grpSecP384r1MLKEM1024, nil); err != nil || !got {
+		t.Errorf("SecP384r1MLKEM1024-only server: got %v (%v), want true", got, err)
 	}
 	// a server limited to classical groups refuses the hybrid group
 	h2, p2 := startTLS(t, []tls.CurveID{tls.X25519}, 0)
