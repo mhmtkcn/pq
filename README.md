@@ -390,3 +390,5 @@ You're free to use, change and redistribute it, commercially too. If you
 redistribute it or build on it, keep the NOTICE file and credit:
 
 > PQ Ready by Mehmet Akcin — https://github.com/mhmtkcn/pq
+
+CLI webhook destinations require HTTPS, do not follow redirects, and omit endpoint URLs from delivery errors. Keep webhook secrets in the PQ_WEBHOOK environment variable rather than process arguments.
