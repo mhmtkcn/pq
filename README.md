@@ -318,6 +318,15 @@ and `GET /og/example.com.png` (the 1200×630 share card; links to
 `/?d=example.com` carry it in their Open Graph tags). `GET /badge/example.com.svg`
 only ever re-checks a domain someone has already checked (see Badge below).
 
+### Search engines and AI crawlers
+
+The server fills in each page's head as it is served (`seo.go`): canonical and
+`hreflang` links, share tags, JSON-LD, and the title and description in the
+language asked for by `?lang=`. It also builds `/sitemap.xml` and serves
+`/robots.txt` and `/llms.txt`, all with the address from `-public-url`. Pages
+keep one `<title>` and `<meta name="description">` each; translations for them
+go in `web/lang/` like any other text.
+
 ## Abuse protection
 
 A public checker opens connections to whatever domain someone types in, so

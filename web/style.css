@@ -61,6 +61,7 @@ details.opts[open] summary{margin-bottom:10px}
 .optbox input[type=checkbox]{margin-top:4px;accent-color:var(--accent)}
 .optbox .row{display:flex;gap:8px;flex-wrap:wrap}
 .optbox input[type=text]{flex:1 1 220px;font:var(--t-base) var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.noscript{max-width:640px;margin:16px auto;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:var(--t-base)}
 .err{max-width:640px;margin:16px auto 0;color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:10px 14px;font-size:var(--t-base)}
 
 /* scanning board */

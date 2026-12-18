@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compare domains · PQ Ready</title>
 <meta name="description" content="Compare the post-quantum readiness of up to four domains side by side.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!--head-->
 <link rel="stylesheet" href="/style.css">
 <script src="/i18n.js"></script>
 <style>
@@ -57,10 +56,9 @@ table.cmp td.best{background:var(--ready-bg)}
     <span id="ver" class="ver"></span>
   </footer>
 </div>
+<script src="/site.js"></script>
 <script src="/pow.js"></script>
 <script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LABEL = Object.fromEntries(Object.entries({ready:"Ready", partial:"Partly ready", not_ready:"Not ready", waiting:"Waiting on standards", na:"Not present", error:"Couldn't check"}).map(([k, v]) => [k, t(v)]));
 
 // one row per question; each returns [text, tone, rank-for-best]
@@ -122,7 +120,6 @@ async function compare(list){
 $("#f").addEventListener("submit", e => { e.preventDefault(); compare([0, 1, 2, 3].map(i => $("#d" + i).value)); });
 const pre = new URLSearchParams(location.search).get("d");
 if (pre) compare(pre.split(","));
-fetch("/api/version").then(r => r.json()).then(v => { $("#ver").innerHTML = `${window.t("Version")} <a href="${esc(v.source)}" rel="noopener">${esc(v.version)}${v.commit ? " · " + esc(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 </script>
 </body>
 </html>

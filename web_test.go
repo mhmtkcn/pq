@@ -4,7 +4,6 @@
 package main
 
 import (
-	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -14,16 +13,23 @@ import (
 	"testing"
 )
 
+func mustSub(t *testing.T) fs.FS {
+	t.Helper()
+	sub, err := fs.Sub(webFS, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sub
+}
+
 func langFile(t *testing.T, lang string) map[string]string {
 	t.Helper()
 	b, err := fs.ReadFile(webFS, "web/lang/"+lang+".js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(b)
-	s = strings.TrimSuffix(strings.TrimSpace(s[strings.Index(s, "I18N = ")+len("I18N = "):]), ";")
-	var m map[string]string
-	if err := json.Unmarshal([]byte(s), &m); err != nil {
+	m, err := parseLangFile(b)
+	if err != nil {
 		t.Fatalf("%s.js: %v", lang, err)
 	}
 	return m
@@ -54,8 +60,7 @@ func TestLanguageFiles(t *testing.T) {
 // Pages link versioned assets that browsers may keep; pages themselves are
 // revalidated.
 func TestSiteCaching(t *testing.T) {
-	static, _ := fs.Sub(webFS, "web")
-	s := loadSite(static)
+	s := loadSite(mustSub(t))
 	get := func(url, etag string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("GET", url, nil)

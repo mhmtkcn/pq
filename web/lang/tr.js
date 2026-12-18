@@ -509,5 +509,16 @@ I18N = {
 "Skip to content": "İçeriğe geç",
 "You already have checks running. Wait for one to finish, then start the next.": "Devam eden kontrolleriniz var. Yenisini başlatmadan önce birinin bitmesini bekleyin.",
 "of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027": "oranındaki site, Chrome ve Edge 15 Mart 2027'de engellemeden önce sertifika zincirini değiştirmeli",
-"Blocked by Chrome and Edge from 15 March 2027": "15 Mart 2027'den itibaren Chrome ve Edge'in engelleyeceği siteler"
+"Blocked by Chrome and Edge from 15 March 2027": "15 Mart 2027'den itibaren Chrome ve Edge'in engelleyeceği siteler",
+"A free 30-second quantum risk assessment for your business: the encryption protecting your customers, email and suppliers, a board-ready summary and a prioritised action plan.": "İşletmeniz için 30 saniyelik ücretsiz kuantum risk değerlendirmesi: müşterilerinizi, e-postalarınızı ve tedarikçilerinizi koruyan şifreleme, yönetim kuruluna hazır bir özet ve önceliklendirilmiş bir eylem planı.",
+"How PQ Ready tests post-quantum readiness, how the score works, what the terms mean, and what we do with your data.": "PQ Ready kuantum sonrası hazırlığı nasıl ölçer, puan nasıl hesaplanır, terimler ne anlama gelir ve verilerinizle ne yaparız.",
+"Compare the post-quantum readiness of up to four domains side by side.": "Dört şirkete kadar kuantum sonrası hazırlığı yan yana karşılaştırın.",
+"A weekly post-quantum readiness scan of the most popular sites on the web.": "Web'in en popüler sitelerinin kuantum sonrası hazırlığını her hafta ölçüyoruz.",
+"Encrypted traffic recorded today can be decrypted once quantum computers arrive. Why that matters now, and what PQ Ready assesses.": "Bugün kaydedilen şifreli trafik, kuantum bilgisayarlar geldiğinde çözülebilir. Bunun neden şimdiden önemli olduğu ve PQ Ready'nin neleri değerlendirdiği.",
+"The checker runs in your browser and needs JavaScript. Without it you can still read why post-quantum encryption matters and how the score works, or run the open-source command-line version.": "Bu sayfa için JavaScript gerekir. JavaScript olmadan da kuantum sonrası şifrelemenin neden önemli olduğunu ve puanın nasıl hesaplandığını okuyabilir ya da açık kaynaklı komut satırı sürümünü kullanabilirsiniz.",
+"Comparing companies needs JavaScript. You can still read how the score works.": "Şirketleri karşılaştırmak için JavaScript gerekir. Puanın nasıl hesaplandığını yine de okuyabilirsiniz.",
+"The leaderboard table needs JavaScript. You can still read how the score works.": "Sıralama tablosunun görünmesi için JavaScript gerekir. Puanın nasıl hesaplandığını yine de okuyabilirsiniz.",
+"This report needs JavaScript.": "Bu raporu görmek için JavaScript gerekir.",
+"Confirming or stopping the emails needs JavaScript.": "E-postaları onaylamak veya durdurmak için JavaScript gerekir.",
+"Why post-quantum matters now · PQ Ready": "Kuantum sonrası neden şimdi önemli? · PQ Ready"
 };

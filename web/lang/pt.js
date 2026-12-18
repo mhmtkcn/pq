@@ -509,5 +509,16 @@ I18N = {
 "Skip to content": "Pular para o conteúdo",
 "You already have checks running. Wait for one to finish, then start the next.": "Você já tem verificações em andamento. Aguarde uma terminar antes de iniciar a próxima.",
 "of sites must change their certificate chain before Chrome and Edge block it on 15 March 2027": "dos sites precisam trocar a cadeia de certificados antes que o Chrome e o Edge a bloqueiem em 15 de março de 2027",
-"Blocked by Chrome and Edge from 15 March 2027": "Bloqueados pelo Chrome e Edge a partir de 15 de março de 2027"
+"Blocked by Chrome and Edge from 15 March 2027": "Bloqueados pelo Chrome e Edge a partir de 15 de março de 2027",
+"A free 30-second quantum risk assessment for your business: the encryption protecting your customers, email and suppliers, a board-ready summary and a prioritised action plan.": "Avaliação gratuita de risco quântico para sua empresa em 30 segundos: a criptografia que protege clientes, e-mails e fornecedores, um resumo pronto para a diretoria e um plano de ação priorizado.",
+"How PQ Ready tests post-quantum readiness, how the score works, what the terms mean, and what we do with your data.": "Como o PQ Ready avalia a prontidão pós-quântica, como a pontuação é calculada, o que significam os termos e o que fazemos com seus dados.",
+"Compare the post-quantum readiness of up to four domains side by side.": "Compare a prontidão pós-quântica de até quatro empresas, lado a lado.",
+"A weekly post-quantum readiness scan of the most popular sites on the web.": "Toda semana medimos a prontidão pós-quântica dos sites mais populares da web.",
+"Encrypted traffic recorded today can be decrypted once quantum computers arrive. Why that matters now, and what PQ Ready assesses.": "O tráfego criptografado gravado hoje poderá ser decifrado quando os computadores quânticos chegarem. Por que isso importa agora e o que o PQ Ready avalia.",
+"The checker runs in your browser and needs JavaScript. Without it you can still read why post-quantum encryption matters and how the score works, or run the open-source command-line version.": "Esta página precisa de JavaScript. Sem ele, você ainda pode ler por que a criptografia pós-quântica importa e como a pontuação é calculada, ou usar a versão de linha de comando, que é de código aberto.",
+"Comparing companies needs JavaScript. You can still read how the score works.": "Para comparar empresas é preciso ter o JavaScript ativado. Mesmo assim, você pode ler como a pontuação é calculada.",
+"The leaderboard table needs JavaScript. You can still read how the score works.": "O ranking precisa de JavaScript para aparecer. Mesmo assim, você pode ler como a pontuação é calculada.",
+"This report needs JavaScript.": "Este relatório precisa de JavaScript.",
+"Confirming or stopping the emails needs JavaScript.": "Para confirmar ou cancelar os e-mails é preciso ter o JavaScript ativado.",
+"Why post-quantum matters now · PQ Ready": "Por que a era pós-quântica importa agora · PQ Ready"
 };

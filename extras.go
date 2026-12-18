@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -845,8 +844,6 @@ func (c *Checker) checkResolver(ctx context.Context, host string) Section {
 	}
 	return s
 }
-
-var _ = net.ParseIP
 
 // dnssecHealth adds what's weak about a signed zone today: SHA-1 algorithms,
 // short RSA keys, and NSEC3 iterations above RFC 9276's advice.

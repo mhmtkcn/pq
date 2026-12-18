@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weekly monitoring · PQ Ready</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z' fill='%230f2a4a'/%3E%3Cpath d='M10.5 11 16 16.5 21.5 11M16 16.5 18.8 22' stroke='%2314b8b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16.5' r='2.6' fill='%2314b8b8'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!--head-->
 <link rel="stylesheet" href="/style.css">
 <script src="/i18n.js"></script>
 </head>
@@ -33,11 +32,10 @@
     <span id="ver" class="ver"></span>
   </footer>
 </div>
+<script src="/site.js"></script>
 <script>
-fetch("/api/version").then(r => r.json()).then(v => { const e = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); document.querySelector("#ver").innerHTML = `${window.t("Version")} <a href="${e(v.source)}" rel="noopener">${e(v.version)}${v.commit ? " · " + e(v.commit.slice(0, 7)) : ""}</a>`; }).catch(() => {});
 // The email links open this page; the change happens only on a click, so a
 // mail scanner that opens links doesn't confirm or stop anything.
-const $ = s => document.querySelector(s);
 const q = new URLSearchParams(location.search);
 const action = q.get("confirm") ? "confirm" : q.get("stop") ? "stop" : "";
 const token = q.get(action) || "";

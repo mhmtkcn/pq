@@ -1,0 +1,45 @@
+# PQ Ready
+
+> PQ Ready is a free, open-source checker that tells you how much of a domain's encrypted traffic is protected against quantum computers. Enter a domain and in about 30 seconds it returns a readiness score from 0 to 100, a verdict and prioritised fixes. Canonical URL: https://pq.akcin.net/
+
+The name is short for post-quantum ready: PQ is the usual abbreviation for post-quantum cryptography, and "ready" is the question the tool answers.
+
+## Why it matters
+
+Encrypted traffic can be recorded today and decrypted once a large enough quantum computer exists ("harvest now, decrypt later"). The defence is post-quantum key exchange with ML-KEM (NIST FIPS 203), normally as the hybrid X25519MLKEM768 in TLS 1.3. Post-quantum certificates and DNSSEC are not deployable yet, so they are shown but do not affect the verdict.
+
+## What it checks
+
+- Website: whether the server accepts and prefers X25519MLKEM768, on up to 8 IPv4 and IPv6 addresses, and over HTTP/3 (QUIC)
+- Subdomains found in public Certificate Transparency logs
+- Email: STARTTLS on MX hosts, MTA-STS, DANE
+- Third parties the homepage loads
+- TLS 1.0/1.1, RSA key exchange, key reuse, HSTS, ML-KEM-1024 for CNSA 2.0
+- Certificate chain, CAA, HTTPS records, Encrypted Client Hello, DNSSEC
+- Optional: SSH, mail-client ports, LDAPS, RDP, SIP, XMPP, MQTT, NTS time servers, DNS resolvers
+
+A verdict covers only what can be seen from outside. It is not a certification or legal advice.
+
+## Pages
+
+- [Free assessment](https://pq.akcin.net/): check a domain
+- [Why it matters](https://pq.akcin.net/why.html): the risk in plain words, and what is assessed
+- [Methodology and FAQ](https://pq.akcin.net/about.html): tests, score weights, glossary, data handling
+- [Leaderboard](https://pq.akcin.net/leaderboard.html): a weekly scan of popular sites, banks and governments
+- [Compare](https://pq.akcin.net/compare.html): up to four domains side by side
+
+Pages are in English by default. Add ?lang=pt, ?lang=es, ?lang=tr or ?lang=fr for Portuguese (Brazil), Spanish, Turkish or French.
+
+## Automation
+
+New checks on this site need a small proof of work and are rate limited, so for scripts and CI run the checker yourself: `pq check example.com` prints a report, or JSON, CSV, Markdown and a CycloneDX CBOM. Instructions are in the [source repository](https://github.com/mhmtkcn/pq) (Go, Apache 2.0). The weekly scan is available as JSON at https://pq.akcin.net/api/leaderboard
+
+## Data credits
+
+- Certificate Transparency names: [crt.sh](https://crt.sh) and [Cert Spotter](https://sslmate.com/certspotter/)
+- Site popularity: the [Tranco](https://tranco-list.eu) research list
+- DNSSEC-validating lookups: Google Public DNS and Quad9
+
+## Author
+
+Built by [Mehmet Akcin](https://mehmet.akcin.net/).

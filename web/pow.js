@@ -35,8 +35,9 @@ async function solvePow(challenge, bits){
 
 
 // pqCheck runs /api/check with these query parameters, solving the puzzle
-// if the server asks for one. onNote gets progress text.
-async function pqCheck(q, onNote){
+// if the server asks for one. onNote gets progress text; onSolved is called
+// when the puzzle is done and the check itself starts.
+async function pqCheck(q, onNote, onSolved){
   let res = await fetch("/api/check?" + q);
   let j = await res.json();
   // The puzzle gets harder as a visitor runs more checks, so an answer can
@@ -46,6 +47,7 @@ async function pqCheck(q, onNote){
     onNote && onNote("Running a short calculation to limit automated requests…");
     q.set("challenge", j.challenge);
     q.set("nonce", await solvePow(j.challenge, j.bits));
+    onSolved && onSolved();
     res = await fetch("/api/check?" + q);
     j = await res.json();
   }
