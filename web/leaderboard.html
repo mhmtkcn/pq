@@ -148,7 +148,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   if (pr && [...$("#reg").options].some(o => o.value === pr.toUpperCase())) $("#reg").value = pr.toUpperCase();
   $("#more").addEventListener("click", () => { shown += 200; rows(); });
   rows();
-}).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(e.message || t("Couldn't load the leaderboard."))}</p>`; });
+}).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(t(e.message || "Couldn't load the leaderboard."))}</p>`; });
 </script>
 </body>
 </html>

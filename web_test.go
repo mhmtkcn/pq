@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -56,6 +57,53 @@ func TestLanguageFiles(t *testing.T) {
 		}
 	}
 }
+
+// Every piece of text on the pages has a translation, so changing the
+// English without updating web/lang fails here instead of leaving English
+// on the other language versions.
+func TestPagesTranslated(t *testing.T) {
+	have := langFile(t, "pt")
+	norm := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	code := regexp.MustCompile(`(?s)<script\b.*?</script>|<style\b.*?</style>|<svg\b.*?</svg>`)
+	word := regexp.MustCompile(`[a-z]{3}`)
+	domain := regexp.MustCompile(`^[a-z.]+\.com$`) // example buttons
+	call := regexp.MustCompile(`[^\w.$]t\("((?:[^"\\]|\\.)*)"`)
+	label := regexp.MustCompile(`aria-label="([^"$]*)"`)
+	for p, b := range loadSite(mustSub(t)).files {
+		if !strings.HasSuffix(p, ".html") {
+			continue
+		}
+		for _, m := range call.FindAllStringSubmatch(string(b), -1) {
+			var s string
+			if json.Unmarshal([]byte(`"`+m[1]+`"`), &s) == nil && have[norm(s)] == "" {
+				t.Errorf("%s: script text %q is not translated", p, s)
+			}
+		}
+		page := string(b[strings.Index(string(b), "<body"):])
+		page = code.ReplaceAllString(page, "")
+		for _, m := range label.FindAllStringSubmatch(page, -1) {
+			if have[norm(m[1])] == "" {
+				t.Errorf("%s: label %q is not translated", p, m[1])
+			}
+		}
+		for _, tag := range strings.Fields("h1 h2 h3 p li dt dd summary td th button span a") {
+			for _, m := range regexp.MustCompile(`(?s)<`+tag+`(?:\s[^>]*)?>(.*?)</`+tag+`>`).FindAllStringSubmatch(page, -1) {
+				if have[norm(m[1])] != "" { // translated whole, links inside included
+					page = strings.Replace(page, m[0], "", 1)
+					continue
+				}
+				for _, part := range tagRe.Split(m[1], -1) {
+					if part = norm(part); word.MatchString(part) && !domain.MatchString(part) && !names[part] && have[part] == "" {
+						t.Errorf("%s: %q is not translated", p, part)
+					}
+				}
+			}
+		}
+	}
+}
+
+// names are the same in every language.
+var names = map[string]bool{"PQ Ready": true, "Mehmet Akcin": true, "Apache 2.0": true, "GitHub": true, "Tranco": true}
 
 // Pages link versioned assets that browsers may keep; pages themselves are
 // revalidated.
