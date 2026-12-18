@@ -218,7 +218,8 @@ func serverHelloGroup(b []byte) (group uint16, hrr, ok bool, err error) {
 
 // quicGroup sends a QUIC v1 ClientHello offering the given groups (nil =
 // Go's defaults, like a browser) and returns the group the server picked.
-func (c *Checker) quicGroup(ctx context.Context, host, port string, groups []tls.CurveID) (tls.CurveID, error) {
+func (c *Checker) quicGroup(ctx context.Context, host, port string, groups []tls.CurveID) (_ tls.CurveID, err error) {
+	defer guard(&err)
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	dcid, scid := make([]byte, 8), make([]byte, 8)
@@ -302,7 +303,10 @@ func (c *Checker) quicGroup(ctx context.Context, host, port string, groups []tls
 				break
 			}
 			sl := int(d[off])
-			newSCID := d[off+1 : min(len(d), off+1+sl)]
+			if off+1+sl > len(d) {
+				break
+			}
+			newSCID := d[off+1 : off+1+sl]
 			off += 1 + sl
 			typ := (d[0] >> 4) & 3
 			if typ == 3 { // Retry: send again with its token, once
@@ -320,7 +324,7 @@ func (c *Checker) quicGroup(ctx context.Context, host, port string, groups []tls
 			}
 			if typ == 0 { // Initial has a token field
 				tl, k, ok := readVarint(d[off:])
-				if !ok {
+				if !ok || tl > uint64(len(d)-off-k) {
 					break
 				}
 				off += k + int(tl)

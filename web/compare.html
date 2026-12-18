@@ -75,14 +75,14 @@ const ROWS = [
   ["HTTP/3 (QUIC)", r => { const v = fact(r, "HTTP/3 (QUIC)"); return v ? [v.startsWith("X25519MLKEM768") ? "Post-quantum" : v.split(":")[0], v.startsWith("X25519MLKEM768") ? "good" : "mid", null] : ["Not advertised", "", null]; }],
   ["Subdomains", r => frac(sec(r, "subdomains"))],
   ["Email key exchange", r => frac(sec(r, "mail"))],
-  ["Email downgrade protection", r => { const f = (sec(r, "mail")?.items || []).find(i => i.flag); return f ? [f.status === "ready" ? "On" : f.status === "partial" ? "Partial" : f.status === "error" ? "Unverified" : "Off", f.status === "ready" ? "good" : f.status === "error" ? "" : "bad", null] : ["—", "", null]; }],
+  ["Email downgrade protection", r => { const f = (sec(r, "mail")?.items || []).find(i => i.flag); return f ? [f.status === "ready" ? "On" : f.status === "partial" ? "Partial" : f.status === "error" ? "Couldn't check" : "Off", f.status === "ready" ? "good" : f.status === "error" ? "" : "bad", null] : ["—", "", null]; }],
   ["TLS 1.0/1.1", r => { const v = fact(r, "Old TLS (1.0/1.1)"); return [v || "—", v === "Refused" ? "good" : v === "Accepted" ? "bad" : "", null]; }],
   ["RSA key exchange", r => { const v = fact(r, "RSA key exchange (TLS 1.2)") || "—"; return [v.split(" (")[0], v === "Refused" ? "good" : v.startsWith("Accepted") ? "bad" : "", null]; }],
   ["HSTS", r => { const v = fact(r, "HSTS"); return [v || "—", v === "Not set" ? "bad" : "", null]; }],
   ["ML-KEM-1024 (CNSA 2.0)", r => { const v = fact(r, "CNSA 2.0 (ML-KEM-1024)") || "—"; return [v, "", null]; }],
-  ["DNSSEC", r => { const s = sec(r, "dns"); return s?.status === "waiting" ? ["Signed", "good", null] : ["Not signed", "bad", null]; }],
-  ["CAA", r => { const i = (sec(r, "agility")?.items || [])[0]; return i ? [i.status === "ready" ? "Published" : "Not published", i.status === "ready" ? "good" : "bad", null] : ["—", "", null]; }],
-  ["Encrypted Client Hello", r => { const i = (sec(r, "agility")?.items || [])[2]; return i ? [i.status === "ready" ? "Advertised" : "No", i.status === "ready" ? "good" : "", null] : ["—", "", null]; }],
+  ["DNSSEC", r => { const s = sec(r, "dns"); return !s ? ["—", "", null] : s.status === "waiting" ? ["Signed", "good", null] : s.status === "error" ? ["Couldn't check", "", null] : ["Not signed", "bad", null]; }],
+  ["CAA", r => { const i = (sec(r, "agility")?.items || [])[0]; return !i ? ["—", "", null] : i.status === "error" ? ["Couldn't check", "", null] : [i.status === "ready" ? "Published" : "Not published", i.status === "ready" ? "good" : "bad", null]; }],
+  ["Encrypted Client Hello", r => { const i = (sec(r, "agility")?.items || [])[2]; return !i ? ["—", "", null] : i.status === "error" ? ["Couldn't check", "", null] : [i.status === "ready" ? "Advertised" : "No", i.status === "ready" ? "good" : "", null]; }],
   ["Top fix", r => [r.actions && r.actions[0] ? (r.actions[0].points > 0 ? `+${Math.round(r.actions[0].points)}: ` : "") + (r.actions[0].title || r.actions[0].text.split(". ")[0] + ".") : "Nothing to fix", "", null]],
 ];
 
@@ -115,7 +115,7 @@ async function compare(list){
     document.title = reps.map(r => `${r.domain} ${r.score.incomplete ? t("Incomplete") : r.score.value}`).join(" vs ") + " · PQ Ready";
   } catch (e) {
     $("#st").textContent = "";
-    $("#err").textContent = e.message; $("#err").hidden = false;
+    $("#err").textContent = t(e.message); $("#err").hidden = false;
   } finally { $("#go").disabled = false; }
 }
 

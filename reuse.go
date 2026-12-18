@@ -79,7 +79,8 @@ func (h *hsReader) next() (byte, []byte, error) {
 // serverShare13 reads a TLS 1.3 ServerHello and returns the server's
 // X25519 public key. It returns nil without error when the server answered
 // with TLS 1.2 or asked for a different group.
-func serverShare13(r io.Reader) ([]byte, error) {
+func serverShare13(r io.Reader) (_ []byte, err error) {
+	defer guard(&err)
 	h := &hsReader{r: r}
 	typ, p, err := h.next()
 	if err != nil {
@@ -161,7 +162,8 @@ func clientHello12(serverName string) []byte {
 
 // serverShare12 reads up to the ServerKeyExchange and returns the curve name
 // and the server's ephemeral public key. nil means no ECDHE key was sent.
-func serverShare12(r io.Reader) (string, []byte, error) {
+func serverShare12(r io.Reader) (_ string, _ []byte, err error) {
+	defer guard(&err)
 	h := &hsReader{r: r}
 	for i := 0; i < 6; i++ {
 		typ, p, err := h.next()

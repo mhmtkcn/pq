@@ -320,6 +320,7 @@ func rollup(items []Item) string {
 type tlsProbe struct {
 	pq       bool
 	pqErr    error
+	altPQ    tls.CurveID          // a NIST-curve hybrid accepted when X25519MLKEM768 is not
 	classic  *tls.ConnectionState // browser-like handshake
 	classErr error
 	banner   string // SMTP greeting, for STARTTLS probes
@@ -334,7 +335,7 @@ func (p tlsProbe) preferred() bool {
 func (p tlsProbe) supported() bool { return p.pq || p.preferred() }
 
 func (p tlsProbe) cacheable() bool {
-	return p.classErr == nil && (p.supported() || refusedByServer(p.pqErr))
+	return p.classErr == nil && (p.supported() || p.altPQ != 0 || refusedByServer(p.pqErr))
 }
 
 // handshake opens a fresh connection (plain TLS, or SMTP STARTTLS) and
@@ -414,17 +415,38 @@ func (c *Checker) probeOnce(ctx context.Context, host, port string, starttls boo
 	go func() {
 		defer wg.Done()
 		p.classic, p.banner, p.classErr = c.handshakeB(ctx, host, port, starttls, &tls.Config{
-			// Go's default groups, like a browser: X25519MLKEM768 and X25519
-			// key shares both sent. Which one the server picks shows whether
-			// real visitors get post-quantum protection.
+			// The groups browsers offer, with X25519MLKEM768 and X25519 key
+			// shares both sent. Which one the server picks shows whether
+			// real visitors get post-quantum protection. Listed explicitly
+			// so a newer Go's defaults can't change what we test.
 			ServerName:         host,
 			MinVersion:         tls.VersionTLS10,
+			CurvePreferences:   browserGroups,
 			InsecureSkipVerify: true, // validity is checked separately below
 		})
 	}()
 	wg.Wait()
+	// No X25519MLKEM768: see whether the server accepts one of the
+	// NIST-curve hybrids instead, so it isn't reported as classical only.
+	if !p.supported() && refusedByServer(p.pqErr) && p.classic != nil && p.classic.Version >= tls.VersionTLS13 {
+		if st, _, err := c.handshakeB(ctx, host, port, starttls, &tls.Config{
+			ServerName:         host,
+			MinVersion:         tls.VersionTLS13,
+			CurvePreferences:   nistHybrids,
+			InsecureSkipVerify: true,
+		}); err == nil {
+			p.altPQ = st.CurveID
+		}
+	}
 	return p
 }
+
+// browserGroups is what Chrome and Firefox offer; nistHybrids are the
+// other hybrid groups some servers (often for compliance) enable instead.
+var (
+	browserGroups = []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}
+	nistHybrids   = []tls.CurveID{tls.CurveID(grpSecP256r1MLKEM768), tls.CurveID(grpSecP384r1MLKEM1024)}
+)
 
 func tlsVersion(v uint16) string {
 	switch v {
@@ -535,6 +557,11 @@ func tlsItem(target, host string, p tlsProbe) Item {
 		it.Status = StPartial
 		it.Facts["Key exchange"] = "Supports X25519MLKEM768, but chose " + groupName(p.classic.CurveID) + " when offered both"
 		it.Summary = "Supports post-quantum key exchange, but picks a classical group when a browser offers both, so most visitors don't get it."
+	} else if p.altPQ != 0 {
+		it.Status = StPartial
+		name := groupName(p.altPQ)
+		it.Facts["Key exchange"] = name + " (hybrid post-quantum), but not X25519MLKEM768"
+		it.Summary = "Supports post-quantum key exchange with " + name + ", but not X25519MLKEM768, which is what a browser offers, so most visitors don't get it."
 	} else {
 		it.Status = StNotReady
 		it.Facts["Key exchange"] = "Classical only"

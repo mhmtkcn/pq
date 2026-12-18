@@ -173,3 +173,24 @@ func TestServerIsPostQuantum(t *testing.T) {
 		t.Fatalf("our own server is not post-quantum: %s", it.Summary)
 	}
 }
+
+// A server that only enables a NIST-curve hybrid is partly ready, not
+// classical only.
+func TestNISTHybridOnly(t *testing.T) {
+	for _, g := range []tls.CurveID{tls.CurveID(grpSecP256r1MLKEM768), tls.CurveID(grpSecP384r1MLKEM1024)} {
+		s := httptest.NewUnstartedServer(http.NotFoundHandler())
+		s.TLS = &tls.Config{CurvePreferences: []tls.CurveID{g, tls.X25519}}
+		s.StartTLS()
+		h, p, _ := net.SplitHostPort(s.Listener.Addr().String())
+		pr := NewChecker(false).probe(context.Background(), h, p, false)
+		it := tlsItem("x:443", h, pr)
+		s.Close()
+		if it.Status != StPartial || !onlyNISTHybrid(&it) {
+			t.Errorf("%s: got %s %q / %q", groupName(g), it.Status, it.Facts["Key exchange"], it.Summary)
+		}
+		webFix(&it, nil, false, pr.preferred(), pr.supported())
+		if !strings.Contains(strings.Join(it.Fix, " "), "Add X25519MLKEM768 to the server") {
+			t.Errorf("%s: fix %q", groupName(g), it.Fix)
+		}
+	}
+}

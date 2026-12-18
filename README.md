@@ -24,7 +24,7 @@ certificate authorities issue post-quantum certificates).
 
 | Check | How | Counts toward verdict |
 |---|---|---|
-| Website | TLS to `domain:443` and `www.domain:443` like a browser (post-quantum and classical offered together), plus one handshake offering **only** `X25519MLKEM768`. Supported but not chosen = partly ready | Yes |
+| Website | TLS to `domain:443` and `www.domain:443` like a browser (post-quantum and classical offered together), plus one handshake offering **only** `X25519MLKEM768`. Supported but not chosen = partly ready. A server that refuses it but accepts `SecP256r1MLKEM768` or `SecP384r1MLKEM1024` is also partly ready, since browsers don't offer those | Yes |
 | Website extras | ML-KEM-1024 for CNSA 2.0 (pure and P-384 hybrid), TLS 1.0/1.1, HSTS, server software and CDN | Shown, with fixes |
 | Sampled addresses | Each A/AAAA address (IPv4 and IPv6, up to 8) is offered only `X25519MLKEM768`. A test cannot identify all backends behind a load balancer | Yes (downgrades Ready to Partly ready) |
 | RSA key exchange | TLS 1.2 `TLS_RSA_WITH_*` suites have no forward secrecy: whoever later breaks the certificate's RSA key decrypts every recorded session | Warning, with fix |
@@ -32,7 +32,7 @@ certificate authorities issue post-quantum certificates).
 | HTTP/3 (QUIC) | A real QUIC v1 handshake to the port in `Alt-Svc`, built in-house (RFC 9001 Initial packets, Go's TLS for the ClientHello), reading which group the server picks. CDNs often run a different TLS stack for QUIC | Yes (classical over QUIC downgrades Ready to Partly ready) |
 | Certificate chain | One local verification path or, on failure, the certificates sent by the server: key types, weak links (RSA under 2048 bits, SHA-1), ML-DSA/SLH-DSA/composite signatures, and lifetime against the CA/Browser Forum limits (100 days from March 2027, 47 days from March 2029) | Shown, with fixes |
 | Third parties | Outside hosts the homepage HTML loads (scripts first, then frames, styles, images), up to 8, same post-quantum test | No (other companies run them) |
-| Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); up to 10 live ones, login/API/VPN/mail first. Names that no longer resolve or don't answer on 443 are shown as "Not reachable — skipped" and left out of the score | Yes (on by default) |
+| Subdomains | Names from Certificate Transparency logs (crt.sh, Cert Spotter fallback); the first 40 names are resolved in parallel and up to 10 live ones tested, login/API/VPN/mail first. Names that no longer resolve or don't answer on 443 are shown as "Not reachable — skipped" and left out of the score | Yes (on by default) |
 | Email | STARTTLS on port 25 for up to 3 MX hosts, same tests | Yes |
 | Email downgrade protection | MTA-STS policy mode, TLS-RPT, and DNSSEC-validated DANE TLSA; when the mail servers publish no TLSA records (as with most hosted providers) the advice is MTA-STS, starting in testing mode | Shown as a flag on the email card, not as a server |
 | DNS | DNSSEC at the enclosing zone: algorithms, chain of trust, smallest RSA key, SHA-1 algorithms, NSEC3 iterations | No (no PQ DNSSEC algorithm exists yet) |
@@ -364,7 +364,7 @@ Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
 - **Outbound port 25 must be open** for the email check. AWS, GCP, Azure and
   most home ISPs block it.
-- Needs Go 1.25 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated).
+- Needs Go 1.25 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated). `go.mod` pins the build toolchain to Go 1.27.5 for its security fixes; with `GOTOOLCHAIN=auto` (the default) an older Go downloads it.
 - The subdomain check reads https://crt.sh and https://api.certspotter.com, so the server needs outbound HTTPS to them.
 - DNSSEC lookups go to Google (8.8.8.8) and Quad9 (9.9.9.9).
 - Every outbound connection is refused if it resolves to a private or reserved
@@ -379,7 +379,7 @@ go test ./...
 The tests start local TLS, SMTP and SSH servers with and without ML-KEM
 support, including one that supports it but prefers classical, and check that
 each one is classified correctly. They check the hand-built ClientHello against
-Go's TLS 1.3 server, fuzz the ServerHello parser, and check the fix advice. They also check that the checker's own
+Go's TLS 1.3 server, fuzz the ServerHello parser and every parser that reads bytes from a tested server (`go test -fuzz FuzzParsers`), replay replies that once crashed the checker, and check the fix advice. They also check that the checker's own
 HTTPS server accepts post-quantum key exchange.
 
 ## License

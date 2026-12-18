@@ -25,7 +25,8 @@ type httpsRecord struct {
 }
 
 // parseHTTPSRR reads the RDATA of an HTTPS record (RFC 9460).
-func parseHTTPSRR(d []byte) (httpsRecord, bool) {
+func parseHTTPSRR(d []byte) (_ httpsRecord, _ bool) {
+	defer guard(nil)
 	var r httpsRecord
 	if len(d) < 3 {
 		return r, false
@@ -77,6 +78,7 @@ func parseHTTPSRR(d []byte) (httpsRecord, bool) {
 
 // parseCAA returns the tag and value of a CAA record (RFC 8659).
 func parseCAA(d []byte) (tag, value string, ok bool) {
+	defer guard(nil)
 	if len(d) < 2 {
 		return "", "", false
 	}
@@ -94,6 +96,9 @@ func caaFor(ctx context.Context, name string) (string, []string, []string, error
 	for i := 0; i < len(labels)-1; i++ {
 		z := strings.Join(labels[i:], ".")
 		r, err := queryRRs(ctx, z, typeCAA)
+		if err == nil {
+			err = lookupErr(r)
+		}
 		if err != nil {
 			return "", nil, nil, err
 		}
@@ -129,6 +134,9 @@ func caaFor(ctx context.Context, name string) (string, []string, []string, error
 
 func httpsRecords(ctx context.Context, name string) ([]httpsRecord, error) {
 	r, err := queryRRs(ctx, name, typeHTTPS)
+	if err == nil {
+		err = lookupErr(r)
+	}
 	if err != nil {
 		return nil, err
 	}

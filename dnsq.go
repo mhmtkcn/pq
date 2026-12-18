@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strings"
@@ -75,7 +76,8 @@ func skipName(msg []byte, off int) (int, error) {
 	}
 }
 
-func parseDNSKEY(msg []byte, id uint16) (dnskeyResult, bool, error) {
+func parseDNSKEY(msg []byte, id uint16) (_ dnskeyResult, _ bool, err error) {
+	defer guard(&err)
 	var r dnskeyResult
 	if len(msg) < 12 || binary.BigEndian.Uint16(msg) != id {
 		return r, false, errors.New("bad response")
@@ -96,7 +98,6 @@ func parseDNSKEY(msg []byte, id uint16) (dnskeyResult, bool, error) {
 	qd := int(binary.BigEndian.Uint16(msg[4:]))
 	an := int(binary.BigEndian.Uint16(msg[6:]))
 	off := 12
-	var err error
 	for i := 0; i < qd; i++ {
 		if off, err = skipName(msg, off); err != nil {
 			return r, false, err
@@ -201,7 +202,8 @@ type rrResult struct {
 }
 
 // parseRRs returns the answer records of a response, for any type.
-func parseRRs(msg []byte, id uint16) (rrResult, bool, error) {
+func parseRRs(msg []byte, id uint16) (_ rrResult, _ bool, err error) {
+	defer guard(&err)
 	var r rrResult
 	if len(msg) < 12 || binary.BigEndian.Uint16(msg) != id {
 		return r, false, errors.New("bad response")
@@ -215,7 +217,6 @@ func parseRRs(msg []byte, id uint16) (rrResult, bool, error) {
 	qd := int(binary.BigEndian.Uint16(msg[4:]))
 	an := int(binary.BigEndian.Uint16(msg[6:]))
 	off := 12
-	var err error
 	for i := 0; i < qd; i++ {
 		if off, err = skipName(msg, off); err != nil {
 			return r, false, err
@@ -241,9 +242,12 @@ func parseRRs(msg []byte, id uint16) (rrResult, bool, error) {
 	return r, false, nil
 }
 
-// queryRRs asks a public validating resolver for name/qtype.
+// queryRRs asks a public validating resolver for name/qtype. A SERVFAIL or
+// REFUSED answer is retried on the next resolver; if they all fail that way
+// the last answer is returned with its rcode, for the caller to judge.
 func queryRRs(ctx context.Context, name string, qtype uint16) (rrResult, error) {
 	var lastErr error
+	var failed *rrResult
 	for _, srv := range resolvers {
 		q, id, err := buildQuery(name, qtype)
 		if err != nil {
@@ -264,13 +268,41 @@ func queryRRs(ctx context.Context, name string, qtype uint16) (rrResult, error) 
 			lastErr = err
 			continue
 		}
+		if r.rcode == rcodeServFail || r.rcode == rcodeRefused {
+			failed = &r
+			continue
+		}
 		return r, nil
+	}
+	if failed != nil {
+		return *failed, nil
 	}
 	return rrResult{}, lastErr
 }
 
+const (
+	rcodeServFail = 2
+	rcodeNXDomain = 3
+	rcodeRefused  = 5
+)
+
+// lookupErr turns a failed answer into an error. NXDOMAIN is not one: the
+// name simply has no records.
+func lookupErr(r rrResult) error {
+	switch r.rcode {
+	case 0, rcodeNXDomain:
+		return nil
+	case rcodeServFail:
+		return errors.New("the DNS server failed to answer (SERVFAIL), which often means broken DNSSEC")
+	case rcodeRefused:
+		return errors.New("the DNS server refused the query")
+	}
+	return fmt.Errorf("the DNS server returned error code %d", r.rcode)
+}
+
 // rsaBits returns the modulus size of an RSA DNSKEY public key (RFC 3110).
 func rsaBits(key []byte) int {
+	defer guard(nil)
 	if len(key) < 1 {
 		return 0
 	}
@@ -283,10 +315,10 @@ func rsaBits(key []byte) int {
 		el = int(binary.BigEndian.Uint16(key[1:]))
 		off = 3
 	}
-	mod := key[off+el:]
-	if off+el > len(key) || len(mod) == 0 {
+	if off+el >= len(key) {
 		return 0
 	}
+	mod := key[off+el:]
 	for len(mod) > 0 && mod[0] == 0 {
 		mod = mod[1:]
 	}

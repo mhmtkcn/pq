@@ -84,8 +84,18 @@ func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
 
 // ---------------- fix steps ----------------
 
+// onlyNISTHybrid reports whether tlsItem found a NIST-curve hybrid group
+// but no X25519MLKEM768.
+func onlyNISTHybrid(it *Item) bool {
+	return strings.HasSuffix(it.Facts["Key exchange"], "but not X25519MLKEM768")
+}
+
 func webFix(it *Item, info *httpInfo, versionLow, preferred, supported bool) {
 	if supported && preferred {
+		return
+	}
+	if onlyNISTHybrid(it) {
+		it.Fix = append(it.Fix, "The server accepts a NIST-curve hybrid group but not X25519MLKEM768, the one browsers offer. Add X25519MLKEM768 to the server's key-exchange groups and put it first.")
 		return
 	}
 	if versionLow {
@@ -121,6 +131,10 @@ func webFix(it *Item, info *httpInfo, versionLow, preferred, supported bool) {
 
 func mailFix(it *Item, mxHost, banner string, supported, preferred bool) {
 	if supported && preferred {
+		return
+	}
+	if onlyNISTHybrid(it) {
+		it.Fix = append(it.Fix, "The mail server accepts a NIST-curve hybrid group but not X25519MLKEM768, the one other mail servers and email apps offer. Add X25519MLKEM768 to its key-exchange groups and put it first.")
 		return
 	}
 	if supported && !preferred {
@@ -237,7 +251,7 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 		}
 	}
 	low := p.classic != nil && p.classic.Version < tls.VersionTLS13
-	if p.classErr == nil && !(it.Status == StPartial && !p.supported()) {
+	if p.classErr == nil && !(it.Status == StPartial && !p.supported() && !onlyNISTHybrid(it)) {
 		webFix(it, info, low, p.preferred(), p.supported())
 	}
 	if rsaErr == nil {
@@ -400,6 +414,9 @@ func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 
 const maxSubdomains = 10
 
+// maxSubdomainLookups caps how many names from the logs we resolve to find them.
+const maxSubdomainLookups = 40
+
 func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 	s := Section{
 		ID:    "subdomains",
@@ -415,17 +432,33 @@ func (c *Checker) checkSubdomains(ctx context.Context, domain string) Section {
 	// Certificate logs keep every name forever, so retired hosts show up.
 	// Names that no longer resolve or answer are listed as skipped and
 	// left out of the score: retiring a host is a fix in itself.
+	// Resolve a bounded number of names in parallel, then keep the first
+	// live ones in the original order (sensitive-looking names first).
+	names = names[:min(len(names), maxSubdomainLookups)]
+	type lookup struct {
+		live, gone bool
+	}
+	res := make([]lookup, len(names))
+	var lwg sync.WaitGroup
+	lsem := make(chan struct{}, 8)
+	for i, n := range names {
+		lwg.Add(1)
+		go func(i int, n string) {
+			defer lwg.Done()
+			lsem <- struct{}{}
+			defer func() { <-lsem }()
+			lctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			addrs, err := c.resolver.LookupHost(lctx, n)
+			res[i] = lookup{live: err == nil && len(addrs) > 0, gone: err == nil && len(addrs) == 0 || notFound(err)}
+		}(i, n)
+	}
+	lwg.Wait()
 	var live, gone []string
-	for _, n := range names {
-		if len(live) >= maxSubdomains {
-			break
-		}
-		lctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		addrs, err := c.resolver.LookupHost(lctx, n)
-		cancel()
-		if err == nil && len(addrs) > 0 {
+	for i, n := range names {
+		if res[i].live && len(live) < maxSubdomains {
 			live = append(live, n)
-		} else if len(gone) < 5 && (err == nil || notFound(err)) {
+		} else if res[i].gone && len(gone) < 5 && len(live) < maxSubdomains {
 			gone = append(gone, n)
 		}
 	}

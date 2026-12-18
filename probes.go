@@ -113,7 +113,8 @@ var errAlert = errors.New("server refused the group")
 
 // parseServerHello reads the server's first handshake message and returns
 // the group a HelloRetryRequest (or ServerHello) selected.
-func parseServerHello(r io.Reader) (uint16, error) {
+func parseServerHello(r io.Reader) (_ uint16, err error) {
+	defer guard(&err)
 	var hdr [5]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
 		return 0, err
@@ -256,7 +257,8 @@ type sshInfo struct {
 
 // sshKex reads the server's identification line and KEXINIT. It sends our
 // own identification but never completes a key exchange.
-func (c *Checker) sshKex(ctx context.Context, host, port string) (*sshInfo, error) {
+func (c *Checker) sshKex(ctx context.Context, host, port string) (_ *sshInfo, err error) {
+	defer guard(&err)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	conn, err := c.dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))

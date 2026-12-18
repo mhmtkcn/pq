@@ -27,7 +27,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -107,31 +106,6 @@ func optionsFrom(q url.Values) (Options, string) {
 
 func cacheKey(d string, o Options) string {
 	return fmt.Sprintf("%s|%v|%v|%s|%s|%v", d, o.Subdomains, o.Extended, o.NTSHost, o.Resolver, o.SkipThirdParty)
-}
-
-type cacheEntry struct {
-	r   *Report
-	exp time.Time
-}
-
-type cache struct {
-	mu sync.Mutex
-	m  map[string]cacheEntry
-}
-
-func (c *cache) get(k string) *Report {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if e, ok := c.m[k]; ok && time.Now().Before(e.exp) {
-		return e.r
-	}
-	return nil
-}
-
-func (c *cache) put(k string, r *Report, ttl time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.m[k] = cacheEntry{r, time.Now().Add(ttl)}
 }
 
 func clientIP(r *http.Request, trustProxy bool) string {
@@ -224,7 +198,7 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
-	cch := &cache{m: map[string]cacheEntry{}}
+	cch := newMemo() // latest standard report per domain, for badges and share images
 	var hist *history
 	if *dataDir != "" {
 		h, err := openHistory(*dataDir)
@@ -288,8 +262,8 @@ func main() {
 	}
 	// lastReport is the latest standard check of a domain, if any.
 	lastReport := func(d string) *Report {
-		if rep := cch.get(d); rep != nil {
-			return rep
+		if v, _, ok := cch.get(d); ok {
+			return v.(*Report)
 		}
 		if v, _, ok := reports.get(cacheKey(d, Options{Subdomains: true})); ok {
 			return v.(*Report)
@@ -329,7 +303,7 @@ func main() {
 		}
 		rep := checker.Check(ctx, d, Options{Subdomains: true})
 		if rep.cacheable() {
-			cch.put(d, rep, 24*time.Hour)
+			cch.put(d, rep, 24*time.Hour, 0)
 			hist.add(d, rep)
 		}
 		return rep
@@ -461,6 +435,7 @@ func main() {
 			w.Write(touchIcon)
 		})
 	}
+	ogCards := newMemo()
 	// GET /og/example.com.png: the share card for a domain's latest
 	// standard result (or the generic card). Never starts a check.
 	mux.HandleFunc("GET /og/{file}", func(w http.ResponseWriter, r *http.Request) {
@@ -470,9 +445,18 @@ func main() {
 		if d, ok := normalizeDomain(name); ok && name != "site" && name != "leaderboard" {
 			rep = lastReport(d)
 		}
+		// Drawing a card takes ~40ms of CPU, so keep each one for the life
+		// of its report rather than redrawing it on every request.
+		key := host + "|generic"
+		if rep != nil {
+			key = fmt.Sprintf("%s|%s|%d", host, rep.Domain, rep.CheckedAt.UnixNano())
+		}
+		png := ogCards.do(key, 15*time.Minute, 0, func() (any, bool) {
+			return ogImage(rep, host), true
+		}).([]byte)
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "max-age=900")
-		w.Write(ogImage(rep, host))
+		w.Write(png)
 	})
 
 	mux.HandleFunc("GET /api/check", func(w http.ResponseWriter, r *http.Request) {
@@ -546,7 +530,7 @@ func main() {
 			counter.add(d)
 			keep := rep.cacheable()
 			if keep && opt == (Options{Subdomains: true}) {
-				cch.put(d, rep, 24*time.Hour)
+				cch.put(d, rep, 24*time.Hour, 0)
 				hist.add(d, rep)
 			}
 			return rep, keep
@@ -656,7 +640,7 @@ func main() {
 		Addr:              *addr,
 		Handler:           securityHeaders(mux, useTLS),
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      70 * time.Second,
+		WriteTimeout:      90 * time.Second, // up to 20s waiting for a slot + 55s check, with room to spare
 	}
 	if !useTLS {
 		log.Printf("pq listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
