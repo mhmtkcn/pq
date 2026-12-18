@@ -76,10 +76,11 @@ func (m *memo) put(key string, v any, ttl, staleFor time.Duration) {
 // ask at the same time). f's second result says whether to cache the value;
 // errors usually shouldn't be, so the next caller tries again.
 func (m *memo) do(key string, ttl, staleFor time.Duration, f func() (any, bool)) any {
-	if v, _, ok := m.get(key); ok {
-		return v
-	}
 	m.mu.Lock()
+	if e, ok := m.m[key]; ok && time.Now().Before(e.expires) {
+		m.mu.Unlock()
+		return e.v
+	}
 	if c, ok := m.calls[key]; ok {
 		m.mu.Unlock()
 		<-c.done
