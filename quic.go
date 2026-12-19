@@ -431,6 +431,13 @@ func quicFrames(p []byte, crypto map[uint64][]byte) error {
 				return errors.New("conflicting CRYPTO data")
 			}
 			if len(frag) > len(prev) {
+				held := len(frag)
+				for _, part := range crypto {
+					held += len(part)
+				}
+				if held > maxQUICHello {
+					return errTooLong
+				}
 				crypto[off] = append([]byte(nil), frag...)
 			}
 			p = p[n1+n2+int(l):]

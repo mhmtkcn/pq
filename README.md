@@ -307,6 +307,7 @@ Flags for `serve`:
 - `-rate` checks per client IP per minute (default 6)
 - `-trust-proxy` read the client IP from `X-Forwarded-For` (only behind your own proxy)
 - `-allow-private` let it test private/loopback addresses (testing only)
+- `-trusted-nets` networks, separated by commas, whose firewalls trust this server (see [Abuse protection](#abuse-protection))
 - `-data DIR` keep score history (`history.jsonl`) and serve the leaderboard from here
 - `-public-url` the address pages are shared from, for share-card links (default: from the request)
 
@@ -349,6 +350,12 @@ are always free; the limits below apply only to new scans.
 - **Proof of work.** A single-use puzzle (`-pow-bits`, default 18)
   adds computation per request. Automation can solve it too. Keep
   visitor and target limits enabled.
+- **The server's own network.** A checker often sits inside a firewall, so
+  it can reach ports the public can't. On the server itself, and on the
+  networks in `-trusted-nets`, only ports 443 and 25 are tested. The
+  command-line tool has no such limit.
+- **Replies from tested servers** are read up to a fixed size, and long text
+  is shortened before it is kept.
 - Private and reserved addresses are never contacted, nothing logs in or
   sends mail, and network errors are retried at most once.
 
@@ -373,11 +380,15 @@ Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
 - **Outbound port 25 must be open** for the email check. AWS, GCP, Azure and
   most home ISPs block it.
-- Needs Go 1.25 or newer (`X25519MLKEM768` arrived in 1.24; 1.25 reports which group was negotiated). `go.mod` pins the build toolchain to Go 1.27.5 for its security fixes; with `GOTOOLCHAIN=auto` (the default) an older Go downloads it.
+- Needs Go 1.26 or newer. `go.mod` pins the build toolchain to Go 1.27.5 for its security fixes; with `GOTOOLCHAIN=auto` (the default) an older Go downloads it.
 - The subdomain check reads https://crt.sh and https://api.certspotter.com, so the server needs outbound HTTPS to them.
 - DNSSEC lookups go to Google (8.8.8.8) and Quad9 (9.9.9.9).
 - Every outbound connection is refused if it resolves to a private or reserved
-  address, so the tool can't be pointed at your internal network.
+  address, so the tool can't be pointed at your internal network. If your
+  firewalls let this server into networks with public addresses, list those
+  in `-trusted-nets`.
+- `deploy/pq-ready.service` caps the service's memory, so a problem in the
+  checker can't take down anything else on the machine.
 
 ## Tests
 
@@ -388,7 +399,7 @@ go test ./...
 The tests start local TLS, SMTP and SSH servers with and without ML-KEM
 support, including one that supports it but prefers classical, and check that
 each one is classified correctly. They check the hand-built ClientHello against
-Go's TLS 1.3 server, fuzz the ServerHello parser and every parser that reads bytes from a tested server (`go test -fuzz FuzzParsers`), replay replies that once crashed the checker, and check the fix advice. They also check that the checker's own
+Go's TLS 1.3 server, fuzz the ServerHello parser and every parser that reads bytes from a tested server (`go test -fuzz FuzzParsers`), replay replies that once crashed the checker, send it endless and oversized replies, and check the fix advice. They also check that the checker's own
 HTTPS server accepts post-quantum key exchange.
 
 ## License

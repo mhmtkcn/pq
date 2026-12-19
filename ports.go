@@ -10,6 +10,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -59,15 +60,15 @@ func rdpNegotiate(conn net.Conn) error {
 	return nil
 }
 
-func (c *Checker) portOpen(ctx context.Context, host, port string) bool {
+func (c *Checker) portOpen(ctx context.Context, host, port string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	conn, err := c.dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
-		return false
+		return false, err
 	}
 	conn.Close()
-	return true
+	return true, nil
 }
 
 // checkOtherPorts tests the common TLS service ports on the domain, but only
@@ -84,12 +85,16 @@ func (c *Checker) checkOtherPorts(ctx context.Context, domain string) Section {
 		return s
 	}
 	items := make([]*Item, len(extraPorts))
+	var guarded atomic.Bool
 	var wg sync.WaitGroup
 	for i, e := range extraPorts {
 		wg.Add(1)
 		go func(i int, port, label string) {
 			defer wg.Done()
-			if !c.portOpen(ctx, domain, port) {
+			if open, err := c.portOpen(ctx, domain, port); !open {
+				if errors.Is(err, errGuarded) {
+					guarded.Store(true)
+				}
 				return
 			}
 			p := c.probe(ctx, domain, port, false)
@@ -112,6 +117,9 @@ func (c *Checker) checkOtherPorts(ctx context.Context, domain string) Section {
 	if len(s.Items) == 0 {
 		s.Status = StNA
 		s.Items = []Item{{Target: domain, Status: StNA, Summary: "None of the common TLS service ports are open on this name."}}
+		if guarded.Load() {
+			s.Items[0].Summary = friendlyErr(errGuarded)
+		}
 		return s
 	}
 	s.Status = rollup(s.Items)

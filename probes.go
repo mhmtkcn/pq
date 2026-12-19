@@ -204,29 +204,28 @@ func (c *Checker) groupAccepted(ctx context.Context, host, port string, group ui
 // ---------------- line protocols before TLS ----------------
 
 func readSMTP(br *bufio.Reader) (string, error) {
-	var last string
-	for {
-		line, err := br.ReadString('\n')
+	for range maxReplyLines {
+		line, err := readLine(br)
 		if err != nil {
 			return "", err
 		}
-		last = line
 		if len(line) < 4 || line[3] != '-' {
-			return last, nil
+			return line, nil
 		}
 	}
+	return "", errTooLong
 }
 
 // smtpStartTLS takes a fresh SMTP connection up to the point where the
 // server expects a TLS ClientHello. It returns the greeting banner.
 func smtpStartTLS(conn net.Conn) (string, error) {
-	br := bufio.NewReader(conn)
+	br := bufio.NewReaderSize(conn, maxLine)
 	banner, err := readSMTP(br)
 	if err != nil {
 		return "", err
 	}
 	if !strings.HasPrefix(banner, "220") {
-		return banner, fmt.Errorf("unexpected greeting: %s", strings.TrimSpace(banner))
+		return banner, fmt.Errorf("unexpected greeting: %s", clip(strings.TrimSpace(banner), maxFact))
 	}
 	fmt.Fprintf(conn, "EHLO pq.check\r\n")
 	if _, err := readSMTP(br); err != nil {
@@ -269,11 +268,11 @@ func (c *Checker) sshKex(ctx context.Context, host, port string) (_ *sshInfo, er
 	if dl, ok := ctx.Deadline(); ok {
 		conn.SetDeadline(dl)
 	}
-	br := bufio.NewReader(conn)
+	br := bufio.NewReaderSize(conn, maxLine)
 	fmt.Fprintf(conn, "SSH-2.0-pq\r\n")
 	var banner string
 	for i := 0; i < 20; i++ { // servers may send other lines first (RFC 4253, 4.2)
-		line, err := br.ReadString('\n')
+		line, err := readLine(br)
 		if err != nil {
 			return nil, err
 		}

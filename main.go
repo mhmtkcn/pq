@@ -140,6 +140,7 @@ func main() {
 	maxConc := flag.Int("max-concurrent", 6, "checks that may run at the same time")
 	powBits := flag.Int("pow-bits", 18, "proof-of-work difficulty for new checks from the website (0 turns it off)")
 	allowPrivate := flag.Bool("allow-private", false, "allow checking private/loopback addresses (testing only)")
+	trustedNets := flag.String("trusted-nets", "", "networks (comma-separated) whose firewalls trust this server; like on this server itself, only ports 443 and 25 are tested there")
 	certFile := flag.String("tls-cert", "", "certificate file (full chain); enables post-quantum HTTPS")
 	keyFile := flag.String("tls-key", "", "private key file for -tls-cert")
 	httpRedirect := flag.String("http-redirect", "", "also listen on this address (e.g. :80) and redirect to HTTPS")
@@ -150,10 +151,14 @@ func main() {
 	smtpFrom := flag.String("smtp-from", "", "sender, e.g. \"PQ Ready <alerts@example.com>\"")
 	corsOrigin := flag.String("cors-origin", "", "let a page on this origin (e.g. https://mehmet.akcin.net) call the API")
 	flag.Parse()
+	nets, err := parseNets(*trustedNets)
+	if err != nil {
+		log.Fatalf("-trusted-nets: %v", err)
+	}
 
 	s, err := newServer(serverConfig{
 		trustProxy: *trustProxy, perMin: *perMin, perHour: *perHour, targetHourly: *targetHourly, targetRate: *targetRate,
-		perVisitor: *perVisitor, maxConc: *maxConc, powBits: *powBits, allowPrivate: *allowPrivate,
+		perVisitor: *perVisitor, maxConc: *maxConc, powBits: *powBits, allowPrivate: *allowPrivate, trustedNets: nets,
 		publicURL: *publicURL, dataDir: *dataDir, corsOrigin: *corsOrigin,
 		mailer: Mailer{Host: *smtpHost, User: *smtpUser, Pass: os.Getenv("PQ_SMTP_PASSWORD"), From: *smtpFrom},
 	})
@@ -172,7 +177,7 @@ func main() {
 	useTLS := *certFile != ""
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           securityHeaders(s.routes(), useTLS),
+		Handler:           securityHeaders(s.routes(), s.pages.scripts, useTLS),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      90 * time.Second, // up to 20s waiting for a slot + 55s check, with room to spare
 	}
@@ -195,8 +200,11 @@ func main() {
 	log.Fatal(srv.ListenAndServeTLS("", ""))
 }
 
-func securityHeaders(h http.Handler, https bool) http.Handler {
-	const csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+// securityHeaders sets the headers every reply carries. scripts are the hashes
+// of the pages' own inline scripts: the browser runs those and our script
+// files, and nothing else that might end up in a page.
+func securityHeaders(h http.Handler, scripts string, https bool) http.Handler {
+	csp := "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" + scripts + "; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if https {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

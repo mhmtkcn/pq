@@ -6,12 +6,14 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"io/fs"
 	"log"
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -25,7 +27,9 @@ type site struct {
 	files map[string][]byte            // by URL path, e.g. "/style.css"
 	tr    map[string]map[string]string // page translations by language
 	ver   string
-	base  func(*http.Request) string // the address the site is shared from
+	// scripts are the CSP hashes of every inline script, each after a space
+	scripts string
+	base    func(*http.Request) string // the address the site is shared from
 }
 
 func loadSite(fsys fs.FS) *site {
@@ -52,6 +56,7 @@ func loadSite(fsys fs.FS) *site {
 			s.files[p] = b
 		}
 	}
+	s.scripts = scriptHashes(s.files)
 	for _, lang := range languages[1:] {
 		m, err := parseLangFile(s.files["/lang/"+lang+".js"])
 		if err != nil {
@@ -60,6 +65,25 @@ func loadSite(fsys fs.FS) *site {
 		s.tr[lang] = m
 	}
 	return s
+}
+
+var inlineScript = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
+
+// scriptHashes lists the inline scripts of all pages the way a
+// Content-Security-Policy names them.
+func scriptHashes(files map[string][]byte) string {
+	var out []string
+	for p, b := range files {
+		if !strings.HasSuffix(p, ".html") {
+			continue
+		}
+		for _, m := range inlineScript.FindAllSubmatch(b, -1) {
+			sum := sha256.Sum256(m[1])
+			out = append(out, " 'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(slices.Compact(out), "")
 }
 
 // pageLang is the page language a request asks for; English by default.

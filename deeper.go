@@ -259,7 +259,7 @@ func (c *Checker) fetchHomepage(ctx context.Context, domain string) (string, str
 	tr := &http.Transport{
 		DialContext:       c.dialer.DialContext,
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true}, // reading HTML only
-		DisableKeepAlives: true,
+		DisableKeepAlives: true, MaxResponseHeaderBytes: maxHeaders,
 	}
 	cl := &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		h := req.URL.Hostname()

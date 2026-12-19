@@ -259,7 +259,7 @@ func (c *Checker) sectorOf(ctx context.Context, domain string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	tr := &http.Transport{DialContext: c.dialer.DialContext, TLSClientConfig: &tls.Config{}, DisableKeepAlives: true}
+	tr := &http.Transport{DialContext: c.dialer.DialContext, TLSClientConfig: &tls.Config{}, DisableKeepAlives: true, MaxResponseHeaderBytes: maxHeaders}
 	cl := &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 3 {
 			return http.ErrUseLastResponse

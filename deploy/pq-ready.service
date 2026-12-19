@@ -3,6 +3,8 @@
 # data folder, and the binary is root-owned so the service cannot change it.
 # Install: useradd --system --no-create-home --shell /usr/sbin/nologin pqready
 #          install -m 0755 pq /usr/local/bin/pq
+# If firewalls elsewhere trust this server's address, add those networks with
+# -trusted-nets.
 
 [Unit]
 Description=PQ Ready - post-quantum readiness checker (github.com/mhmtkcn/pq)
@@ -14,6 +16,11 @@ User=pqready
 Group=pqready
 ExecStart=/usr/local/bin/pq serve -listen 127.0.0.1:8080 -trust-proxy -public-url https://pq.akcin.net -data /var/lib/pqready
 Restart=on-failure
+# Normal use is about 20 MB. Go frees memory harder as it nears the first
+# number; past the second only this service is stopped and restarted.
+Environment=GOMEMLIMIT=1500MiB
+MemoryMax=2G
+MemorySwapMax=0
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"sort"
 	"strings"
 	"sync"
@@ -87,6 +88,7 @@ type Checker struct {
 	resolver *net.Resolver
 	cache    *memo // endpoint results and CT name lists, shared by all checks
 	dest     *destLimiter
+	guard    *netGuard // nil: no extra port limits (the CLI)
 	// CTWait is how long a check waits for the certificate logs before
 	// going on without subdomains (the lookup still finishes in the
 	// background). The website keeps it short; the CLI waits them out.
@@ -101,15 +103,16 @@ func NewChecker(blockPrivate bool) *Checker {
 	// internal addresses can't be used to probe our own network, and no
 	// destination gets more than its share of connections (see LimitTargets).
 	c.dialer = &net.Dialer{Timeout: 8 * time.Second, Control: func(network, address string, _ syscall.RawConn) error {
-		host, _, err := net.SplitHostPort(address)
+		host, port, err := net.SplitHostPort(address)
 		if err != nil {
 			return err
 		}
-		if blockPrivate {
-			ip := net.ParseIP(host)
-			if ip == nil || !publicIP(ip) {
-				return errBlocked
-			}
+		ip, err := netip.ParseAddr(host)
+		if err != nil || blockPrivate && !publicAddr(ip) {
+			return errBlocked
+		}
+		if !c.guard.allow(ip, port) {
+			return errGuarded
 		}
 		if !c.dest.allow(host) {
 			return errTargetBusy
@@ -117,21 +120,6 @@ func NewChecker(blockPrivate bool) *Checker {
 		return nil
 	}}
 	return c
-}
-
-func publicIP(ip net.IP) bool {
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsInterfaceLocalMulticast() {
-		return false
-	}
-	// Carrier-grade NAT 100.64.0.0/10 and benchmarking 198.18.0.0/15.
-	for _, c := range []string{"100.64.0.0/10", "198.18.0.0/15", "192.0.0.0/24", "240.0.0.0/4"} {
-		_, n, _ := net.ParseCIDR(c)
-		if n.Contains(ip) {
-			return false
-		}
-	}
-	return true
 }
 
 // Check runs every probe for the domain in parallel and assembles the report.
@@ -195,6 +183,7 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	if nst.ID != "" {
 		rep.Sections = append(rep.Sections, nst)
 	}
+	clipSections(rep.Sections)
 	rep.Overall, rep.Headline = verdict(counted...)
 	for _, it := range mail.Items {
 		if it.Target == "Downgrade protection" && it.Status != StReady {
@@ -483,6 +472,8 @@ func friendlyErr(err error) string {
 		return "Skipped: this server was already tested many times in the last minute, and we limit how hard we knock."
 	case errors.Is(err, errBlocked):
 		return "Points to a private or reserved address, so we didn't test it."
+	case errors.Is(err, errGuarded):
+		return "Not tested: on this network we only test the web and mail ports."
 	case errors.Is(err, errNoStartTLS):
 		return "The mail server doesn't offer STARTTLS, so mail to it travels unencrypted."
 	case errors.As(err, &ne) && ne.Timeout():
@@ -508,6 +499,8 @@ func tlsItem(target, host string, p tlsProbe) Item {
 		it.Summary = friendlyErr(p.classErr)
 		if errors.Is(p.classErr, errNoStartTLS) {
 			it.Status = StNotReady
+		} else if errors.Is(p.classErr, errGuarded) {
+			it.Status = StSkipped
 		}
 		return it
 	}

@@ -46,12 +46,13 @@ h2.s{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--br
 </style>
 </head>
 <body>
-<div class="bar0"><a class="btn" href="/" id="back">← Back to the full results</a><button class="btn primary" type="button" onclick="print()">Save as PDF / Print</button></div>
+<div class="bar0"><a class="btn" href="/" id="back">← Back to the full results</a><button class="btn primary" type="button" id="print">Save as PDF / Print</button></div>
 <main class="page" id="page"><p class="loading" id="msg">Loading the report…</p></main>
 <p class="ver pagever" id="ver"></p>
 <script src="/site.js"></script>
 <script src="/pow.js"></script>
 <script>
+$("#print").onclick = () => print();
 const txt = s => esc(String(s ?? "").replace(/`/g, ""));
 const first = t => String(t).split(/(?<=\.)\s/)[0];
 const tr = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? [t(v[0]), v[1]] : t(v)]));

@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -46,7 +47,7 @@ func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
 	tr := &http.Transport{
 		DialContext:       c.dialer.DialContext,
 		TLSClientConfig:   &tls.Config{ServerName: host, InsecureSkipVerify: true}, // headers only
-		DisableKeepAlives: true,
+		DisableKeepAlives: true, MaxResponseHeaderBytes: maxHeaders,
 	}
 	cl := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+host+"/", nil)
@@ -58,7 +59,7 @@ func (c *Checker) httpFacts(ctx context.Context, host string) *httpInfo {
 	io.CopyN(io.Discard, resp.Body, 64<<10)
 	resp.Body.Close()
 	h := resp.Header
-	info := &httpInfo{hsts: h.Get("Strict-Transport-Security"), server: h.Get("Server"), altSvc: h.Get("Alt-Svc")}
+	info := &httpInfo{hsts: h.Get("Strict-Transport-Security"), server: clip(h.Get("Server"), maxFact), altSvc: h.Get("Alt-Svc")}
 	sv := strings.ToLower(info.server)
 	switch {
 	case h.Get("Cf-Ray") != "" || sv == "cloudflare":
@@ -237,7 +238,7 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 			if !hstsEnabled(info.hsts) {
 				it.Fix = append(it.Fix, "Send a Strict-Transport-Security header with a positive max-age.")
 			}
-			it.Facts["HSTS"] = info.hsts
+			it.Facts["HSTS"] = clip(info.hsts, maxFact)
 		} else {
 			it.Facts["HSTS"] = "Not set"
 			it.Fix = append(it.Fix, "Send a Strict-Transport-Security header so browsers never fall back to plain HTTP.")
@@ -408,7 +409,13 @@ func ctNames(ctx context.Context, domain string) ([]string, string, error) {
 		}
 		return names[i] < names[j]
 	})
-	return names, got.src, nil
+	// Only the first names are ever looked at. Copy them, so that keeping
+	// them for days doesn't keep the whole reply in memory.
+	names = names[:min(len(names), maxSubdomainLookups)]
+	for i, n := range names {
+		names[i] = strings.Clone(n)
+	}
+	return slices.Clip(slices.Clone(names)), got.src, nil
 }
 
 const maxSubdomains = 10
@@ -683,6 +690,9 @@ func (c *Checker) checkSSH(ctx context.Context, domain string) Section {
 	case err != nil:
 		it.Status = StNA
 		it.Summary = "No SSH server answered on port 22. " + friendlyErr(err)
+		if errors.Is(err, errGuarded) {
+			it.Summary = friendlyErr(err)
+		}
 	default:
 		it.Facts["Server"] = strings.TrimPrefix(info.banner, "SSH-2.0-")
 		if pq := containsFold(info.kex, sshPQKex...); pq != "" {
@@ -726,6 +736,9 @@ func (c *Checker) checkNSTransport(ctx context.Context, nsNames []string) Sectio
 			case err != nil:
 				it.Status = StNA
 				it.Summary = "Doesn't offer DNS over TLS."
+				if errors.Is(err, errGuarded) {
+					it.Summary = friendlyErr(err)
+				}
 			case st.CurveID == tls.X25519MLKEM768:
 				it.Status = StReady
 				it.Summary = "Offers DNS over TLS with post-quantum key exchange."
@@ -804,13 +817,16 @@ func (c *Checker) checkResolver(ctx context.Context, host string) Section {
 		if err != nil {
 			dot.Status = StNA
 			dot.Summary = "No DNS over TLS on port 853."
+			if errors.Is(err, errGuarded) {
+				dot.Summary = friendlyErr(err)
+			}
 		}
 	}()
 	go func() {
 		defer wg.Done()
 		q, _, _ := buildQuery("example.com", 1)
 		binary.BigEndian.PutUint16(q, 0)
-		tr := &http.Transport{DialContext: c.dialer.DialContext, ForceAttemptHTTP2: true,
+		tr := &http.Transport{DialContext: c.dialer.DialContext, ForceAttemptHTTP2: true, MaxResponseHeaderBytes: maxHeaders,
 			TLSClientConfig: &tls.Config{ServerName: host, InsecureSkipVerify: true}}
 		cl := &http.Client{Transport: tr, Timeout: 10 * time.Second}
 		req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+host+"/dns-query?dns="+base64.RawURLEncoding.EncodeToString(q), nil)

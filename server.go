@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"net/netip"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ type serverConfig struct {
 	maxConc      int
 	powBits      int
 	allowPrivate bool
+	trustedNets  []netip.Prefix // networks whose firewalls trust this server
 	publicURL    string
 	dataDir      string
 	corsOrigin   string
@@ -85,6 +87,9 @@ func newServer(cfg serverConfig) (*server, error) {
 	}
 	s.checker.CTWait = 6 * time.Second // visitors are waiting; see Checker.CTWait
 	s.checker.LimitTargets(cfg.targetRate)
+	if !cfg.allowPrivate {
+		s.checker.GuardNetworks(cfg.trustedNets)
+	}
 	s.pages.base = s.base
 	if cfg.powBits > 0 {
 		s.pow = newPowIssuer(min(cfg.powBits, powMaxBits))

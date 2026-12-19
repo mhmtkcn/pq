@@ -114,7 +114,7 @@ const (
 // transient reports network failures worth one retry: timeouts and resets,
 // not a server that answered and refused.
 func transient(err error) bool {
-	if err == nil || errors.Is(err, errBlocked) || errors.Is(err, errNoStartTLS) || errors.Is(err, errTargetBusy) {
+	if err == nil || errors.Is(err, errBlocked) || errors.Is(err, errGuarded) || errors.Is(err, errNoStartTLS) || errors.Is(err, errTargetBusy) {
 		return false
 	}
 	var ne net.Error
