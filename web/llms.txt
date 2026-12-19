@@ -42,4 +42,4 @@ New checks on this site need a small proof of work and are rate limited, so for 
 
 ## Author
 
-Built by [Mehmet Akcin](https://mehmet.akcin.net/).
+Built by [Mehmet Akcin](https://mehmet.akcin.net/). [Project overview](https://mehmet.akcin.net/tools/pq/).
