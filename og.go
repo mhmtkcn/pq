@@ -167,53 +167,60 @@ func ogImage(r *Report, host string) []byte {
 	return buf.Bytes()
 }
 
-// iconPNG is the shield logo as a size x size PNG: the favicon for browsers
-// and crawlers that ask for /favicon.ico, and (on a white background, which
-// iOS expects) the home-screen icon.
+// iconPNG is the PQ Ready logo as a size x size PNG: the favicon for browsers
+// and crawlers that ask for /favicon.ico, and (full-bleed, which iOS rounds
+// itself) the home-screen icon. It mirrors web/icon.svg: a p and a q sharing
+// one bowl, with a teal dot in the counter.
 func iconPNG(size int, background bool) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	if background {
-		fillRect(img, 0, 0, size, size, color.RGBA{255, 255, 255, 255})
-	}
-	k := float64(size) / 64
+	k := float64(size) / 256
 	navy := color.RGBA{15, 42, 74, 255}
+	white := color.RGBA{255, 255, 255, 255}
 	teal := color.RGBA{20, 184, 184, 255}
-	in := func(x, y float64) bool { // in 64-unit space: flat top, curved point at the bottom
-		if y < 4 || y > 60 || x < 8 || x > 56 {
-			return false
-		}
-		if y < 34 {
+	tile := func(x, y float64) bool { // 256-unit space; rounded corners unless full-bleed
+		if background {
 			return true
 		}
-		half := 24 * math.Sqrt(math.Max(0, 1-math.Pow((y-34)/26, 2)))
-		return math.Abs(x-32) <= half
+		cx, cy := math.Min(math.Max(x, 56), 200), math.Min(math.Max(y, 56), 200)
+		return math.Hypot(x-cx, y-cy) <= 56
+	}
+	glyph := func(x, y float64) bool {
+		d := math.Hypot(x-128, y-100)
+		if d >= 30 && d <= 60 {
+			return true
+		}
+		return y >= 40 && y <= 216 && ((x >= 68 && x <= 98) || (x >= 158 && x <= 188))
 	}
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
-			n := 0
+			var n, w, t int
 			for sy := 0; sy < 4; sy++ {
 				for sx := 0; sx < 4; sx++ {
-					if in((float64(x)+(float64(sx)+.5)/4)/k, (float64(y)+(float64(sy)+.5)/4)/k) {
-						n++
+					px, py := (float64(x)+(float64(sx)+.5)/4)/k, (float64(y)+(float64(sy)+.5)/4)/k
+					if !tile(px, py) {
+						continue
+					}
+					n++
+					switch {
+					case math.Hypot(px-128, py-100) <= 14:
+						t++
+					case glyph(px, py):
+						w++
 					}
 				}
 			}
-			if n > 0 {
-				img.SetRGBA(x, y, blend(img.RGBAAt(x, y), navy, float64(n)/16))
+			if n == 0 {
+				continue
 			}
+			c := color.RGBA{}
+			c = blend(c, navy, 1)
+			c = blend(c, white, float64(w)/float64(n))
+			c = blend(c, teal, float64(t)/float64(n))
+			a := float64(n) / 16 // image.RGBA is premultiplied
+			c = color.RGBA{uint8(float64(c.R) * a), uint8(float64(c.G) * a), uint8(float64(c.B) * a), uint8(255 * a)}
+			img.SetRGBA(x, y, c)
 		}
 	}
-	w := int(math.Max(2, 2*k))
-	line := func(x0, y0, x1, y1 float64) {
-		for t := 0.0; t <= 1; t += 0.005 {
-			cx, cy := (x0+(x1-x0)*t)*k, (y0+(y1-y0)*t)*k
-			fillRect(img, int(cx)-w, int(cy)-w, int(cx)+w, int(cy)+w, teal)
-		}
-	}
-	line(21, 22, 32, 33)
-	line(43, 22, 32, 33)
-	line(32, 33, 37.6, 44)
-	drawRing(img, 32*k, 33*k, 5*k, 5*k, 1, teal, teal)
 	var buf bytes.Buffer
 	png.Encode(&buf, img)
 	return buf.Bytes()
