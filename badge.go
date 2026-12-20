@@ -45,7 +45,7 @@ func badgeSVG(status string, score int, grade string) []byte {
 	}
 	return []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" role="img" aria-label="%s"><title>%s</title>`+
 		`<clipPath id="r"><rect width="%d" height="%d" rx="6"/></clipPath><g clip-path="url(#r)"><rect width="%d" height="%d" fill="#0f2a4a"/><rect x="%d" width="%d" height="%d" fill="%s"/></g>`+
-		`<path transform="translate(8 6) scale(.5)" d="M16 1.8 4 6.3v8.9c0 7.4 5.1 12.9 12 14.9 6.9-2 12-7.5 12-14.9V6.3z" fill="#fff"/><path d="m12.6 14.3 2.3 2.3 4.3-4.7" fill="none" stroke="#0f2a4a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`+
+		`<g transform="translate(8 6) scale(.0625)"><path fill="#fff" fill-rule="evenodd" d="M68 100a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z M98 100a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z"/><path fill="#fff" d="M68 40h30v176H68zM158 40h30v176h-30z"/><path fill="#14b8b8" d="M114 100a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z"/></g>`+
 		`%s<g fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="11.5"><text x="30" y="18" font-weight="bold" textLength="58">PQ Ready</text><text x="%d" y="18" textLength="%d">%s</text></g></svg>`,
 		w, h, label, label, w, h, lw, h, lw, w-lw, h, color, check, tx, tw, text))
 }
