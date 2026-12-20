@@ -39,7 +39,7 @@ table.lb td.sc b{font:800 var(--t-md) var(--sans)}
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="PQ Ready home">
-      <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="var(--ink)" fill-rule="evenodd" d="M66 104a62 62 0 1 0 124 0a62 62 0 1 0 -124 0Z M92 104a36 36 0 1 0 72 0a36 36 0 1 0 -72 0Z"/><path fill="var(--ink)" d="M66 42h24v172H66zM166 42h24v172h-24z"/><circle cx="128" cy="104" r="16" fill="var(--teal)"/></svg>
+      <svg viewBox="60 38 136 180" aria-hidden="true"><path fill="var(--ink)" fill-rule="evenodd" d="M66 104a62 62 0 1 0 124 0a62 62 0 1 0 -124 0Z M92 104a36 36 0 1 0 72 0a36 36 0 1 0 -72 0Z"/><path fill="var(--ink)" d="M66 42h24v172H66zM166 42h24v172h-24z"/><circle cx="128" cy="104" r="16" fill="var(--teal)"/></svg>
       <span>PQ Ready<small>Post-quantum readiness</small></span>
     </a>
     <nav aria-label="Main"><a href="/">Free assessment</a><a href="/why.html">Why it matters</a><a href="/compare.html">Compare</a><a href="/leaderboard.html" aria-current="page">Leaderboard</a><a href="/about.html">Methodology</a></nav>
@@ -47,7 +47,7 @@ table.lb td.sc b{font:800 var(--t-md) var(--sans)}
   <main id="main" tabindex="-1">
 
   <h1 style="margin:18px 0 4px">How post-quantum ready is the web?</h1>
-  <p class="lede" style="margin:0;text-align:left;max-width:70ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.</p>
+  <p class="lede" style="margin:0;text-align:left;max-width:62ch">Every week we run the standard check (website, email and DNS) on the most popular sites from the <a href="https://tranco-list.eu">Tranco</a> research ranking, plus the world's largest banks, crypto services, national governments and well-known organisations from many countries, a few at a time. Each business is listed once. Names without a website, such as CDN and API hosts, are left out.</p>
   <div id="body"><p class="status" style="color:var(--muted);margin-top:24px">Loading…</p></div>
 
   </main>
@@ -118,7 +118,7 @@ function regionTable(d){
 document.addEventListener("click", e => { const a = e.target.closest("[data-reg]"); if (!a) return; e.preventDefault(); $("#reg").value = a.dataset.reg; $("#sct").value = ""; shown = 100; rows(); $("#reg").scrollIntoView({behavior: "smooth", block: "center"}); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-sct]"); if (!a) return; e.preventDefault(); $("#sct").value = a.dataset.sct; shown = 100; rows(); $("#sct").scrollIntoView({behavior: "smooth", block: "center"}); });
 
-fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error)))).then(d => {
+fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(Object.assign(new Error(j.error), {empty: r.status === 404})))).then(d => {
   data = d;
   CN = Object.fromEntries((d.countries || []).map(c => [c.id, c.name]));
   const o = d.overall, n = d.tested;
@@ -148,7 +148,7 @@ fetch("/api/leaderboard" + (LANG === "en" ? "" : "?lang=" + LANG)).then(r => r.o
   if (pr && [...$("#reg").options].some(o => o.value === pr.toUpperCase())) $("#reg").value = pr.toUpperCase();
   $("#more").addEventListener("click", () => { shown += 200; rows(); });
   rows();
-}).catch(e => { $("#body").innerHTML = `<p class="err" style="margin:24px 0 0">${esc(t(e.message || "Couldn't load the leaderboard."))}</p>`; });
+}).catch(e => { $("#body").innerHTML = `<p class="err${e.empty ? " idle" : ""}" style="margin:24px 0 0">${esc(t(e.message || "Couldn't load the leaderboard."))}</p>`; });
 </script>
 </body>
 </html>
