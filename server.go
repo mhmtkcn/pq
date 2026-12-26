@@ -319,7 +319,11 @@ func (s *server) watchAction(w http.ResponseWriter, r *http.Request) {
 	case "stop":
 		d, err := s.watches.stop(in.Token)
 		if err != nil {
-			watchReply(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+			code := http.StatusNotFound
+			if errors.Is(err, errStopSave) {
+				code = http.StatusServiceUnavailable
+			}
+			watchReply(w, code, map[string]any{"error": err.Error()})
 			return
 		}
 		watchReply(w, http.StatusOK, map[string]any{"domain": d})

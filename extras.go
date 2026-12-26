@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
 )
 
 // Options choose the probes beyond the default web, email and DNS checks.
@@ -805,6 +808,39 @@ func (c *Checker) checkNTS(ctx context.Context, host string) Section {
 	return s
 }
 
+// DoH support is a property of the requested endpoint, not a redirect target.
+// Verify that the bounded response is a DNS reply to the actual question.
+func probeDoH(ctx context.Context, client *http.Client, endpoint string, query []byte) (*tls.ConnectionState, error) {
+	cl := *client
+	cl.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?dns="+base64.RawURLEncoding.EncodeToString(query), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/dns-message")
+	resp, err := cl.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || resp.StatusCode != http.StatusOK || media != "application/dns-message" {
+		return nil, fmt.Errorf("no DNS over HTTPS at /dns-query (HTTP %d)", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
+	if err != nil || len(body) > 65535 {
+		return nil, errors.New("invalid DoH response length")
+	}
+	var q, a dnsmessage.Message
+	if q.Unpack(query) != nil || a.Unpack(body) != nil || !a.Response || a.Truncated ||
+		a.ID != q.ID || len(q.Questions) != 1 || len(a.Questions) != 1 ||
+		!strings.EqualFold(a.Questions[0].Name.String(), q.Questions[0].Name.String()) ||
+		a.Questions[0].Type != q.Questions[0].Type || a.Questions[0].Class != q.Questions[0].Class {
+		return nil, errors.New("invalid or mismatched DoH response")
+	}
+	return resp.TLS, nil
+}
+
 func (c *Checker) checkResolver(ctx context.Context, host string) Section {
 	s := Section{ID: "resolver", Title: "DNS resolver (DoT, DoH)", Why: "Encrypted DNS hides which sites people visit. We test DNS over TLS on port 853 and DNS over HTTPS at /dns-query."}
 	var dot, doh Item
@@ -828,21 +864,9 @@ func (c *Checker) checkResolver(ctx context.Context, host string) Section {
 		binary.BigEndian.PutUint16(q, 0)
 		tr := &http.Transport{DialContext: c.dialer.DialContext, ForceAttemptHTTP2: true, MaxResponseHeaderBytes: maxHeaders,
 			TLSClientConfig: &tls.Config{ServerName: host, InsecureSkipVerify: true}}
+		defer tr.CloseIdleConnections()
 		cl := &http.Client{Transport: tr, Timeout: 10 * time.Second}
-		req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+host+"/dns-query?dns="+base64.RawURLEncoding.EncodeToString(q), nil)
-		req.Header.Set("Accept", "application/dns-message")
-		resp, err := cl.Do(req)
-		if err == nil {
-			io.CopyN(io.Discard, resp.Body, 64<<10)
-			resp.Body.Close()
-			if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/dns-message") {
-				err = fmt.Errorf("no DNS over HTTPS at /dns-query (HTTP %d)", resp.StatusCode)
-			}
-		}
-		var st *tls.ConnectionState
-		if err == nil {
-			st = resp.TLS
-		}
+		st, err := probeDoH(ctx, cl, "https://"+host+"/dns-query", q)
 		doh = kexItem("https://"+host+"/dns-query (DoH)", st, err, "Answers DNS over HTTPS")
 		if err != nil {
 			doh.Status = StNA
