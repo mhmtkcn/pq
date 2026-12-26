@@ -84,7 +84,7 @@ func TestUnsubscribeMustBePersisted(t *testing.T) {
 	if len(s.List) != 3 || s.List[1] != b || s.List[2] != c {
 		t.Fatal("failed save corrupted list")
 	}
-	if err := os.Remove(s.path+".tmp"); err != nil {
+	if err := os.Remove(s.path + ".tmp"); err != nil {
 		t.Fatal(err)
 	}
 	if d, err := s.stop(b.Token); err != nil || d != b.Domain {
