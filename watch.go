@@ -390,13 +390,23 @@ func (s *watchStore) confirm(token string, baseline *Report) (*Watch, error) {
 	return &cp, nil
 }
 
+var errStopSave = errors.New("Could not save unsubscribe. Please try again.")
+
 func (s *watchStore) stop(token string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, w := range s.List {
 		if w.Token == token && len(token) == 36 {
-			s.List = append(s.List[:i], s.List[i+1:]...)
-			s.saveLocked()
+			before := s.List
+			// Use a separate backing array so a failed save cannot overwrite
+			// the old list while removing a middle element.
+			next := make([]*Watch, 0, len(before)-1)
+			next = append(next, before[:i]...)
+			s.List = append(next, before[i+1:]...)
+			if err := s.saveLocked(); err != nil {
+				s.List = before
+				return "", errStopSave
+			}
 			return w.Domain, nil
 		}
 	}
