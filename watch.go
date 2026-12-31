@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"net"
 	"net/mail"
@@ -267,7 +268,17 @@ func openWatches(dir string, m *Mailer, public string) *watchStore {
 	}
 	s.path = filepath.Join(dir, "watches.json")
 	if b, err := os.ReadFile(s.path); err == nil {
-		json.Unmarshal(b, s)
+		if err := json.Unmarshal(b, s); err != nil {
+			// Saving would replace the subscribers with an empty list: keep
+			// the file for someone to repair.
+			s.List = nil
+			copyTo := fmt.Sprintf("%s.damaged-%d", s.path, time.Now().Unix())
+			log.Printf("watch: can't read %s (%v); keeping it as %s", s.path, err, copyTo)
+			if err := os.Rename(s.path, copyTo); err != nil {
+				log.Printf("watch: %v; monitoring is off", err)
+				s.path = ""
+			}
+		}
 	}
 	return s
 }

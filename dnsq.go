@@ -8,6 +8,7 @@ package main
 // in-house keeps the DNS parser independent of external DNS libraries.
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -130,6 +131,25 @@ func parseDNSKEY(msg []byte, id uint16) (_ dnskeyResult, _ bool, err error) {
 	return r, false, nil
 }
 
+// answersQuery says whether msg is a reply to query q: the same ID and, where
+// the server repeats it, the same question. A failed query may come back
+// without the question.
+func answersQuery(q, msg []byte) bool {
+	if len(msg) < 12 || len(q) < 12 || msg[0] != q[0] || msg[1] != q[1] || msg[2]&0x80 == 0 {
+		return false
+	}
+	if qd := binary.BigEndian.Uint16(msg[4:]); qd == 0 {
+		return msg[3]&0xF != 0
+	} else if qd != 1 {
+		return false
+	}
+	end, err := skipName(q, 12)
+	if err != nil || end+4 > len(q) || end+4 > len(msg) {
+		return false
+	}
+	return bytes.EqualFold(q[12:end], msg[12:end]) && bytes.Equal(q[end:end+4], msg[end:end+4])
+}
+
 func exchange(ctx context.Context, server string, q []byte, overTCP bool) ([]byte, error) {
 	d := net.Dialer{Timeout: 4 * time.Second}
 	network := "udp"
@@ -152,15 +172,24 @@ func exchange(ctx context.Context, server string, q []byte, overTCP bool) ([]byt
 			return nil, err
 		}
 		buf := make([]byte, binary.BigEndian.Uint16(lb[:]))
-		_, err = io.ReadFull(conn, buf)
+		if _, err = io.ReadFull(conn, buf); err == nil && !answersQuery(q, buf) {
+			err = errors.New("the DNS reply doesn't match the question")
+		}
 		return buf, err
 	}
 	if _, err := conn.Write(q); err != nil {
 		return nil, err
 	}
 	buf := make([]byte, 4096)
-	n, err := conn.Read(buf)
-	return buf[:n], err
+	for { // until the deadline: a forged reply must not hide the real one
+		n, err := conn.Read(buf)
+		if err != nil {
+			return nil, err
+		}
+		if answersQuery(q, buf[:n]) {
+			return buf[:n], nil
+		}
+	}
 }
 
 func queryDNSKEY(ctx context.Context, zone string) (dnskeyResult, error) {
