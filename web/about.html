@@ -58,11 +58,12 @@
     <h3>Owners and effort</h3>
     <p>Each fix names who usually does it (web team, email administrator, DNS administrator, or a supplier) and a typical effort. These are typical figures; your change process may add time.</p>
     <h3>Data-lifetime calculator</h3>
-    <p>Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. We default to 2035, the year NIST IR 8547 disallows classical key exchange, and let you pick earlier or later.</p>
+    <p>Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. The default 2033 is an illustrative scenario, not a prediction based on NIST deadlines; choose an earlier or later year.</p>
     <h3>Benchmark</h3>
     <p>Each week we check the most popular sites on the <a href="https://tranco-list.eu">Tranco</a> research list, plus industry samples and well-known organisations from many countries (see the <a href="/leaderboard.html">leaderboard</a>). Your score is placed among them, and by industry, region and country when there are enough sites.</p>
     <h3>Regulations and frameworks</h3>
-    <p>We relate findings to NIST IR 8547, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.</p>
+    <p><a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">The revised NIST schedule (30 December 2026)</a> deprecates smaller elliptic curves now, disallows new standalone use from 2028, deprecates other covered classical public-key algorithms from 2029 and generally plans to disallow them from 2033. The dates are standards guidance, not predictions or universal private-sector legal deadlines.</p>
+    <p>We relate findings to NIST transition schedule, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.</p>
 
     <h2>Glossary</h2>
     <dl class="gl">

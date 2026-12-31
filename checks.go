@@ -506,6 +506,9 @@ func tlsItem(target, host string, p tlsProbe) Item {
 	}
 	if p.classic != nil {
 		st := p.classic
+		if st.CurveID == tls.X25519 || st.CurveID == tls.CurveP256 {
+			it.Facts[nistDeprecatedECC] = "Standalone TLS group: " + groupName(st.CurveID)
+		}
 		it.Facts["TLS version"] = tlsVersion(st.Version)
 		it.Facts["Cipher"] = tls.CipherSuiteName(st.CipherSuite)
 		if len(st.PeerCertificates) > 0 {
@@ -781,6 +784,12 @@ func (c *Checker) checkDNS(ctx context.Context, domain string) (Section, []strin
 				n = fmt.Sprintf("algorithm %d", a)
 			}
 			names = append(names, n)
+			if a == 13 || a == 15 {
+				it.Facts[nistDeprecatedECC] = "DNSSEC algorithm: " + n
+			}
+			if a == 3 || a == 6 {
+				it.Facts[nistImmediate] = "DNSSEC algorithm: " + n
+			}
 		}
 		it.Status = StWaiting
 		it.Facts["DNSSEC"] = "Signed"

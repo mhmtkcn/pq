@@ -4,7 +4,9 @@
 package main
 
 import (
+	"crypto/dsa"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
@@ -134,6 +136,9 @@ func p256CAs(chain []*x509.Certificate) []string {
 // algorithms, whether any part is post-quantum, weak links, and lifetime.
 // browser says the chain is one browsers see (a website on port 443): only
 // those are affected by browser trust rules.
+const nistDeprecatedECC = "NIST deprecated elliptic curves"
+const nistImmediate = "US joint statement immediate mitigation"
+
 func chainFacts(it *Item, chain []*x509.Certificate, now time.Time, browser bool) {
 	if len(chain) == 0 {
 		return
@@ -145,6 +150,19 @@ func chainFacts(it *Item, chain []*x509.Certificate, now time.Time, browser bool
 			name = "leaf"
 		}
 		parts = append(parts, name+" ("+certKeyName(c)+")")
+		switch k := c.PublicKey.(type) {
+		case *ecdsa.PublicKey:
+			if k.Curve.Params().BitSize < 384 {
+				it.Facts[nistDeprecatedECC] = "Certificate key: " + certKeyName(c)
+			}
+		case ed25519.PublicKey:
+			it.Facts[nistDeprecatedECC] = "Certificate key: Ed25519"
+		case *dsa.PublicKey:
+			it.Facts[nistImmediate] = "DSA certificate key"
+		}
+		if c.SignatureAlgorithm == x509.DSAWithSHA1 || c.SignatureAlgorithm == x509.DSAWithSHA256 {
+			it.Facts[nistImmediate] = "DSA certificate signature"
+		}
 		if n, ok := pqSigName(sigOID(c.Raw)); ok {
 			pq = append(pq, n)
 		}

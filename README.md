@@ -97,9 +97,7 @@ for nginx, Caddy, HAProxy, Apache and Go (Postfix and Exim for mail; DNS
 records and the policy file for MTA-STS). Advice with nothing to do goes
 under "Worth knowing".
 
-The deadlines view lines each finding up against published dates: NIST IR
-8547 (quantum-vulnerable algorithms deprecated after 2030, disallowed after
-2035), the EU's coordinated PQC roadmap, NSA CNSA 2.0, the CA/Browser Forum
+The deadlines view lines each finding up against published dates: [NIST revised transition schedule](https://csrc.nist.gov/projects/crypto-transitions/timelines) (30 December 2026: smaller elliptic curves deprecated now, new standalone use disallowed from 2028; other covered algorithms deprecated from 2029 and generally planned to be disallowed from 2033), the EU's coordinated PQC roadmap, NSA CNSA 2.0, the CA/Browser Forum
 certificate lifetime limits, and RFC 8996 for TLS 1.0/1.1.
 
 `-format cbom` (and the CBOM button on a result) exports a Cryptography Bill
@@ -138,8 +136,7 @@ A+ from 95, A from 85, B from 70, C from 50, D from 30 and F below 30.
   from this sample alone. The check does not authenticate the MX RRset
   or match TLSA data to the SMTP certificate. An enforcing MTA-STS
   policy can independently qualify for policy credit.
-- [NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547) describes transition
-  timelines for covered algorithms. Check federal and sector-specific
+- The [NIST transition schedule](https://csrc.nist.gov/projects/crypto-transitions/timelines) supersedes IR 8547 dates. See the [US joint statement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/) for immediate mitigation priorities. Observed deprecated standalone TLS groups, certificate keys and DNSSEC algorithms trigger separate timeline findings; this is not an exhaustive inventory or a VPN/IKE/pairing-cryptography probe. Approved composite key establishment using ML-KEM is not flagged merely for containing a classical component. Scores are unchanged for historical comparability. Check federal and sector-specific
   requirements separately. Framework rows provide context for a sample
   of public services. They cannot establish organizational compliance.
 - The [CNSA 2.0 TLS profile draft](https://datatracker.ietf.org/doc/html/draft-becker-cnsa2-tls-profile-07)
@@ -176,7 +173,7 @@ Every report also carries a plain-language layer, shown on the website as **Exec
 - **Risk level** (low, moderate, high, critical), a one-line headline, and what's exposed in business terms.
 - **Owner and effort** on every fix (web team, email or DNS administrator, or the named supplier), and **Copy as ticket** for Jira or GitHub markdown.
 - **Suppliers**: the CDN, email provider, DNS host and third parties the domain depends on, with their readiness.
-- **Regulations and frameworks**: findings related to NIST IR 8547, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
+- **Regulations and frameworks**: findings related to the revised NIST transition schedule, the EU PQC roadmap, PCI DSS 4.0, DORA, NIS2 and CNSA 2.0. Guidance only, not legal advice.
 - **Benchmark** against the weekly leaderboard by industry, region and country: `GET /api/benchmark?score=N&sector=finance&region=BR`. `region` is a region (`NA`, `LATAM`, `EU`, `APAC`, `MEA`) or a country code; a country with fewer than 8 sites falls back to its region, and any other filter that small is dropped. Countries come from the domain (`.de`, `.co.uk`, `.gov`…) or from `countries.txt`, a list of well-known organisations per country that the weekly scan adds to the popular sites. The leaderboard page has the same breakdown by region and country. The scan also covers organisations picked by hand (`sectors.txt`): the world's largest banks, crypto services, national governments, insurers and hospitals. Each entry carries a best-guess `sector` and `country`, each business is listed once (`google.de`, `cloudflare.net` and `cloudflare-dns.com` fold into their `.com`), and the leaderboard table opens on the world's 30 most visited sites and apps (a hand-picked list, shown whatever they score) plus every bank, crypto service and government.
 - **Data-lifetime calculator** (Mosca's rule) and a printable **one-page report** at `/report.html?domain=…`.
 - A P-256 CA on a locally verified path prompts a review against the browser trust store.
