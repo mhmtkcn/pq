@@ -85,6 +85,7 @@ func newServer(cfg serverConfig) (*server, error) {
 		snaps:     openSnapshots(cfg.dataDir),
 		watches:   openWatches(cfg.dataDir, &cfg.mailer, cfg.publicURL),
 	}
+	s.ogCards.max = 500                // images, so larger than other entries
 	s.checker.CTWait = 6 * time.Second // visitors are waiting; see Checker.CTWait
 	s.checker.LimitTargets(cfg.targetRate)
 	if !cfg.allowPrivate {

@@ -182,6 +182,30 @@ var rsaKexSuites = []uint16{
 	tls.TLS_RSA_WITH_AES_128_CBC_SHA256, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA,
 }
 
+// anySuite is every suite Go can offer over TLS 1.2 and older that a real
+// server may still depend on: Go's current ones, then RSA key exchange. Go
+// leaves the latter out by default, and without them a server that knows
+// nothing else looks as if it refused the TLS version or failed.
+var anySuite = func() []uint16 {
+	var ids []uint16
+	for _, s := range tls.CipherSuites() {
+		ids = append(ids, s.ID)
+	}
+	return append(ids, rsaKexSuites...)
+}()
+
+// oldTLS tries TLS 1.0 and 1.1 only; a nil error means the server accepts them.
+func (c *Checker) oldTLS(ctx context.Context, host, port string) error {
+	_, err := c.handshake(ctx, host, port, false, &tls.Config{
+		ServerName:         host,
+		MinVersion:         tls.VersionTLS10,
+		MaxVersion:         tls.VersionTLS11,
+		CipherSuites:       anySuite,
+		InsecureSkipVerify: true,
+	})
+	return err
+}
+
 func (c *Checker) rsaKex(ctx context.Context, host, port string) (string, error) {
 	st, err := c.handshake(ctx, host, port, false, &tls.Config{
 		ServerName:         host,

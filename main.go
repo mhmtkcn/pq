@@ -103,8 +103,10 @@ func clientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
 		// Take the last hop: that is the address our own proxy saw. Earlier
 		// entries come from the client and can be forged to dodge limits.
-		if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
-			parts := strings.Split(xf, ",")
+		// Some proxies add their own header line after the client's, so read
+		// the last line, not the first.
+		if xf := r.Header.Values("X-Forwarded-For"); len(xf) > 0 && xf[len(xf)-1] != "" {
+			parts := strings.Split(xf[len(xf)-1], ",")
 			return visitorKey(strings.TrimSpace(parts[len(parts)-1]))
 		}
 	}
@@ -175,12 +177,7 @@ func main() {
 	go s.watches.run(s.recheck)
 
 	useTLS := *certFile != ""
-	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           securityHeaders(s.routes(), s.pages.scripts, useTLS),
-		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      90 * time.Second, // up to 20s waiting for a slot + 55s check, with room to spare
-	}
+	srv := newHTTPServer(*addr, securityHeaders(s.routes(), s.pages.scripts, useTLS))
 	if !useTLS {
 		log.Printf("pq listening on %s (plain HTTP; put a post-quantum TLS proxy in front, or use -tls-cert)", *addr)
 		log.Fatal(srv.ListenAndServe())
@@ -192,12 +189,26 @@ func main() {
 	srv.TLSConfig = serverTLSConfig(certs)
 	if *httpRedirect != "" {
 		go func() {
-			r := &http.Server{Addr: *httpRedirect, Handler: http.HandlerFunc(redirectToHTTPS), ReadHeaderTimeout: 5 * time.Second}
-			log.Fatal(r.ListenAndServe())
+			log.Fatal(newHTTPServer(*httpRedirect, http.HandlerFunc(redirectToHTTPS)).ListenAndServe())
 		}()
 	}
 	log.Printf("pq listening on %s (HTTPS, X25519MLKEM768 preferred)", *addr)
 	log.Fatal(srv.ListenAndServeTLS("", ""))
+}
+
+// newHTTPServer sets a limit on every phase of a connection, so clients that
+// connect and go quiet can't use up the server's file descriptors.
+func newHTTPServer(addr string, h http.Handler) *http.Server {
+	// up to 20s waiting for a slot + 55s check, with room to spare
+	const reply = 90 * time.Second
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       reply, // no shorter than a check, which it also spans
+		WriteTimeout:      reply,
+		IdleTimeout:       2 * time.Minute,
+	}
 }
 
 // securityHeaders sets the headers every reply carries. scripts are the hashes

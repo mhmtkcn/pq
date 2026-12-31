@@ -19,6 +19,7 @@ type memo struct {
 	mu    sync.Mutex
 	m     map[string]memoEntry
 	calls map[string]*memoCall
+	max   int // most entries kept
 }
 
 type memoEntry struct {
@@ -35,7 +36,7 @@ type memoCall struct {
 }
 
 func newMemo() *memo {
-	return &memo{m: map[string]memoEntry{}, calls: map[string]*memoCall{}}
+	return &memo{max: 5000, m: map[string]memoEntry{}, calls: map[string]*memoCall{}}
 }
 
 // get returns a fresh value and when it was stored.
@@ -63,9 +64,17 @@ func (m *memo) put(key string, v any, ttl, staleFor time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.m[key] = memoEntry{v: v, at: now, expires: now.Add(ttl), staleTo: now.Add(ttl + staleFor)}
-	if len(m.m) > 5000 { // drop expired entries now and then
+	if len(m.m) > m.max { // drop expired entries, then others if that's not enough
 		for k, e := range m.m {
 			if now.After(e.staleTo) {
+				delete(m.m, k)
+			}
+		}
+		for k := range m.m {
+			if len(m.m) <= m.max*9/10 {
+				break
+			}
+			if k != key {
 				delete(m.m, k)
 			}
 		}

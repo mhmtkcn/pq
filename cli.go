@@ -227,6 +227,14 @@ func writeText(w io.Writer, r *Report) {
 	fmt.Fprintln(w)
 }
 
+// mdText keeps text from a tested server from becoming a link, an image or
+// HTML in a markdown report.
+var mdText = strings.NewReplacer(`\`, `\\`, "`", "\\`", "[", `\[`, "]", `\]`, "<", "&lt;", ">", "&gt;")
+
+// mdFix does the same for advice, which can name a certificate from the
+// server, but keeps our own `code` marks.
+var mdFix = strings.NewReplacer("[", `\[`, "]", `\]`, "<", "&lt;")
+
 func writeMarkdown(w io.Writer, reports []*Report) {
 	fmt.Fprintln(w, "## Post-quantum readiness")
 	fmt.Fprintln(w)
@@ -263,12 +271,12 @@ func writeMarkdown(w io.Writer, reports []*Report) {
 		for _, s := range r.Sections {
 			fmt.Fprintf(w, "\n**%s** — %s %s\n\n", s.Title, icon[s.Status], words[s.Status])
 			for _, it := range s.Items {
-				fmt.Fprintf(w, "- `%s` %s %s\n", it.Target, icon[it.Status], it.Summary)
+				fmt.Fprintf(w, "- `%s` %s %s\n", it.Target, icon[it.Status], mdText.Replace(it.Summary))
 				for _, k := range sortedFacts(it.Facts) {
-					fmt.Fprintf(w, "  - %s: %s\n", k, it.Facts[k])
+					fmt.Fprintf(w, "  - %s: %s\n", k, mdText.Replace(it.Facts[k]))
 				}
 				for _, f := range it.Fix {
-					fmt.Fprintf(w, "  - **Fix:** %s\n", f)
+					fmt.Fprintf(w, "  - **Fix:** %s\n", mdFix.Replace(f))
 				}
 			}
 		}

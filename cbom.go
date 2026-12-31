@@ -93,6 +93,9 @@ func algorithmFor(name string) cdxAlgorithm {
 		return cdxAlgorithm{Primitive: "signature", Curve: "P-256", Functions: []string{"sign", "verify"}, ClassicalLevel: 128}
 	case strings.HasPrefix(n, "ECDSA P-384"), strings.HasPrefix(n, "ECDSA-SHA384"):
 		return cdxAlgorithm{Primitive: "signature", Curve: "P-384", Functions: []string{"sign", "verify"}, ClassicalLevel: 192}
+	case strings.HasPrefix(n, "ML-DSA-"):
+		set := strings.TrimPrefix(n, "ML-DSA-")
+		return cdxAlgorithm{Primitive: "signature", ParameterSet: set, Functions: []string{"sign", "verify"}, QuantumLevel: map[string]int{"44": 2, "65": 3, "87": 5}[set]}
 	case strings.HasPrefix(n, "RSA "):
 		bits := strings.Fields(n)[1]
 		return cdxAlgorithm{Primitive: "signature", ParameterSet: bits, Functions: []string{"sign", "verify"}, ClassicalLevel: 112}
@@ -110,8 +113,10 @@ func algorithmFor(name string) cdxAlgorithm {
 	return cdxAlgorithm{Primitive: "unknown"}
 }
 
-// kexName pulls the group name out of a "Key exchange" fact.
-func kexName(fact string) string {
+// kexName returns the group an endpoint was seen using, or "" when the check
+// didn't learn which one. An inventory must not guess.
+func kexName(f map[string]string) string {
+	fact := f["Key exchange"]
 	switch {
 	case fact == "":
 		return ""
@@ -120,7 +125,7 @@ func kexName(fact string) string {
 	case strings.HasPrefix(fact, "Supports X25519MLKEM768, but chose "):
 		return strings.Fields(strings.TrimPrefix(fact, "Supports X25519MLKEM768, but chose "))[0]
 	case fact == "Classical only":
-		return "X25519"
+		return f[factClassicalGroup]
 	}
 	return strings.Fields(fact)[0]
 }
@@ -164,7 +169,7 @@ func BuildCBOM(r *Report) CBOM {
 			ep := it.Target
 			pref := "proto:" + ep
 			var deps []string
-			kx := alg(kexName(f["Key exchange"]))
+			kx := alg(kexName(f))
 			if kx != "" {
 				deps = append(deps, kx)
 			}
@@ -176,11 +181,16 @@ func BuildCBOM(r *Report) CBOM {
 			if cs := f["Cipher"]; cs != "" {
 				ca := alg(cs)
 				deps = append(deps, ca)
-				p.CipherSuites = []cdxCipherSuite{{Name: cs, Algorithms: []string{kx, ca}}}
+				used := []string{ca}
+				if kx != "" {
+					used = []string{kx, ca}
+				}
+				p.CipherSuites = []cdxCipherSuite{{Name: cs, Algorithms: used}}
 			}
 			b.Components = append(b.Components, cdxComponent{Type: "cryptographic-asset", Ref: pref, Name: ptype + " at " + ep, Crypto: &cdxCrypto{AssetType: "protocol", Protocol: p}})
 			if k := f["Certificate key"]; k != "" {
-				key := alg(strings.TrimSuffix(k, " (classical)"))
+				name, _, _ := strings.Cut(k, " (")
+				key := alg(name)
 				sig := alg(f["Certificate signed with"])
 				cref := "cert:" + ep
 				b.Components = append(b.Components, cdxComponent{Type: "cryptographic-asset", Ref: cref, Name: "certificate for " + strings.Split(ep, ":")[0],
