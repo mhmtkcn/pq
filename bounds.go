@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"errors"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -47,17 +48,37 @@ func clip(s string, n int) string {
 	return strings.Clone(s[:n]) + "…" // Clone, so the long string can be freed
 }
 
-// clipSections bounds every piece of text in a result, whatever its source.
+// cleanText makes text from a tested server safe to print: line breaks and
+// tabs become a space, and other control characters go, along with the marks
+// that reverse the direction of text. In a terminal or a CI log they could
+// change what the reader sees.
+func cleanText(s string) string {
+	if !strings.ContainsFunc(s, unsafeRune) {
+		return s
+	}
+	s = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ").Replace(s)
+	return strings.Map(func(r rune) rune {
+		if unsafeRune(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+func unsafeRune(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) }
+
+// clipSections cleans and bounds every piece of text in a result, whatever
+// its source.
 func clipSections(secs []Section) {
 	for i := range secs {
 		for j := range secs[i].Items {
 			it := &secs[i].Items[j]
-			it.Target, it.Summary = clip(it.Target, maxFact), clip(it.Summary, maxText)
+			it.Target, it.Summary = clip(cleanText(it.Target), maxFact), clip(cleanText(it.Summary), maxText)
 			for k, v := range it.Facts {
-				it.Facts[k] = clip(v, maxText)
+				it.Facts[k] = clip(cleanText(v), maxText)
 			}
 			for k, v := range it.Fix {
-				it.Fix[k] = clip(v, maxText)
+				it.Fix[k] = clip(cleanText(v), maxText)
 			}
 		}
 	}

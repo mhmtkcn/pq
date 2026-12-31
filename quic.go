@@ -479,7 +479,9 @@ func h3Port(info *httpInfo) (string, bool) {
 		}
 		v := strings.Trim(strings.SplitN(strings.TrimPrefix(part, "h3="), ";", 2)[0], `" `)
 		if i := strings.LastIndex(v, ":"); i >= 0 && strings.Trim(v[:i], "[]") == "" {
-			if _, err := strconv.Atoi(v[i+1:]); err == nil {
+			// The tested site picks this port: allow 443 and the unprivileged
+			// ones, not DNS, NTP and other system services.
+			if n, err := strconv.ParseUint(v[i+1:], 10, 16); err == nil && (n == 443 || n >= 1024) {
 				return v[i+1:], true
 			}
 		}
