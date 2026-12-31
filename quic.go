@@ -435,7 +435,7 @@ func quicFrames(p []byte, crypto map[uint64][]byte) error {
 				for _, part := range crypto {
 					held += len(part)
 				}
-				if held > maxQUICHello {
+				if held > maxQUICHello || prev == nil && len(crypto) >= maxQUICPieces {
 					return errTooLong
 				}
 				crypto[off] = append([]byte(nil), frag...)

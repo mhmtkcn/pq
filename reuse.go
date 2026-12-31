@@ -40,7 +40,7 @@ type hsReader struct {
 }
 
 func (h *hsReader) next() (byte, []byte, error) {
-	for {
+	for range maxTLSRecords {
 		if len(h.buf) >= 4 {
 			n := int(h.buf[1])<<16 | int(h.buf[2])<<8 | int(h.buf[3])
 			if n > 1<<16 {
@@ -74,6 +74,7 @@ func (h *hsReader) next() (byte, []byte, error) {
 			return 0, nil, fmt.Errorf("unexpected record type %d", hdr[0])
 		}
 	}
+	return 0, nil, errTooLong
 }
 
 // serverShare13 reads a TLS 1.3 ServerHello and returns the server's

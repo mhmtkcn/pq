@@ -20,6 +20,8 @@ const (
 	maxFact       = 300       // characters of one header shown in a result
 	maxText       = 4000      // characters of any other text in a result
 	maxQUICHello  = 64 << 10  // handshake data in QUIC Initial packets
+	maxQUICPieces = 256       // pieces that data may arrive in
+	maxTLSRecords = 200       // TLS records one handshake message may take
 )
 
 var errTooLong = errors.New("the server sent more than this protocol allows")

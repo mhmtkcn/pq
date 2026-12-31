@@ -275,6 +275,14 @@ func externalHosts(html, domain string) []string {
 	return out
 }
 
+// safeRedirect says whether a redirect chosen by a tested site may be
+// followed: only over HTTPS, to the normal port and without credentials, so
+// a site can't aim the checker at other services.
+func safeRedirect(req *http.Request) bool {
+	u := req.URL
+	return u.Scheme == "https" && (u.Port() == "" || u.Port() == "443") && u.User == nil
+}
+
 // fetchHomepage GETs https://domain/ and follows up to three redirects that
 // stay on the same site (example.com -> www.example.com).
 func (c *Checker) fetchHomepage(ctx context.Context, domain string) (string, string, error) {
@@ -287,7 +295,7 @@ func (c *Checker) fetchHomepage(ctx context.Context, domain string) (string, str
 	}
 	cl := &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		h := req.URL.Hostname()
-		if len(via) > 3 || req.URL.Scheme != "https" || (h != domain && !strings.HasSuffix(h, "."+domain)) {
+		if len(via) > 3 || !safeRedirect(req) || (h != domain && !strings.HasSuffix(h, "."+domain)) {
 			return http.ErrUseLastResponse
 		}
 		return nil

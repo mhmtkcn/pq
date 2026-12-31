@@ -363,7 +363,13 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 // standard result (or the generic card). It never starts a check.
 func (s *server) shareCard(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSuffix(r.PathValue("file"), ".png")
-	host := strings.TrimPrefix(strings.TrimPrefix(s.base(r), "https://"), "http://")
+	// The address on the card is the configured one, never the Host header:
+	// a client could vary that to have a new image drawn every time.
+	site := s.cfg.publicURL
+	if site == "" {
+		site = projectURL
+	}
+	host := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(site, "https://"), "http://"), "/")
 	var rep *Report
 	if d, ok := normalizeDomain(name); ok && name != "site" && name != "leaderboard" {
 		rep = s.lastReport(d)
