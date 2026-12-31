@@ -410,9 +410,9 @@ function moscaHTML(rep){
   <div class="mosca"><label>${t("Industry")}<select id="m-ind">${INDUSTRY.map(([n, v]) => `<option value="${v}" data-en="${esc(n)}">${esc(t(n))}</option>`).join("")}</select></label>
   <label><span>${t("Data must stay secret")} <b id="m-xv"></b></span><input type="range" id="m-x" min="0" max="40" value="5"></label>
   <label><span>${t("Time to finish migrating")} <b id="m-yv"></b></span><input type="range" id="m-y" min="0" max="10" step="0.5" value="${y0}"></label>
-  <label>${t("Quantum computer could break it by")}<select id="m-z"><option value="2030">${t("2030 (early estimate)")}</option><option value="2033">2033</option><option value="2035" selected>${t("2035 (NIST's planning date)")}</option><option value="2040">${t("2040 (late estimate)")}</option></select></label></div>
+  <label>${t("Quantum computer could break it by")}<select id="m-z"><option value="2030">${t("2030 (early estimate)")}</option><option value="2033" selected>2033</option><option value="2035">2035</option><option value="2040">${t("2040 (late estimate)")}</option></select></label></div>
   <div class="mbar" id="m-bar"></div><div class="mleg"><span style="--c:var(--accent)">${t("Migrating (y)")}</span><span style="--c:var(--teal)">${t("Data must stay secret (x)")}</span><span style="--c:var(--bad)" id="m-zl">${t("Quantum estimate (z)")}</span></div><div class="mverdict" id="m-out"></div>
-  <p class="small">${t("A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.")}</p></div>`;
+  <p class="small">${t("This is a hypothetical scenario, not a forecast. NIST transition dates are not predictions of when cryptography will break. The migration default comes from this domain's risk level.")}</p></div>`;
 }
 function moscaUpdate(){
   const now = new Date().getFullYear();

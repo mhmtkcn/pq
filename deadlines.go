@@ -30,7 +30,7 @@ type Deadline struct {
 }
 
 const (
-	srcNIST = "NIST IR 8547"
+	srcNIST = "NIST transition schedule (30 Dec 2026)"
 	srcEU   = "EU PQC roadmap"
 	srcCNSA = "NSA CNSA 2.0"
 	srcCAB  = "CA/Browser Forum SC-081"
@@ -63,7 +63,7 @@ func yearsLeft(year int, now time.Time) *int {
 // published transition dates.
 func buildDeadlines(r *Report, now time.Time) []Deadline {
 	var classical, pq, total int
-	var rsaKex, oldTLS, longLife, p256 []string
+	var rsaKex, oldTLS, longLife, p256, deprecatedECC, immediate []string
 	cnsa := 0
 	webEndpoints := 0
 	for _, s := range r.Sections {
@@ -82,6 +82,12 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 			}
 			f := it.Facts
 			name := strings.TrimSuffix(it.Target, ":443")
+			if f[nistDeprecatedECC] != "" && !contains(deprecatedECC, name) {
+				deprecatedECC = append(deprecatedECC, name)
+			}
+			if f[nistImmediate] != "" && !contains(immediate, name) {
+				immediate = append(immediate, name)
+			}
 			if strings.HasPrefix(f["RSA key exchange (TLS 1.2)"], "Accepted") {
 				rsaKex = append(rsaKex, name)
 			}
@@ -115,43 +121,64 @@ func buildDeadlines(r *Report, now time.Time) []Deadline {
 	var out []Deadline
 
 	kex := Deadline{ID: "kex", Title: "Classical key exchange (ECDH, RSA)", Milestones: []Milestone{
-		{"2030", "Covered quantum-vulnerable key establishment deprecated under NIST guidance", srcNIST},
+		{"2026-12-30", "Smaller elliptic curves deprecated; migrate now", srcNIST},
+		{"2028-01-01", "Smaller curves disallowed for new standalone protection", srcNIST},
+		{"2029-01-01", "Other covered classical public-key algorithms deprecated", srcNIST},
 		{"2030", "High-risk systems in the EU moved to post-quantum", srcEU},
-		{"2035", "Disallowed for US federal use", srcNIST},
+		{"2033-01-01", "Covered classical public-key algorithms generally planned to be disallowed", srcNIST},
 	}}
 	switch {
 	case total == 0:
 		kex.Status, kex.Finding = "waiting", "No connection could be tested."
 	case classical == 0:
-		kex.Status, kex.Finding = "ok", fmt.Sprintf("All %d tested connections already use ML-KEM.", total)
+		kex.Status, kex.Finding = "ok", fmt.Sprintf("All %d counted endpoints met the key-exchange readiness criterion; authentication and fallback are separate.", total)
 	default:
 		kex.Status = "risk"
-		kex.Finding = fmt.Sprintf("%d of %d tested connections still use classical key exchange. Traffic recorded today can be decrypted once a large quantum computer exists, whatever the date.", classical, total)
-		kex.YearsLeft = yearsLeft(2030, now)
+		kex.Finding = fmt.Sprintf("%d of %d counted endpoints did not meet the key-exchange readiness criterion. Review the observed groups and missing evidence.", classical, total)
+
 	}
 	out = append(out, kex)
 
 	rk := Deadline{ID: "rsakex", Title: "RSA key exchange (no forward secrecy)", Milestones: []Milestone{
-		{"2030", "RSA deprecated", srcNIST}, {"2035", "RSA disallowed", srcNIST},
+		{"2029-01-01", "RSA deprecated under revised NIST guidance", srcNIST}, {"2033-01-01", "RSA generally planned to be disallowed", srcNIST},
 	}}
 	if len(rsaKex) == 0 && (r.Score.Incomplete || webEndpoints == 0) {
 		rk.Status, rk.Finding = "waiting", "RSA key exchange could not be ruled out."
 	} else if len(rsaKex) > 0 {
 		rk.Status = "risk"
-		rk.Finding = "Allowed on " + list(rsaKex) + ". Breaking the one certificate key later opens every recorded session that used it."
-		rk.YearsLeft = yearsLeft(2030, now)
+		rk.Finding = "Allowed on " + list(rsaKex) + ". Breaking the certificate key later can expose recorded sessions that used it."
+		rk.YearsLeft = yearsLeft(2029, now)
 	} else {
 		rk.Status, rk.Finding = "ok", "Not offered on the tested web servers."
 	}
 	out = append(out, rk)
 
-	sig := Deadline{ID: "certs", Title: "Classical certificates (RSA, ECDSA)", Status: "waiting",
-		Finding: "Every certificate found is signed with a classical algorithm, like everyone's. Public CAs can't issue ML-DSA certificates for browsers yet, so the move will be a renewal once they can.",
+	// Observed classical keys and signature readiness are separate from the
+	// negotiated key exchange. A successful hybrid connection is not proof
+	// of migration of the certificate chain.
+	sig := Deadline{ID: "certs", Title: "Certificate authentication", Status: "waiting",
+		Finding: "Review observed certificate keys and signing algorithms with your CA. A hybrid key exchange does not prove post-quantum authentication; unobserved paths remain unknown.",
 		Milestones: []Milestone{
-			{"2030", "RSA-2048 and P-256 signatures deprecated", srcNIST},
-			{"2035", "Disallowed for US federal use", srcNIST},
+			{"2026-12-30", "Smaller elliptic curves deprecated; migrate now", srcNIST},
+			{"2028-01-01", "Smaller curves disallowed for new standalone protection", srcNIST},
+			{"2029-01-01", "Other covered classical public-key algorithms deprecated", srcNIST},
+			{"2033-01-01", "Covered classical public-key algorithms generally planned to be disallowed", srcNIST},
 		}}
 	out = append(out, sig)
+	if len(deprecatedECC) > 0 {
+		d := Deadline{ID: "nist-ecc", Title: "Deprecated elliptic-curve cryptography", Status: "risk",
+			Finding:    fmt.Sprintf("Deprecated elliptic-curve keys or standalone key exchange observed on %s. Review migration now. Approved ML-KEM hybrid use is distinct.", list(deprecatedECC)),
+			Milestones: sig.Milestones[:2]}
+		if now.Year() >= 2028 {
+			d.Status = "past"
+		}
+		out = append([]Deadline{d}, out...)
+	}
+	if len(immediate) > 0 {
+		out = append([]Deadline{{ID: "nist-immediate", Title: "Legacy cryptography: immediate mitigation", Status: "past",
+			Finding:    fmt.Sprintf("Legacy DSA evidence observed on %s. Verify the configuration and mitigate immediately.", list(immediate)),
+			Milestones: []Milestone{{"2026-12-30", "Immediate mitigation advised for DSA, deprecated DH groups and pairing-based cryptography", "US joint statement (30 Dec 2026)"}}}}, out...)
+	}
 
 	life := Deadline{ID: "lifetime", Title: "Certificate lifetime", Milestones: []Milestone{
 		{"2026-03", "Public TLS certificates limited to 200 days", srcCAB},

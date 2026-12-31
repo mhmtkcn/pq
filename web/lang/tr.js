@@ -1,6 +1,9 @@
 // Turkish: English text on the left, as it appears in the pages.
 // Written to read naturally, not word for word. Every language file has the same keys.
 I18N = {
+"The revised NIST schedule (30 December 2026)": "NIST'in yeni takvimi (30 Aralık 2026)",
+"deprecates smaller elliptic curves now, disallows new standalone use from 2028, deprecates other covered classical public-key algorithms from 2029 and generally plans to disallow them from 2033. The dates are standards guidance, not predictions or universal private-sector legal deadlines.": "küçük eliptik eğrileri artık önermiyor, yeni bağımsız kullanımlarına 2028'den itibaren izin vermiyor, diğer kapsanan klasik açık anahtar algoritmalarını 2029'dan itibaren önermiyor ve 2033'ten itibaren genel yasak planlıyor. Bunlar standart rehberleridir; tahmin veya özel sektör için evrensel yasal tarihler değildir.",
+
 "Post-quantum readiness": "Kuantum sonrası hazırlık",
 "For business": "İşletmeler için",
 "For engineers": "Mühendisler için",
@@ -77,7 +80,7 @@ I18N = {
 "yourcompany.com": "sirketiniz.com.tr",
 "See an example:": "Bir örnek görün:",
 "Built on NIST FIPS 203 (ML-KEM)": "NIST FIPS 203 (ML-KEM) temel alınır",
-"Mapped to NIST IR 8547, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2": "NIST IR 8547, CNSA 2.0, AB PQC yol haritası, PCI DSS, DORA ve NIS2 ile ilişkilendirilir",
+"Mapped to NIST transition schedule, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2": "NIST transition schedule, CNSA 2.0, AB PQC yol haritası, PCI DSS, DORA ve NIS2 ile ilişkilendirilir",
 "No sign-up, no tracking": "Kayıt yok, izleme yok",
 "Open source": "Açık kaynak",
 "Options": "Seçenekler",
@@ -208,7 +211,7 @@ I18N = {
 "Data stays sensitive": "Veriler hâlâ gizli",
 "<b>At risk.</b> Data sent before your migration finishes must stay secret until about {end}, roughly {gap} past {zyear}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.": "<b>Risk altında.</b> Geçişiniz tamamlanmadan gönderilen verilerin yaklaşık {end} yılına kadar gizli kalması gerekiyor; bu, {zyear} yılından kabaca {gap} sonrası demek. Bugün kaydedilen her şey bu aralıkta okunabilir: düzeltme listesinin ilk maddesi olan anahtar değişimiyle başlayın.",
 "<b>On track by this estimate</b>, with about {spare} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.": "<b>Bu tahmine göre yolundasınız</b>; yaklaşık {spare} payınız var. Bu payı koruyun: planlar gecikir, kuantum bilgisayar tahminleri de giderek öne çekiliyor.",
-"A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.": "Bu bir tahmin değil, planlama aracıdır: böyle bir makinenin ne zaman var olacağını kimse bilmiyor. NIST IR 8547, klasik anahtar değişimini 2030'dan sonra önerilmeyen, 2035'ten sonra yasak kabul ediyor. Varsayılan geçiş süresi bu alan adının risk düzeyinden gelir.",
+"This is a hypothetical scenario, not a forecast. NIST transition dates are not predictions of when cryptography will break. The migration default comes from this domain's risk level.": "Bu varsayımsal bir senaryodur, tahmin değildir. NIST tarihleri kriptografinin ne zaman kırılacağını öngörmez. Geçiş süresi alan adının riskine bağlıdır.",
 "Benchmark": "Karşılaştırma",
 "Compare with": "Kıyaslama ölçütü",
 "All industries": "Tüm sektörler",
@@ -337,8 +340,8 @@ I18N = {
 "Owners and effort": "Sorumlular ve efor",
 "Each fix names who usually does it (web team, email administrator, DNS administrator, or a supplier) and a typical effort. These are typical figures; your change process may add time.": "Her düzeltme, işi genellikle kimin yaptığını (web ekibi, e-posta yöneticisi, DNS yöneticisi veya bir tedarikçi) ve tipik eforu belirtir. Bunlar tipik değerlerdir; değişiklik süreciniz süreyi uzatabilir.",
 "Data-lifetime calculator": "Veri ömrü hesaplayıcısı",
-"Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. We default to 2035, the year NIST IR 8547 disallows classical key exchange, and let you pick earlier or later.": "Michele Mosca'nın pratik kuralına dayanır: <i>x</i> (verilerin gizli kalması gereken süre) ile <i>y</i> (geçişin süresi) toplamı <i>z</i>'den (bir kuantum bilgisayarın bugünkü anahtar değişimini kırmasına kalan yıl) büyükse, şu anda gönderilen veriler risk altındadır. <i>z</i>'yi kimse bilmiyor. Varsayılan olarak, NIST IR 8547'nin klasik anahtar değişimini yasakladığı yıl olan 2035'i kullanıyoruz; daha erken veya daha geç bir yıl seçebilirsiniz.",
-"We relate findings to NIST IR 8547, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.": "Bulguları NIST IR 8547, AB'nin eşgüdümlü PQC yol haritası, PCI DSS 4.0 (4.2.1 ve 12.3.3 maddeleri), DORA (RTS 2024/1774, madde 6 ve 7), NIS2 (madde 21(2)(h)) ve CNSA 2.0 ile ilişkilendiriyoruz. Bu, yalnızca dışarıdan görülebilenlere dayanan ve denetçilerle, müşterilerle konuşmanıza yardımcı olacak bir yol göstermedir. Hukuki danışmanlık ya da belgelendirme değildir.",
+"Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. The default 2033 is an illustrative scenario, not a prediction based on NIST deadlines; choose an earlier or later year.": "Michele Mosca'nın pratik kuralına dayanır: <i>x</i> (verilerin gizli kalması gereken süre) ile <i>y</i> (geçişin süresi) toplamı <i>z</i>'den (bir kuantum bilgisayarın bugünkü anahtar değişimini kırmasına kalan yıl) büyükse, şu anda gönderilen veriler risk altındadır. <i>z</i>'yi kimse bilmiyor.Varsayılan örnek senaryo 2033'tür; tahmin değildir. Daha erken veya geç bir yıl seçin.",
+"We relate findings to NIST transition schedule, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.": "Bulguları NIST transition schedule, AB'nin eşgüdümlü PQC yol haritası, PCI DSS 4.0 (4.2.1 ve 12.3.3 maddeleri), DORA (RTS 2024/1774, madde 6 ve 7), NIS2 (madde 21(2)(h)) ve CNSA 2.0 ile ilişkilendiriyoruz. Bu, yalnızca dışarıdan görülebilenlere dayanan ve denetçilerle, müşterilerle konuşmanıza yardımcı olacak bir yol göstermedir. Hukuki danışmanlık ya da belgelendirme değildir.",
 "Glossary": "Sözlük",
 "FAQ": "Sık sorulan sorular",
 "Module-Lattice Key Encapsulation Mechanism, NIST FIPS 203. The post-quantum standard for agreeing on an encryption key.": "Module-Lattice Key Encapsulation Mechanism, NIST FIPS 203. Şifreleme anahtarı üzerinde anlaşmanın kuantuma dayanıklı standardı.",

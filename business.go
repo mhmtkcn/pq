@@ -295,6 +295,7 @@ type ComplianceItem struct {
 
 func compliance(r *Report) []ComplianceItem {
 	classical, oldTLS, rsaKex, cnsa := 0, false, false, false
+	nistUrgent := false
 	for _, s := range r.Sections {
 		for _, it := range s.Items {
 			if it.Flag || it.Status == StSkipped || it.Status == StNA || it.Status == StError {
@@ -303,6 +304,7 @@ func compliance(r *Report) []ComplianceItem {
 			if s.Counted && it.Status != StReady {
 				classical++
 			}
+			nistUrgent = nistUrgent || it.Facts[nistDeprecatedECC] != "" || it.Facts[nistImmediate] != ""
 			oldTLS = oldTLS || it.Facts["Old TLS (1.0/1.1)"] == "Accepted"
 			rsaKex = rsaKex || strings.HasPrefix(it.Facts["RSA key exchange (TLS 1.2)"], "Accepted")
 			cnsa = cnsa || strings.HasPrefix(it.Facts["CNSA 2.0 (ML-KEM-1024)"], "Accepted")
@@ -315,8 +317,8 @@ func compliance(r *Report) []ComplianceItem {
 		return "attention"
 	}
 	var out []ComplianceItem
-	out = append(out, ComplianceItem{"NIST IR 8547", "NIST transition guidance for covered key establishment schemes (deprecation after 2030, disallowance after 2035). Scope and sector deadlines vary.", st(classical == 0),
-		map[bool]string{true: "No classical fallback identified in the available sample. Untested systems are outside this assessment.", false: fmt.Sprintf("%d tested connections still use classical key exchange.", classical)}[classical == 0]})
+	out = append(out, ComplianceItem{srcNIST, "Smaller elliptic curves deprecated now; new standalone use disallowed from 2028. Other covered classical public-key algorithms deprecated from 2029 and generally planned to be disallowed from 2033. Scope varies.", st(classical == 0 && !nistUrgent),
+		fmt.Sprintf("%d counted endpoints did not meet the readiness criterion. Review the separate certificate and algorithm findings; fallback and untested systems are not ruled out.", classical)})
 	out = append(out, ComplianceItem{"EU PQC roadmap", "Start the transition by end of 2026; high-risk systems by end of 2030", st(classical == 0),
 		"Public-facing TLS is usually one of the first systems in scope. Keep this report and the CBOM as evidence of where you stand."})
 	out = append(out, ComplianceItem{"PCI DSS 4.0", "Req. 4.2.1: strong cryptography for cardholder data in transit; Req. 12.3.3: annual review of cipher suites and protocols in use", st(!oldTLS),

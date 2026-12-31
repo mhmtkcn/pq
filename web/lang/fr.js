@@ -1,6 +1,9 @@
 // French: English text on the left, as it appears in the pages.
 // Written to read naturally, not word for word. Every language file has the same keys.
 I18N = {
+"The revised NIST schedule (30 December 2026)": "Le calendrier NIST révisé (30 décembre 2026)",
+"deprecates smaller elliptic curves now, disallows new standalone use from 2028, deprecates other covered classical public-key algorithms from 2029 and generally plans to disallow them from 2033. The dates are standards guidance, not predictions or universal private-sector legal deadlines.": "déconseille dès maintenant les petites courbes elliptiques, interdit leur nouvel usage autonome dès 2028, déconseille les autres algorithmes classiques concernés dès 2029 et prévoit une interdiction générale dès 2033. Ce sont des recommandations, non des prévisions ni des échéances légales universelles pour le secteur privé.",
+
 "Post-quantum readiness": "Préparation post-quantique",
 "For business": "Pour les entreprises",
 "For engineers": "Pour les ingénieurs",
@@ -77,7 +80,7 @@ I18N = {
 "yourcompany.com": "votreentreprise.fr",
 "See an example:": "Voir un exemple :",
 "Built on NIST FIPS 203 (ML-KEM)": "Fondé sur NIST FIPS 203 (ML-KEM)",
-"Mapped to NIST IR 8547, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2": "Aligné sur NIST IR 8547, CNSA 2.0, la feuille de route PQC de l'UE, PCI DSS, DORA et NIS2",
+"Mapped to NIST transition schedule, CNSA 2.0, EU PQC roadmap, PCI DSS, DORA, NIS2": "Aligné sur NIST transition schedule, CNSA 2.0, la feuille de route PQC de l'UE, PCI DSS, DORA et NIS2",
 "No sign-up, no tracking": "Sans inscription, sans suivi",
 "Open source": "Open source",
 "Options": "Options",
@@ -208,7 +211,7 @@ I18N = {
 "Data stays sensitive": "Données encore sensibles",
 "<b>At risk.</b> Data sent before your migration finishes must stay secret until about {end}, roughly {gap} past {zyear}. Anything recorded today could be read in that window: start with key exchange, the item at the top of the fix list.": "<b>À risque.</b> Les données envoyées avant la fin de votre migration doivent rester secrètes jusque vers {end}, soit environ {gap} après {zyear}. Tout ce qui est enregistré aujourd'hui pourrait être lu pendant cet intervalle : commencez par l'échange de clés, premier élément de la liste de correctifs.",
 "<b>On track by this estimate</b>, with about {spare} to spare. Keep the margin: plans slip, and estimates for quantum computers keep moving earlier.": "<b>Dans les temps selon cette estimation</b>, avec environ {spare} de marge. Gardez cette marge : les projets prennent du retard et les estimations sur l'ordinateur quantique ne cessent d'avancer.",
-"A planning aid, not a forecast: no one knows when such a machine will exist. NIST IR 8547 deprecates classical key exchange after 2030 and disallows it after 2035. The migration default comes from this domain's risk level.": "Un outil de planification, pas une prévision : personne ne sait quand une telle machine existera. NIST IR 8547 déconseille l'échange de clés classique après 2030 et l'interdit après 2035. La durée de migration par défaut découle du niveau de risque de ce domaine.",
+"This is a hypothetical scenario, not a forecast. NIST transition dates are not predictions of when cryptography will break. The migration default comes from this domain's risk level.": "C’est un scénario hypothétique, non une prévision. Les dates NIST ne prédisent pas quand la cryptographie sera compromise. Le délai de migration dépend du risque du domaine.",
 "Benchmark": "Comparaison",
 "Compare with": "Comparer avec",
 "All industries": "Tous les secteurs",
@@ -337,8 +340,8 @@ I18N = {
 "Owners and effort": "Responsables et effort",
 "Each fix names who usually does it (web team, email administrator, DNS administrator, or a supplier) and a typical effort. These are typical figures; your change process may add time.": "Chaque correctif indique qui s'en charge habituellement (équipe web, administrateur de messagerie, administrateur DNS ou fournisseur) et l'effort habituel. Ce sont des ordres de grandeur ; votre processus de changement peut allonger les délais.",
 "Data-lifetime calculator": "Calculateur de durée de vie des données",
-"Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. We default to 2035, the year NIST IR 8547 disallows classical key exchange, and let you pick earlier or later.": "Fondé sur la règle empirique de Michele Mosca : si <i>x</i> (durée pendant laquelle les données doivent rester secrètes) plus <i>y</i> (durée de la migration) dépasse <i>z</i> (nombre d'années avant qu'un ordinateur quantique ne casse l'échange de clés actuel), les données envoyées aujourd'hui sont menacées. Personne ne connaît <i>z</i>. Nous retenons par défaut 2035, année où NIST IR 8547 interdit l'échange de clés classique, et vous laissons choisir plus tôt ou plus tard.",
-"We relate findings to NIST IR 8547, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.": "Nous rapprochons les constats de NIST IR 8547, de la feuille de route coordonnée PQC de l'UE, de PCI DSS 4.0 (exigences 4.2.1 et 12.3.3), de DORA (RTS 2024/1774, articles 6 et 7), de NIS2 (article 21(2)(h)) et de CNSA 2.0. Il s'agit d'indications pour vous aider à dialoguer avec vos auditeurs et clients, fondées uniquement sur ce qui est visible de l'extérieur. Ce n'est ni un avis juridique ni une certification.",
+"Based on Michele Mosca's rule of thumb: if <i>x</i> (how long data must stay secret) plus <i>y</i> (how long migration takes) is more than <i>z</i> (years until a quantum computer can break today's key exchange), data sent now is at risk. Nobody knows <i>z</i>. The default 2033 is an illustrative scenario, not a prediction based on NIST deadlines; choose an earlier or later year.": "Fondé sur la règle empirique de Michele Mosca : si <i>x</i> (durée pendant laquelle les données doivent rester secrètes) plus <i>y</i> (durée de la migration) dépasse <i>z</i> (nombre d'années avant qu'un ordinateur quantique ne casse l'échange de clés actuel), les données envoyées aujourd'hui sont menacées. Personne ne connaît <i>z</i>.Le scénario illustratif par défaut est 2033, non une prévision ; choisissez une année antérieure ou ultérieure.",
+"We relate findings to NIST transition schedule, the EU coordinated PQC roadmap, PCI DSS 4.0 (requirements 4.2.1 and 12.3.3), DORA (RTS 2024/1774, articles 6 and 7), NIS2 (article 21(2)(h)) and CNSA 2.0. This is guidance to help you talk to auditors and customers, based only on what can be seen from outside. It is not legal advice and not a certification.": "Nous rapprochons les constats de NIST transition schedule, de la feuille de route coordonnée PQC de l'UE, de PCI DSS 4.0 (exigences 4.2.1 et 12.3.3), de DORA (RTS 2024/1774, articles 6 et 7), de NIS2 (article 21(2)(h)) et de CNSA 2.0. Il s'agit d'indications pour vous aider à dialoguer avec vos auditeurs et clients, fondées uniquement sur ce qui est visible de l'extérieur. Ce n'est ni un avis juridique ni une certification.",
 "Glossary": "Glossaire",
 "FAQ": "Questions fréquentes",
 "Module-Lattice Key Encapsulation Mechanism, NIST FIPS 203. The post-quantum standard for agreeing on an encryption key.": "Module-Lattice Key Encapsulation Mechanism, NIST FIPS 203. La norme post-quantique pour convenir d'une clé de chiffrement.",

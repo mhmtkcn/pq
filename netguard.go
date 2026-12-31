@@ -83,7 +83,7 @@ func (g *netGuard) allow(a netip.Addr, port string) bool {
 		return true
 	}
 	a = plainAddr(a)
-	return !inNets(a, g.nets) && !slices.Contains(g.ownAddrs(), a)
+	return !a.IsLoopback() && !inNets(a, g.nets) && !slices.Contains(g.ownAddrs(), a)
 }
 
 // ownAddrs are this machine's addresses, looked up again every few minutes.
