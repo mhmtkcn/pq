@@ -191,11 +191,7 @@ func (c *Checker) webExtras(ctx context.Context, it *Item, host string, p tlsPro
 	go func() { defer wg.Done(); info = c.httpFacts(ctx, host) }()
 	go func() { defer wg.Done(); cnsaHybrid, _ = c.groupAccepted(ctx, host, "443", grpSecP384r1MLKEM1024, nil) }()
 	go func() { defer wg.Done(); cnsaPure, _ = c.groupAccepted(ctx, host, "443", grpMLKEM1024, nil) }()
-	go func() {
-		defer wg.Done()
-		_, legacyErr = c.handshake(ctx, host, "443", false, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS10, MaxVersion: tls.VersionTLS11, InsecureSkipVerify: true})
-
-	}()
+	go func() { defer wg.Done(); legacyErr = c.oldTLS(ctx, host, "443") }()
 	wg.Wait()
 
 	switch {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
@@ -364,6 +365,9 @@ func (c *Checker) handshakeB(ctx context.Context, host, port string, starttls bo
 	return &st, banner, nil
 }
 
+// factClassicalGroup names the group a classical-only server picked.
+const factClassicalGroup = "Classical group"
+
 var errNoStartTLS = errors.New("server does not offer STARTTLS")
 
 // probe runs probeOnce, retrying once on a network hiccup, and caches the
@@ -411,6 +415,7 @@ func (c *Checker) probeOnce(ctx context.Context, host, port string, starttls boo
 			ServerName:         host,
 			MinVersion:         tls.VersionTLS10,
 			CurvePreferences:   browserGroups,
+			CipherSuites:       anySuite,
 			InsecureSkipVerify: true, // validity is checked separately below
 		})
 	}()
@@ -459,8 +464,18 @@ func keyDesc(cert *x509.Certificate) string {
 		return "ECDSA " + k.Curve.Params().Name
 	case ed25519.PublicKey:
 		return "Ed25519"
+	case *mldsa.PublicKey:
+		return k.Parameters().String()
 	}
 	return cert.PublicKeyAlgorithm.String()
+}
+
+// keyKind says whether a certificate's key survives a quantum computer.
+func keyKind(cert *x509.Certificate) string {
+	if _, ok := cert.PublicKey.(*mldsa.PublicKey); ok {
+		return " (post-quantum)"
+	}
+	return " (classical)"
 }
 
 func friendlyErr(err error) string {
@@ -513,7 +528,7 @@ func tlsItem(target, host string, p tlsProbe) Item {
 		it.Facts["Cipher"] = tls.CipherSuiteName(st.CipherSuite)
 		if len(st.PeerCertificates) > 0 {
 			leaf := st.PeerCertificates[0]
-			it.Facts["Certificate key"] = keyDesc(leaf) + " (classical)"
+			it.Facts["Certificate key"] = keyDesc(leaf) + keyKind(leaf)
 			it.Facts["Certificate signed with"] = leaf.SignatureAlgorithm.String()
 			it.Facts["Certificate expires"] = leaf.NotAfter.UTC().Format("2006-01-02")
 			inter := x509.NewCertPool()
@@ -561,6 +576,9 @@ func tlsItem(target, host string, p tlsProbe) Item {
 	} else {
 		it.Status = StNotReady
 		it.Facts["Key exchange"] = "Classical only"
+		if p.classic != nil && p.classic.CurveID != 0 {
+			it.Facts[factClassicalGroup] = groupName(p.classic.CurveID)
+		}
 		if p.classic != nil && p.classic.Version < tls.VersionTLS13 {
 			it.Summary = "Classical key exchange only. Post-quantum needs TLS 1.3, and this server negotiated " + tlsVersion(p.classic.Version) + "."
 		} else {

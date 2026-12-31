@@ -129,13 +129,27 @@ func mailIn(lang string) (mailText, string) {
 
 // Mailer sends plain-text email through an SMTP server.
 type Mailer struct {
-	Host, User, Pass, From string // Host is host:port
+	Host, User, Pass, From string        // Host is host:port
+	timeout                time.Duration // for one whole delivery; mailTimeout when 0
 }
 
 func (m *Mailer) enabled() bool { return m != nil && m.Host != "" && m.From != "" }
 
+// mailTimeout bounds one delivery from connecting to the last reply.
+const mailTimeout = time.Minute
+
+// requireMailTLS refuses to go on in the clear. The messages carry links that
+// confirm or stop monitoring, and someone on the path can strip STARTTLS from
+// the server's reply. A relay on this machine is the exception.
+func requireMailTLS(host string, offered bool) error {
+	if ip := net.ParseIP(host); offered || host == "localhost" || ip != nil && ip.IsLoopback() {
+		return nil
+	}
+	return errors.New("mail server doesn't offer STARTTLS; not sending in the clear")
+}
+
 // send delivers one message. Port 465 uses TLS from the start; anything
-// else uses STARTTLS, which net/smtp requires before it sends a password.
+// else must offer STARTTLS, unless it is on this machine.
 func (m *Mailer) send(to, subject, body, unsubscribe string) error {
 	if strings.ContainsAny(to+subject, "\r\n") {
 		return errors.New("bad header")
@@ -144,7 +158,10 @@ func (m *Mailer) send(to, subject, body, unsubscribe string) error {
 	if err != nil {
 		return err
 	}
-	from, _ := mail.ParseAddress(m.From)
+	from, err := mail.ParseAddress(m.From)
+	if err != nil {
+		return fmt.Errorf("-smtp-from: %w", err)
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\nAuto-Submitted: auto-generated\r\n",
 		m.From, to, mimeWord(subject), time.Now().Format(time.RFC1123Z))
@@ -157,18 +174,37 @@ func (m *Mailer) send(to, subject, body, unsubscribe string) error {
 	if m.User != "" {
 		auth = smtp.PlainAuth("", m.User, m.Pass, host)
 	}
-	if port != "465" {
-		return smtp.SendMail(m.Host, auth, from.Address, []string{to}, []byte(b.String()))
+	limit := m.timeout
+	if limit == 0 {
+		limit = mailTimeout
 	}
-	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 20 * time.Second}, "tcp", m.Host, &tls.Config{ServerName: host})
+	deadline := time.Now().Add(limit)
+	conn, err := net.DialTimeout("tcp", m.Host, min(limit, 20*time.Second))
 	if err != nil {
 		return err
+	}
+	defer conn.Close()
+	conn.SetDeadline(deadline)
+	tlsCfg := &tls.Config{ServerName: host}
+	if port == "465" {
+		conn = tls.Client(conn, tlsCfg)
 	}
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
+	if port != "465" {
+		offered, _ := c.Extension("STARTTLS")
+		if err := requireMailTLS(host, offered); err != nil {
+			return err
+		}
+		if offered {
+			if err := c.StartTLS(tlsCfg); err != nil {
+				return err
+			}
+		}
+	}
 	if auth != nil {
 		if err := c.Auth(auth); err != nil {
 			return err

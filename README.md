@@ -15,7 +15,8 @@ One Go binary. The only external Go package is golang.org/x/net/publicsuffix for
 
 **Ready.** PQ Ready's own website and API are served over TLS 1.3 with the
 hybrid X25519 + ML-KEM-768 key exchange, and it checks itself with the same
-test it runs on everyone else.
+test it runs on everyone else. When pq serves HTTPS itself it also accepts
+SecP384r1MLKEM1024 (the CNSA 2.0 hybrid) and SecP256r1MLKEM768.
 
 Not post-quantum yet: the TLS certificate signature (ECDSA or RSA, until public
 certificate authorities issue post-quantum certificates).
@@ -198,7 +199,7 @@ PQ_SMTP_PASSWORD=… pq serve -data /var/lib/pq -public-url https://pq.example.c
   -smtp-host smtp.example.com:587 -smtp-user alerts@example.com -smtp-from "PQ Ready <alerts@example.com>"
 ```
 
-Port 465 uses TLS from the start; other ports use STARTTLS. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five confirmed domains per address with a separate invitation budget (5 per recipient and 60 total per rolling hour), and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
+Port 465 uses TLS from the start; other ports must offer STARTTLS, except for a relay on the same machine. Requests need the proof of work, are double opt-in (unconfirmed ones expire after two days), allow five confirmed domains per address with a separate invitation budget (5 per recipient and 60 total per rolling hour), and are stored in `<data>/watches.json`. Each watched domain is re-checked weekly; an email goes out when the score moves 3 points or more or the grade changes. Confirm and stop links open `/watch.html`, which acts only on a button click so mail scanners can't trigger them.
 
 ## Run it as a script
 

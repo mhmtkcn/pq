@@ -5,22 +5,26 @@ package main
 
 import (
 	"crypto/tls"
+	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
 
 // serverTLSConfig is what the site itself uses when it serves HTTPS.
 // Hybrid post-quantum key exchange is listed first, so every browser that
-// supports it (current Chrome, Edge, Firefox, Safari) gets it. Classical
-// groups stay as a fallback for older clients.
+// supports it (current Chrome, Edge, Firefox, Safari) gets it. The NIST-curve
+// hybrids serve clients limited to those (SecP384r1MLKEM1024 for CNSA 2.0).
+// Classical groups stay as a fallback for older clients.
 func serverTLSConfig(certs *certReloader) *tls.Config {
 	return &tls.Config{
-		MinVersion:       tls.VersionTLS12,
-		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256},
-		GetCertificate:   certs.get,
-		NextProtos:       []string{"h2", "http/1.1"},
+		MinVersion: tls.VersionTLS12,
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.SecP384r1MLKEM1024, tls.SecP256r1MLKEM768,
+			tls.X25519, tls.CurveP256, tls.CurveP384},
+		GetCertificate: certs.get,
+		NextProtos:     []string{"h2", "http/1.1"},
 	}
 }
 
@@ -70,7 +74,14 @@ func (r *certReloader) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	return r.cert, nil
 }
 
-// redirectToHTTPS answers plain-HTTP requests with a permanent redirect.
+// redirectToHTTPS answers plain-HTTP requests with a permanent redirect to
+// the standard HTTPS port.
 func redirectToHTTPS(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusMovedPermanently)
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		if host = h; strings.Contains(h, ":") { // IPv6 needs its brackets back
+			host = "[" + h + "]"
+		}
+	}
+	http.Redirect(w, r, "https://"+host+r.URL.RequestURI(), http.StatusMovedPermanently)
 }
