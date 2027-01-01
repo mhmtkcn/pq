@@ -378,7 +378,7 @@ Docker: `docker build -t pq . && docker run -p 8080:8080 pq`
 
 - **Outbound port 25 must be open** for the email check. AWS, GCP, Azure and
   most home ISPs block it.
-- Needs Go 1.26 or newer. `go.mod` pins the build toolchain to Go 1.27.5 for its security fixes; with `GOTOOLCHAIN=auto` (the default) an older Go downloads it.
+- Needs Go 1.27.5 or newer, for its security fixes. With `GOTOOLCHAIN=auto` (the default) an older Go downloads it.
 - The subdomain check reads https://crt.sh and https://api.certspotter.com, so the server needs outbound HTTPS to them.
 - DNSSEC lookups go to Google (8.8.8.8) and Quad9 (9.9.9.9).
 - Every outbound connection is refused if it resolves to a private or reserved
