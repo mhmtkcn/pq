@@ -1,0 +1,46 @@
+name: deploys
+
+# Hourly: are the live sites up and running the code on main? A run fails when
+# something is newly wrong, and GitHub emails about failed scheduled runs.
+# To check that the email arrives: Actions -> deploys -> Run workflow -> test.
+on:
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Fail on purpose to test the email"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: deploys
+
+jobs:
+  live:
+    if: github.repository == 'mhmtkcn/pq'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test email
+        if: inputs.test
+        run: echo "::error::This is a test. Deploy alerts will reach you like this."; exit 1
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: deploy-state.json
+          key: deploy-state-${{ github.run_id }}
+          restore-keys: deploy-state-
+      - name: Compare live sites with main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/deploys.py deploy-state.json
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: always() && !inputs.test
+        with:
+          path: deploy-state.json
+          key: deploy-state-${{ github.run_id }}-${{ github.run_attempt }}
