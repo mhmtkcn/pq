@@ -1,6 +1,8 @@
 name: deploys
 
-# Hourly: are the live sites up and running the code on main? A run fails when
+# Are the live sites up and running the code on main? Scheduled hourly, but GitHub
+# often starts scheduled runs hours late, so do not rely on this for quick
+# downtime alerts. A run fails when
 # something is newly wrong, and GitHub emails about failed scheduled runs.
 # To check that the email arrives: Actions -> deploys -> Run workflow -> test.
 on:
