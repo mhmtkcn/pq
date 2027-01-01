@@ -204,8 +204,10 @@ func (c *Checker) Check(ctx context.Context, domain string, opt Options) *Report
 	}
 	rep.Score = ComputeScore(rep)
 	if rep.Score.Incomplete {
+		if rep.Overall != StError { // else the headline already says nothing answered
+			rep.Headline = "Incomplete assessment. Missing evidence prevents a reliable grade."
+		}
 		rep.Overall = StError
-		rep.Headline = "Incomplete assessment. Missing evidence prevents a reliable grade."
 	}
 	planActions(rep)
 	rep.Deadlines = buildDeadlines(rep, time.Now())
@@ -713,6 +715,23 @@ func (c *Checker) checkMail(ctx context.Context, domain string) (Section, []stri
 	// about key exchange; a missing policy is raised as a warning instead.
 	s.Items = append(items, c.mailPolicy(ctx, domain, allMX))
 	return s, hosts
+}
+
+// errNoDomain is the answer for a name that isn't registered, usually a typo.
+// It is an error rather than a report: there is nothing to grade.
+var errNoDomain = errors.New("This domain doesn't exist. Check the spelling and try again.")
+
+// missing reports whether domain does not exist at all. Having no address is
+// not enough, since a domain may only receive email: a public resolver must
+// say NXDOMAIN too. When that can't be settled, the check goes ahead.
+func (c *Checker) missing(ctx context.Context, domain string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := c.resolver.LookupHost(ctx, domain); !notFound(err) {
+		return false
+	}
+	r, err := queryRRs(ctx, domain, 1) // A
+	return err == nil && r.rcode == rcodeNXDomain
 }
 
 func notFound(err error) bool {

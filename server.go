@@ -50,6 +50,10 @@ type server struct {
 	pow      *powIssuer    // nil when turned off
 
 	reports *memo // finished checks, by domain and options, for reportTTL
+	// partial keeps results with gaps, by domain, options and time. They are
+	// never reused for another check, so the next one tries again, but the
+	// person who got one can still share, print or export it.
+	partial *memo
 	latest  *memo // latest standard report per domain, for badges and share images
 	ogCards *memo // drawn share images
 
@@ -78,6 +82,7 @@ func newServer(cfg serverConfig) (*server, error) {
 		slots:     make(chan struct{}, max(1, cfg.maxConc)),
 		inFlight:  newRunning(cfg.perVisitor),
 		reports:   newMemo(),
+		partial:   newMemo(),
 		latest:    newMemo(),
 		ogCards:   newMemo(),
 		board:     &leaderboardFile{path: filepath.Join(cfg.dataDir, "leaderboard.json")},
@@ -85,6 +90,7 @@ func newServer(cfg serverConfig) (*server, error) {
 		snaps:     openSnapshots(cfg.dataDir),
 		watches:   openWatches(cfg.dataDir, &cfg.mailer, cfg.publicURL),
 	}
+	s.partial.max = 200
 	s.ogCards.max = 500                // images, so larger than other entries
 	s.checker.CTWait = 6 * time.Second // visitors are waiting; see Checker.CTWait
 	s.checker.LimitTargets(cfg.targetRate)
@@ -408,6 +414,10 @@ func (s *server) check(w http.ResponseWriter, r *http.Request) {
 	// that window cost nothing, and two people checking the same domain
 	// at once share a single scan.
 	key := cacheKey(d, opt)
+	if rep, at := s.partialResult(key, r); rep != nil {
+		writeReport(w, localize(rep, r.URL.Query().Get("lang")), at, true)
+		return
+	}
 	if v, at, ok := s.reports.get(key); ok {
 		writeReport(w, localize(v.(*Report), r.URL.Query().Get("lang")), at, true)
 		return
@@ -440,6 +450,9 @@ func (s *server) check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := s.reports.do(key, reportTTL, 0, func() (any, bool) {
+		if s.checker.missing(context.Background(), d) {
+			return errNoDomain, false
+		}
 		// 4. Per target, from all visitors together: a domain and its
 		// subdomains can't be made to absorb more than a few scans an hour.
 		if !s.limTarget.allowTargets(d, opt) {
@@ -463,10 +476,17 @@ func (s *server) check(w http.ResponseWriter, r *http.Request) {
 			s.latest.put(d, rep, 24*time.Hour, 0)
 			s.hist.add(d, rep)
 		}
+		if !keep {
+			s.partial.put(partialKey(key, rep.CheckedAt.Format(time.RFC3339Nano)), rep, partialTTL, 0)
+		}
 		return rep, keep
 	})
 	rep, ok := res.(*Report)
 	if !ok {
+		if res == errNoDomain {
+			fail(http.StatusNotFound, errNoDomain.Error(), nil)
+			return
+		}
 		msg := "The check couldn't run."
 		if e, isErr := res.(error); isErr {
 			msg = e.Error()
@@ -484,8 +504,8 @@ func (s *server) cbom(w http.ResponseWriter, r *http.Request) {
 	s.cors(w)
 	d, ok := normalizeDomain(r.URL.Query().Get("domain"))
 	opt, bad := optionsFrom(r.URL.Query())
-	v, _, found := s.reports.get(cacheKey(d, opt))
-	if !ok || bad != "" || !found {
+	rep := s.recent(cacheKey(d, opt), r)
+	if !ok || bad != "" || rep == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No recent result for this domain and options. Run the check first; results are kept for 5 minutes."})
 		return
 	}
@@ -494,7 +514,7 @@ func (s *server) cbom(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	enc.Encode(BuildCBOM(v.(*Report)))
+	enc.Encode(BuildCBOM(rep))
 }
 
 // snapshotSave keeps the current result under a permanent link. Like the CBOM
@@ -503,8 +523,8 @@ func (s *server) snapshotSave(w http.ResponseWriter, r *http.Request) {
 	s.cors(w)
 	d, ok := normalizeDomain(r.URL.Query().Get("domain"))
 	opt, bad := optionsFrom(r.URL.Query())
-	v, _, found := s.reports.get(cacheKey(d, opt))
-	if !ok || bad != "" || !found {
+	rep := s.recent(cacheKey(d, opt), r)
+	if !ok || bad != "" || rep == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "This result is no longer saved. Run the check again, then share it."})
 		return
 	}
@@ -512,7 +532,7 @@ func (s *server) snapshotSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many permanent links from your address. Try again in an hour."})
 		return
 	}
-	id, err := s.snaps.save(cacheKey(d, opt), v.(*Report))
+	id, err := s.snaps.save(cacheKey(d, opt), rep)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
 		return
@@ -532,7 +552,8 @@ func (s *server) snapshotLoad(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, struct {
 		*Report
 		Snapshot string `json:"snapshot"`
-	}{localize(rep, r.URL.Query().Get("lang")), r.PathValue("id")})
+		Partial  bool   `json:"partial,omitempty"`
+	}{localize(rep, r.URL.Query().Get("lang")), r.PathValue("id"), !rep.cacheable()})
 }
 
 // badge draws the badge site owners embed, from the latest standard check.
@@ -567,6 +588,38 @@ func (s *server) badge(w http.ResponseWriter, r *http.Request) {
 // reportTTL is how long a finished check is reused for everyone.
 const reportTTL = 5 * time.Minute
 
+// partialTTL is how long a result with gaps can be shared or exported.
+const partialTTL = 30 * time.Minute
+
+func partialKey(key, checkedAt string) string { return key + "|" + checkedAt }
+
+// partialResult returns the result with gaps that a request names with
+// ?at=<checked_at>, or nil.
+func (s *server) partialResult(key string, r *http.Request) (*Report, time.Time) {
+	at := r.URL.Query().Get("at")
+	if at == "" {
+		return nil, time.Time{}
+	}
+	v, stored, ok := s.partial.get(partialKey(key, at))
+	if !ok {
+		return nil, time.Time{}
+	}
+	return v.(*Report), stored
+}
+
+// recent returns the finished result a request asks for, or nil. With ?at= it
+// is that exact result with gaps; otherwise the one everyone shares.
+func (s *server) recent(key string, r *http.Request) *Report {
+	if r.URL.Query().Get("at") != "" {
+		rep, _ := s.partialResult(key, r)
+		return rep
+	}
+	if v, _, ok := s.reports.get(key); ok {
+		return v.(*Report)
+	}
+	return nil
+}
+
 // writeReport adds cache information to the report: whether it came from
 // the cache, how old it is, and how long until a new check can run.
 func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) {
@@ -575,7 +628,7 @@ func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) 
 	}
 	age := time.Since(at)
 	refresh := int(max(0, (reportTTL - age).Seconds()))
-	if !cached && !rep.cacheable() {
+	if !rep.cacheable() {
 		refresh = 0
 	}
 	json.NewEncoder(w).Encode(struct {
@@ -583,5 +636,6 @@ func writeReport(w http.ResponseWriter, rep *Report, at time.Time, cached bool) 
 		Cached     bool `json:"cached"`
 		AgeSeconds int  `json:"age_seconds"`
 		RefreshIn  int  `json:"refresh_in_seconds"`
-	}{rep, cached, int(age.Seconds()), refresh})
+		Partial    bool `json:"partial,omitempty"` // some checks couldn't finish
+	}{rep, cached, int(age.Seconds()), refresh, !rep.cacheable()})
 }

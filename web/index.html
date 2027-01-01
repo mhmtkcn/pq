@@ -177,9 +177,12 @@ function render(rep){
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; // no count-up: show the final score and grade at once
   const pct = sc.incomplete ? 0 : sc.value / 100;
   const C = 2 * Math.PI * 62;
-  const vq = apiQuery(rep), snap = rep.snapshot; // snap: this is a saved result under a permanent link
+  const snap = rep.snapshot; // snap: this is a saved result under a permanent link
+  // A result with gaps isn't shared with other visitors, so links to it name it by its time.
+  const vq = apiQuery(rep) + (rep.partial && !snap ? "&at=" + encodeURIComponent(rep.checked_at) : "");
   let h = `<div class="viewbar"><div class="seg" role="group" aria-label="Choose a view"><button type="button" data-v="exec">${t("Executive summary")}</button><button type="button" data-v="tech">${t("Engineering detail")}</button></div><a class="btn noprint" href="/report.html?${esc(snap ? "r=" + snap : vq)}" target="_blank" rel="noopener">${t("One-page report (PDF)")}</a></div>`;
   if (snap) h += `<p class="snapnote">${esc(t("This is a saved result from {when}. Things may have changed since: run a new check to see today's result.", {when: new Date(rep.checked_at).toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"})}))}</p>`;
+  if (rep.partial) h += `<p class="snapnote">${esc(t("Some checks couldn't finish, so this result has gaps. Run a new check to try again."))}</p>`;
   h += `<div class="verdict s-${esc(rep.overall)} ${gcls}">
     <div class="ring"><svg viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="62"/><circle class="arc" id="arc" cx="74" cy="74" r="62" stroke-dasharray="0 ${C}"/></svg>
       <div class="mid"><b id="scoreNum" aria-hidden="true">${sc.incomplete ? "—" : (calm ? sc.value : 0)}</b><span class="sr">${sc.incomplete ? "" : sc.value + " "}</span><span>${sc.incomplete ? t("Incomplete") : t("out of 100")}</span><span class="grade${sc.incomplete || calm ? "" : " later"}">${sc.incomplete ? "" : esc(sc.grade)}</span></div></div>
@@ -207,7 +210,7 @@ function render(rep){
     else if (s.status === "na") n = esc(s.items[0]?.summary?.split(".")[0] || t("Not present"));
     else n = t("{ok} of {n} ready", {ok, n: items.length});
     if (skipped) n += " · " + t("{n} skipped", {n: skipped});
-    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : "no"}">${f.status === "ready" ? "✓" : "!"} ${esc(t(f.target))}: ${t(f.status === "ready" ? "on" : f.status === "partial" ? "testing only" : "off")}</span>`).join("");
+    const fl = flags.map(f => `<span class="flag ${f.status === "ready" ? "ok" : f.status === "error" ? "na" : "no"}">${f.status === "ready" ? "✓" : f.status === "error" ? "?" : "!"} ${esc(t(f.target))}: ${esc(f.status === "ready" ? t("on") : f.status === "partial" ? t("testing only") : f.status === "error" ? t("couldn't check") : t("off"))}</span>`).join("");
     return `<a class="ov s-${esc(s.status)}${s.counted ? "" : " info"}" href="#sec-${esc(s.id)}"><span class="k"><span class="ic">${ICON[s.status] || ""}</span>${esc(s.title)}</span><span class="n">${n}</span>${items.length || bars ? `<span class="meter">${bars}</span>` : ""}${fl}${s.counted ? "" : `<span class="n sc">${scope(s)}</span>`}</a>`;
   }).join("") + `</div>`;
 
@@ -276,9 +279,6 @@ function render(rep){
 
   const r = $("#report");
   r.innerHTML = h;
-  if (!snap && (sc.incomplete || (!rep.cached && rep.refresh_in_seconds === 0))) {
-    r.querySelectorAll('#share,a[href^="/api/cbom"],a[href^="/api/check"],a[href^="/report.html"]').forEach(el => el.hidden = true);
-  }
   r.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const a = $("#arc"); if (a) a.setAttribute("stroke-dasharray", `${(C * pct).toFixed(1)} ${C}`);
@@ -339,11 +339,12 @@ function loadBench(rep, sector, region){
   benchRegion = region;
   fetch(`/api/benchmark?score=${rep.score.value}&sector=${encodeURIComponent(sector)}&region=${encodeURIComponent(region)}`).then(x => x.ok ? x.json() : null).then(b => {
     if (!b || !b.sites) return;
-    const top = Math.max(1, 100 - b.percentile);
+    // "Top 99%" reads as praise, so the lower half is counted from the bottom.
+    const place = b.percentile >= 50 ? t("Top {n}%", {n: Math.max(1, 100 - b.percentile)}) : t("Bottom {n}%", {n: Math.max(1, b.percentile)});
     const scope = [b.sector_name && t(b.sector_name), b.region_name && t(b.region_name)].filter(Boolean).join(" · ");
     const peers = scope ? t("sites ({scope})", {scope}) : t("popular sites");
     const k = $("#bench");
-    k.innerHTML = `<b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("of {sites} {peers}", {sites: b.sites.toLocaleString(LOCALE), peers}))}</span>`;
+    k.innerHTML = `<b>${esc(place)}</b><span>${esc(t("of {sites} {peers}", {sites: b.sites.toLocaleString(LOCALE), peers}))}</span>`;
     k.hidden = false;
     const webOK = (rep.sections.find(s => s.id === "web") || {}).status === "ready";
     const secs = (b.sectors || []).slice().sort((a, c) => c.median - a.median);
@@ -357,7 +358,7 @@ function loadBench(rep, sector, region){
       <div class="bench-filters" role="group" aria-label="${esc(t("Compare with"))}"><select id="benchSel" aria-label="${esc(t("Industry"))}" class="bsel"><option value="">${t("All industries")}</option>${secs.map(x => `<option value="${esc(x.id)}"${x.id === b.sector ? " selected" : ""}>${esc(t(x.name))}</option>`).join("")}</select>
       <select id="benchReg" aria-label="${esc(t("Region or country"))}" class="bsel"><option value="">${t("Worldwide")}</option>${regs.map(x => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(t(x.name))} (${x.sites})</option>`).join("")}<optgroup label="${esc(t("Country"))}">${allC.map(x => [x, t(x.name)]).sort((a, c) => a[1].localeCompare(c[1], LOCALE)).map(([x, n]) => `<option value="${esc(x.id)}"${x.id === b.region ? " selected" : ""}>${esc(n)} (${x.sites})</option>`).join("")}</optgroup></select></div></div>
       <p style="margin:2px 0 0;color:var(--muted);font-size:var(--t-base)">${known && rep.sector !== "other" ? t("We think {domain} is in <b>{sector}</b>; pick another sector above if not.", {domain: esc(rep.domain), sector: esc(t(known.name))}) + " " : ""}${t("Compared with the most popular sites on the web plus well-known organisations from many countries, scanned every week.")}</p>
-      <div class="kpis"><div class="kpi"><b>${esc(t("Top {n}%", {n: top}))}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(LOCALE), peers}))}</span></div>
+      <div class="kpis"><div class="kpi"><b>${esc(place)}</b><span>${esc(t("you score higher than {p}% of {sites} {peers}", {p: b.percentile, sites: b.sites.toLocaleString(LOCALE), peers}))}</span></div>
       <div class="kpi"><b>${b.median}/100</b><span>${esc(t("typical (median) score; top quarter starts at {q}", {q: b.top_quarter}))}</span></div>
       <div class="kpi"><b>${b.web_pq}%</b><span>${esc(t(webOK ? "of them protect their website with post-quantum encryption. Yours does too." : "of them protect their website with post-quantum encryption. Yours doesn't yet."))}</span></div></div>
       ${secs.length ? `<h4 style="margin:16px 0 0;font-size:var(--t-base)">${t("By industry")}</h4><div class="sbars">${secs.map(x => bar(x, x.id === b.sector)).join("")}</div>` : ""}
@@ -381,14 +382,16 @@ function ownerHTML(a, i){
 }
 function businessHTML(rep, c){
   const s = rep.summary || {}, sc = rep.score || {value: 0, grade: "F"}, pj = rep.projected;
-  const acts = (rep.actions || []).filter(a => a.points > 0).slice(0, 3);
+  const scored = (rep.actions || []).filter(a => a.points > 0).length;
+  const acts = (rep.actions || []).filter(topAction).slice(0, 3);
+  const all = acts.filter(a => a.points > 0).length === scored; // every fix behind the projected score is listed
   let h = `<div class="card"><h3>${t("Executive summary")}</h3><div class="risk r-${esc(s.risk)}" style="margin-top:12px"><div class="lvl"><small>${t("Quantum risk")}</small><b>${esc(s.risk_label || RISKWORD[s.risk] || "—")}</b></div><div><h4>${esc(s.headline)}</h4>`;
   if ((s.impact || []).length) h += `<ul>${s.impact.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
   if ((s.good || []).length) h += `<ul class="good" style="margin-top:6px">${s.good.map(x => `<li>${code(x)}</li>`).join("")}</ul>`;
   h += `</div></div><div class="kpis"><div class="kpi"><b>${sc.incomplete ? t("Incomplete") : sc.value + "/100 · " + esc(sc.grade)}</b><span>${t("Readiness score")}</span></div><div class="kpi"><b>${t("{a} of {b}", {a: c.r, b: c.total})}</b><span>${t("connections already post-quantum")}</span></div>`;
-  if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>${t(acts.length === 1 ? "after the fix below" : "after the fixes below")}</span></div>`;
+  if (pj && pj.value > sc.value) h += `<div class="kpi"><b>${pj.value}/100 · ${esc(pj.grade)}</b><span>${all ? t(acts.length === 1 ? "after the fix below" : "after the fixes below") : esc(t("after all {n} fixes", {n: scored}))}</span></div>`;
   h += `<div class="kpi" id="bench" hidden></div></div>`;
-  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:var(--t-base)">${acts.length === 1 ? t("Top action") : t("Top {n} actions", {n: acts.length})}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div><span class="ptsb">${t("+{n} pts", {n: Math.max(1, Math.round(a.points))})}</span> ${esc(a.title || firstSentence(a.text))}${targetsHint(a)}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">${t('Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.')}</p></div>`;
+  if (acts.length) h += `<div class="x-exec"><h4 style="margin:20px 0 4px;font-size:var(--t-base)">${acts.length === 1 ? t("Top action") : t("Top {n} actions", {n: acts.length})}</h4><ol class="fixes">${acts.map(a => { const i = rep.actions.indexOf(a); return `<li><div>${a.points > 0 ? `<span class="ptsb">${t("+{n} pts", {n: Math.max(1, Math.round(a.points))})}</span>` : `<span class="ptsb due">${esc(dueWord(rep))}</span>`} ${esc(a.title || firstSentence(a.text))}${targetsHint(a)}${ownerHTML(a, i)}</div></li>`; }).join("")}</ol><p class="small">${t('Switch to <a href="#" data-v="tech">Engineering detail</a> for config snippets and every finding.')}</p></div>`;
   return h + `</div>`;
 }
 function complianceHTML(rep){

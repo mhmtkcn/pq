@@ -125,12 +125,13 @@ p,li{text-wrap:pretty}
 .ov .meter i.w{background:var(--wait);opacity:.55}
 .ov .sc{font-size:var(--t-xs);color:var(--faint)}
 .flag{font-size:var(--t-xs);border-radius:6px;padding:2px 7px;align-self:flex-start}
-.flag.ok{background:var(--ready-bg);color:var(--ready)} .flag.no{background:var(--partial-bg);color:var(--partial)}
+.flag.ok{background:var(--ready-bg);color:var(--ready)} .flag.no{background:var(--partial-bg);color:var(--partial)} .flag.na{background:var(--surface2);color:var(--muted)}
 .s-skipped{--c:var(--faint);--cb:var(--surface2)} .item.s-skipped{opacity:.7}
 .gnote{margin:8px 0 0;color:var(--muted);font-size:var(--t-sm);max-width:60ch}
 .proj{margin:6px 0 0;font-size:var(--t-base)} .proj b{color:var(--ready)}
 .ptsb{display:inline-block;font:700 var(--t-xs) var(--mono);background:var(--ready-bg);color:var(--ready);border-radius:6px;padding:2px 7px;margin-right:4px}
 .ptsb.zero{background:var(--surface2);color:var(--faint)}
+.ptsb.due{background:var(--partial-bg);color:var(--partial);font-family:var(--sans)}
 details.snips{margin-top:8px} details.snips summary{cursor:pointer;font-size:var(--t-sm);color:var(--accent)}
 .snip{margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .snip .sh{display:flex;justify-content:space-between;align-items:center;background:var(--surface2);padding:5px 10px;font-size:var(--t-xs)}
@@ -294,6 +295,9 @@ table.grid td.st{white-space:nowrap}
 /* glossary terms */
 abbr.g{text-decoration:underline dotted var(--faint);text-underline-offset:3px;cursor:help;position:relative}
 abbr.g:hover::after,abbr.g:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;width:max-content;max-width:300px;background:var(--ink);color:var(--bg);font:400 var(--t-sm)/1.45 var(--sans);padding:8px 10px;border-radius:8px;box-shadow:var(--shadow);white-space:normal}
+
+/* On small screens the text opens along the bottom edge, where it always fits. */
+@media (max-width:900px){abbr.g:hover::after,abbr.g:focus::after{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;padding:12px 14px;z-index:80}}
 
 /* watch form */
 form.watch{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

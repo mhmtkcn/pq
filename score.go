@@ -180,12 +180,14 @@ func ComputeScore(r *Report) Score {
 		return itoa(ready) + " of " + itoa(n) + " " + what + " " + plural(n, "uses", "use") + " post-quantum key exchange"
 	}
 
+	connections := 0 // tested on the domain's own services
 	for si := range r.Sections {
 		s := r.Sections[si]
 		before := len(parts)
 		switch s.ID {
 		case "web":
 			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
+				connections += n
 				add("web", "Website key exchange", frac, wWeb, keyNote(n, ready, plural(n, "site name", "site names")))
 			}
 			var sum float64
@@ -213,11 +215,13 @@ func ComputeScore(r *Report) Score {
 			}
 		case "subdomains":
 			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
+				connections += n
 				add("subdomains", "Subdomains", frac, wSubdomains, keyNote(n, ready, plural(n, "subdomain", "subdomains")))
 			}
 		case "mail":
 			isPolicy := func(it Item) bool { return it.Target == "Downgrade protection" }
 			if frac, n, ready := itemsFraction(s.Items, isPolicy); n > 0 {
+				connections += n
 				add("mail", "Email key exchange", frac, wMail, keyNote(n, ready, plural(n, "mail server", "mail servers")))
 			}
 			for _, it := range s.Items {
@@ -257,6 +261,7 @@ func ComputeScore(r *Report) Score {
 			}
 		case "ssh", "mailclients", "otherports", "nts", "resolver":
 			if frac, n, ready := itemsFraction(s.Items, nil); n > 0 {
+				connections += n
 				add(s.ID, s.Title, frac, wExtra, keyNote(n, ready, plural(n, "endpoint", "endpoints")))
 			}
 		}
@@ -279,7 +284,9 @@ func ComputeScore(r *Report) Score {
 			sc.WebUnknown += webUnknown(it)
 		}
 	}
-	sc.Incomplete = sc.WebUnknown > 0 || max == 0
+	// DNS records alone don't make a grade: with no connection tested there is
+	// nothing to say about how the domain's traffic is protected.
+	sc.Incomplete = sc.WebUnknown > 0 || connections == 0
 	if sc.Incomplete {
 		sc.Grade = "Incomplete"
 	} else {

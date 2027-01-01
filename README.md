@@ -114,7 +114,7 @@ earns refusal points. An unreadable response leaves HSTS unverified.
 An active HSTS policy needs a positive max-age ([RFC 6797](https://www.rfc-editor.org/rfc/rfc6797)).
 
 The JSON fields `score.web_checks` and `score.web_unknown` describe this web
-sample. If web evidence is missing or nothing can be scored,
+sample. If web evidence is missing or no connection could be tested,
 `score.incomplete` is true and `score.grade` is `Incomplete`. The numeric
 value is a provisional calculation for API compatibility. Exclude these
 results from comparisons. They do not update scores in history, public
@@ -188,7 +188,7 @@ The site is in English, Portuguese (Brazil), Spanish, Turkish and French. Englis
 
 ### Permanent links
 
-"Share this assessment" keeps the result under a permanent link (`/?r=<id>`), so whoever opens it sees that result with its date instead of a new check. `POST /api/snapshot?domain=…` saves the current result (it never starts a check) and `GET /api/snapshot/<id>` returns it; the one-page report takes `?r=<id>` too. Snapshots are gzipped JSON files in `<data>/snapshots/`.
+"Share this assessment" keeps the result under a permanent link (`/?r=<id>`), so whoever opens it sees that result with its date instead of a new check. `POST /api/snapshot?domain=…` saves the current result (it never starts a check) and `GET /api/snapshot/<id>` returns it; the one-page report takes `?r=<id>` too. Snapshots are gzipped JSON files in `<data>/snapshots/`. A result with gaps (`"partial": true`, when a check timed out) is never reused for another visitor, but stays available for 30 minutes to share, print or export: add `at=<checked_at>` to `/api/check`, `/api/cbom` or `/api/snapshot`.
 
 ### Weekly email monitoring
 

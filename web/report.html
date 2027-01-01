@@ -35,6 +35,25 @@ h2.s{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--br
 .acts .p{font:700 12px var(--mono);color:var(--ready);white-space:nowrap}
 .foot{margin-top:24px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;gap:10px}
 .loading{text-align:center;color:var(--muted);padding:60px 0}
+.acts .p.due{font-family:var(--sans);color:var(--partial)}
+.gap{margin:16px 0 0;padding:8px 12px;border-radius:8px;background:var(--surface2);color:var(--muted)}
+/* Phones: one column. Printing from a phone still gets the paper layout. */
+@media screen and (max-width:640px){
+  .page{margin:12px 12px 32px;padding:22px 18px}
+  .bar0{margin-top:12px;padding:0 12px;flex-wrap:wrap}
+  .rh{gap:12px}
+  h1.t{overflow-wrap:anywhere}
+  .top3{grid-template-columns:minmax(0,1fr);gap:16px}
+  .scorebox{width:auto}
+  .page li,.page table.grid td{overflow-wrap:anywhere}
+  .acts li{grid-template-columns:22px minmax(0,1fr)}
+  .acts .p{grid-column:2}
+  .page table.grid,.page table.grid tbody,.page table.grid tr,.page table.grid td{display:block}
+  .page table.grid tr{padding:10px 0;border-top:1px solid var(--line)}
+  .page table.grid tr:first-child{border-top:0}
+  .page table.grid td{width:auto;padding:2px 0;border:0}
+  .foot{flex-direction:column;overflow-wrap:anywhere}
+}
 @media print{
   @page{size:auto;margin:12mm}
   body{background:#fff;font-size:11.5px}
@@ -67,13 +86,16 @@ function render(r){
   let pq = 0, all = 0;
   for (const x of r.sections) if (x.counted) for (const it of x.items) if (!it.flag && ["ready", "partial", "not_ready"].includes(it.status)) { all++; if (it.status === "ready") pq++; }
   const when = new Date(r.checked_at);
-  const acts = (r.actions || []).filter(a => a.points > 0).slice(0, 6);
+  const scored = (r.actions || []).filter(a => a.points > 0).length;
+  const acts = (r.actions || []).filter(topAction).slice(0, 6);
+  const every = acts.filter(a => a.points > 0).length === scored;
   let h = `<div class="rh"><span class="brand">${document.querySelector("#logo").innerHTML}</span><div class="meta">${t("Post-quantum readiness report")}<br>${esc(when.toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"}))}</div></div>
   <h1 class="t">${esc(r.domain)}</h1><p class="subt">${esc(LBL[r.overall] || r.overall)} · ${esc(t("{pq} of {all} tested connections use post-quantum key exchange", {pq, all}))}</p>
   <div class="top3"><div class="scorebox ${g}"><b>${sc.incomplete ? "—" : sc.value}</b><span>${sc.incomplete ? t("Incomplete") : esc(t("out of 100 · grade {g}", {g: sc.grade}))}</span><span class="chip ${RISK[s.risk]?.[1] || "c-info"}">${esc(t("{risk} risk", {risk: LANG === "en" ? (s.risk_label || RISK[s.risk]?.[0] || "") : String(s.risk_label || "").toLocaleLowerCase(LOCALE)}))}</span></div>
-  <div><b style="font-size:15px">${esc(s.headline)}</b><ul>${(s.impact || []).map(x => `<li>${txt(x)}</li>`).join("")}${(s.good || []).map(x => `<li style="list-style:none;margin-left:-16px">✓ ${txt(x)}</li>`).join("")}</ul>${r.projected && r.projected.value > sc.value ? `<p style="margin:6px 0 0">${t(acts.length === 1 ? "Fixing the item below raises the score to <b>{v}/100 ({g})</b>." : "Fixing the {n} items below raises the score to <b>{v}/100 ({g})</b>.", {n: acts.length, v: r.projected.value, g: esc(r.projected.grade)})}</p>` : ""}</div></div>`;
+  <div><b style="font-size:15px">${esc(s.headline)}</b><ul>${(s.impact || []).map(x => `<li>${txt(x)}</li>`).join("")}${(s.good || []).map(x => `<li style="list-style:none;margin-left:-16px">✓ ${txt(x)}</li>`).join("")}</ul>${r.projected && r.projected.value > sc.value ? `<p style="margin:6px 0 0">${t(!every ? "Making all {n} fixes raises the score to <b>{v}/100 ({g})</b>. The most important ones are below." : acts.length === 1 ? "Fixing the item below raises the score to <b>{v}/100 ({g})</b>." : "Fixing the {n} items below raises the score to <b>{v}/100 ({g})</b>.", {n: every ? acts.length : scored, v: r.projected.value, g: esc(r.projected.grade)})}</p>` : ""}</div></div>`;
+  if (r.partial) h += `<p class="gap">${esc(t("Some checks couldn't finish, so this result has gaps. Run a new check to try again."))}</p>`;
   const where = a => { const tg = [...new Set((a.targets || []).map(x => x.target))]; return tg.length ? ` <span class="o">(${esc(tg.slice(0, 2).join(", "))}${tg.length > 2 ? " +" + (tg.length - 2) : ""})</span>` : ""; };
-  if (acts.length) h += `<h2 class="s">${t("Recommended actions")}</h2><ol class="acts">${acts.map(a => `<li><div>${a.title ? esc(a.title) + where(a) : txt(first(a.text))}<div class="o">${a.owner ? t("Owner:") + " " + esc(a.owner) : ""}${a.effort ? " · " + t("Effort:") + " " + esc(a.effort) : ""}</div></div><span class="p">+${Math.max(1, Math.round(a.points))} pts</span></li>`).join("")}</ol>`;
+  if (acts.length) h += `<h2 class="s">${t("Recommended actions")}</h2><ol class="acts">${acts.map(a => `<li><div>${a.title ? esc(a.title) + where(a) : txt(first(a.text))}<div class="o">${a.owner ? t("Owner:") + " " + esc(a.owner) : ""}${a.effort ? " · " + t("Effort:") + " " + esc(a.effort) : ""}</div></div>${a.points > 0 ? `<span class="p">${t("+{n} pts", {n: Math.max(1, Math.round(a.points))})}</span>` : `<span class="p due">${esc(dueWord(r))}</span>`}</li>`).join("")}</ol>`;
   if ((r.deadlines || []).length) h += `<h2 class="s">${t("Deadlines")}</h2><table class="grid"><tbody>${r.deadlines.map(d => `<tr><td><b>${esc(d.title)}</b></td><td class="st"><span class="chip ${DST[d.status]?.[1] || "c-info"}">${esc(DST[d.status]?.[0] || d.status)}</span></td><td>${txt(d.finding)}</td></tr>`).join("")}</tbody></table>`;
   if ((r.compliance || []).length) h += `<h2 class="s">${t("Regulations and frameworks")}</h2><table class="grid"><tbody>${r.compliance.map(c => `<tr><td><b>${esc(c.framework)}</b></td><td class="st"><span class="chip ${CST[c.status]?.[1]}">${esc(CST[c.status]?.[0])}</span></td><td>${txt(c.note)}</td></tr>`).join("")}</tbody></table>`;
   if ((r.suppliers || []).length) h += `<h2 class="s">${t("Suppliers")}</h2><table class="grid"><tbody>${r.suppliers.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.role)}</td><td class="st"><span class="chip ${SST[x.status]?.[1] || "c-unknown"}">${esc(SST[x.status]?.[0] || x.status)}</span></td></tr>`).join("")}</tbody></table>`;

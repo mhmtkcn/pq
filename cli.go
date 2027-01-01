@@ -81,6 +81,12 @@ func runCheck(args []string) int {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+			if checker.missing(ctx, d) {
+				cancel()
+				fmt.Fprintf(os.Stderr, "%s: this domain doesn't exist; check the spelling\n", d)
+				code = max(code, 2)
+				continue
+			}
 			rep := checker.Check(ctx, d, opt)
 			cancel()
 			reports = append(reports, rep)
