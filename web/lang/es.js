@@ -223,6 +223,7 @@ I18N = {
 "after all {n} fixes": "después de las {n} correcciones",
 "couldn't check": "no se pudo verificar",
 "Making all {n} fixes raises the score to <b>{v}/100 ({g})</b>. The most important ones are below.": "Hacer las {n} correcciones eleva la puntuación a <b>{v}/100 ({g})</b>. Las más importantes están abajo.",
+"Fixing everything marked with points raises the score to <b>{v}/100 ({g})</b>.": "Corregir todo lo que tiene puntos indicados eleva la puntuación a <b>{v}/100 ({g})</b>.",
 "Some checks couldn't finish, so this result has gaps. Run a new check to try again.": "Algunas verificaciones no terminaron, así que este resultado está incompleto. Haga una nueva evaluación para intentarlo otra vez.",
 "This domain doesn't exist. Check the spelling and try again.": "Este dominio no existe. Revise cómo está escrito e inténtelo de nuevo.",
 "of {sites} {peers}": "de {sites} {peers}",

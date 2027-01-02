@@ -223,6 +223,7 @@ I18N = {
 "after all {n} fixes": "{n} düzeltmenin tamamından sonra",
 "couldn't check": "kontrol edilemedi",
 "Making all {n} fixes raises the score to <b>{v}/100 ({g})</b>. The most important ones are below.": "{n} düzeltmenin tamamı puanı <b>{v}/100 ({g})</b> düzeyine çıkarır. En önemlileri aşağıda.",
+"Fixing everything marked with points raises the score to <b>{v}/100 ({g})</b>.": "Puan değeri belirtilen her şeyi düzeltmek puanı <b>{v}/100 ({g})</b> düzeyine çıkarır.",
 "Some checks couldn't finish, so this result has gaps. Run a new check to try again.": "Bazı kontroller tamamlanamadı, bu yüzden sonuçta eksikler var. Yeniden denemek için yeni bir kontrol başlatın.",
 "This domain doesn't exist. Check the spelling and try again.": "Böyle bir alan adı yok. Yazımını kontrol edip yeniden deneyin.",
 "of {sites} {peers}": "{sites} {peers} arasında",
